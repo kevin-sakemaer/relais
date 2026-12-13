@@ -1,0 +1,323 @@
+{
+  "hub": {
+    "title": "Compare Relais vs WhatsApp, Signal, Telegram, SMS and RCS",
+    "description": "Factual comparison of Relais against WhatsApp, Signal, Telegram, SMS, and RCS covering accounts, encryption, metadata, off-grid reach, and sources.",
+    "canonical": "https://relais.sakemaer.fr/compare/",
+    "alt_canonical": "https://relais.sakemaer.fr/fr/comparer/",
+    "alt_href": "/fr/comparer/",
+    "crumb_label": "Compare",
+    "kicker": "Factual Comparison Hub",
+    "h1": "How Relais compares with mainstream messaging tools",
+    "sub": "No marketing spin or guesswork. Every row below comes directly from official security whitepapers, GSMA/3GPP/IETF standards, and public source code.",
+    "verified_badge": "Facts checked against official whitepapers and standards",
+    "matrix_headers": ["Criterion", "Relais", "WhatsApp", "Signal", "Telegram", "SMS", "RCS"],
+    "matrix_rows": [
+      {
+        "criterion": "Account / Phone number",
+        "cells": [
+          { "tone": "yes", "badge": "None", "detail": "Local keypair" },
+          { "tone": "no", "badge": "Phone number", "detail": "SIM required" },
+          { "tone": "no", "badge": "Phone number", "detail": "Hidden by default" },
+          { "tone": "no", "badge": "Phone number", "detail": "Or Fragment ID" },
+          { "tone": "no", "badge": "SIM number", "detail": "Carrier bound" },
+          { "tone": "no", "badge": "SIM number", "detail": "Carrier IMS" }
+        ]
+      },
+      {
+        "criterion": "Default 1:1 encryption",
+        "cells": [
+          { "tone": "yes", "badge": "E2EE always", "detail": "Reticulum" },
+          { "tone": "yes", "badge": "E2EE always", "detail": "Signal Protocol" },
+          { "tone": "yes", "badge": "E2EE always", "detail": "PQXDH + Ratchet" },
+          { "tone": "partial", "badge": "Cloud default", "detail": "E2EE opt-in only" },
+          { "tone": "no", "badge": "None", "detail": "Plaintext SMSC" },
+          { "tone": "partial", "badge": "Varies", "detail": "MLS/App dependent" }
+        ]
+      },
+      {
+        "criterion": "Default group encryption",
+        "cells": [
+          { "tone": "yes", "badge": "E2EE always", "detail": "Pairwise RNS" },
+          { "tone": "yes", "badge": "E2EE always", "detail": "Sender Keys" },
+          { "tone": "yes", "badge": "E2EE always", "detail": "Private Groups" },
+          { "tone": "no", "badge": "Server encrypted", "detail": "No E2EE groups" },
+          { "tone": "no", "badge": "None", "detail": "Plaintext MMS" },
+          { "tone": "partial", "badge": "Varies", "detail": "MLS rollout" }
+        ]
+      },
+      {
+        "criterion": "Works without Internet",
+        "cells": [
+          { "tone": "yes", "badge": "Yes", "detail": "Wi-Fi, BLE, LoRa" },
+          { "tone": "no", "badge": "No", "detail": "Internet only" },
+          { "tone": "no", "badge": "No", "detail": "Internet only" },
+          { "tone": "no", "badge": "No", "detail": "Internet only" },
+          { "tone": "partial", "badge": "Cell only", "detail": "Needs tower" },
+          { "tone": "no", "badge": "No", "detail": "IP data/Wi-Fi" }
+        ]
+      },
+      {
+        "criterion": "Self-hostable relays",
+        "cells": [
+          { "tone": "yes", "badge": "Yes", "detail": "rnsd / lxmd + IFAC" },
+          { "tone": "no", "badge": "No", "detail": "Meta servers" },
+          { "tone": "no", "badge": "No", "detail": "Official clients fixed" },
+          { "tone": "no", "badge": "No", "detail": "Closed servers" },
+          { "tone": "no", "badge": "No", "detail": "Telco carriers" },
+          { "tone": "no", "badge": "No", "detail": "Carrier / Vendor" }
+        ]
+      },
+      {
+        "criterion": "Open-source transparency",
+        "cells": [
+          { "tone": "yes", "badge": "Full stack", "detail": "Client + protocol" },
+          { "tone": "no", "badge": "Closed", "detail": "Proprietary" },
+          { "tone": "yes", "badge": "Open", "detail": "GPLv3 + AGPLv3" },
+          { "tone": "partial", "badge": "Mixed", "detail": "Closed server" },
+          { "tone": "no", "badge": "Telco spec", "detail": "Closed core" },
+          { "tone": "partial", "badge": "Open spec", "detail": "Vendor apps vary" }
+        ]
+      },
+      {
+        "criterion": "Platforms",
+        "cells": [
+          { "tone": "info", "badge": "Android + 3 PC", "detail": "No iOS yet" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Web included" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Native apps" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Web included" },
+          { "tone": "info", "badge": "Built-in phone", "detail": "SIM required" },
+          { "tone": "info", "badge": "Android & iOS 18+", "detail": "Carrier support" }
+        ]
+      }
+    ],
+    "matrix_note": "Note: BLE Mesh and USB/Bluetooth LoRa RNode radios are currently available on Android; Desktop Relais supports Wi-Fi LAN, TCP/IFAC relays, and Propagation Nodes.",
+    "cards_title": "Detailed head-to-head pages",
+    "read_more": "Read comparison",
+    "sources_title": "Primary reference documents used across these comparisons",
+    "sources": [
+      { "label": "Reticulum Network Stack Official Manual", "publisher": "Reticulum", "url": "https://markqvist.github.io/Reticulum/manual/" },
+      { "label": "WhatsApp Security Whitepaper (Encryption Overview)", "publisher": "Meta / WhatsApp", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
+      { "label": "Signal Protocol & PQXDH / Sealed Sender Docs", "publisher": "Signal Messenger", "url": "https://signal.org/docs/" },
+      { "label": "Telegram Official FAQ (Cloud vs Secret Chats)", "publisher": "Telegram", "url": "https://telegram.org/faq" },
+      { "label": "3GPP TS 23.040 SMS Realization & NIST SP 800-63B", "publisher": "3GPP / NIST", "url": "https://pages.nist.gov/800-63-3/sp800-63b.html" },
+      { "label": "GSMA RCS Universal Profile 3.0 & MLS Specifications", "publisher": "GSMA", "url": "https://www.gsma.com/newsroom/resources/rcs-encryption-a-leap-towards-secure-and-interoperable-messaging/" }
+    ]
+  },
+
+  "pages": [
+    {
+      "slug": "whatsapp",
+      "alt_slug": "whatsapp",
+      "name": "WhatsApp",
+      "card_summary": "Compare Signal Protocol content encryption, Meta phone-number accounts, metadata, and offline operation.",
+      "title": "Relais vs WhatsApp: Facts, Privacy & Off-Grid Comparison",
+      "description": "Compare Relais and WhatsApp objectively: Signal Protocol encryption, Meta phone registration, connection metadata, backups, and offline usage.",
+      "h1": "Relais vs WhatsApp",
+      "sub": "WhatsApp protects message content with Signal Protocol encryption and reaches billions of users, but depends on phone numbers, Meta servers, and an Internet connection. Relais focuses on zero-account independence and off-grid resilience.",
+      "headers": ["Criterion", "Relais", "WhatsApp"],
+      "rows": [
+        { "criterion": "Registration & Identity", "relais": { "tone": "yes", "badge": "No account", "detail": "Local X25519 + Ed25519 keypair, no phone or email." }, "other": { "tone": "no", "badge": "Phone number required", "detail": "Registration and contact graph depend on a valid phone number." } },
+        { "criterion": "Message & Call Encryption", "relais": { "tone": "yes", "badge": "Default E2EE", "detail": "Reticulum E2EE across all 1:1 chats, groups, files, and LXST calls." }, "other": { "tone": "yes", "badge": "Default E2EE", "detail": "Signal Protocol (Curve25519, AES-256, HMAC-SHA256) on all chats and calls." } },
+        { "criterion": "Cryptographic Forward Secrecy", "relais": { "tone": "partial", "badge": "Per-link + Ratchets", "detail": "Per-link ephemeral X25519 handshake plus optional packet ratchets." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Per-message key evolution (X3DH + Double Ratchet) by default." } },
+        { "criterion": "Network Metadata & Servers", "relais": { "tone": "yes", "badge": "Decentralized", "detail": "No central directory. Local Wi-Fi/radio reveals no Internet IP; self-hostable rnsd/lxmd relays." }, "other": { "tone": "no", "badge": "Meta central servers", "detail": "Meta servers route all traffic and retain account, device, IP, and contact graph metadata." } },
+        { "criterion": "Encrypted Backups", "relais": { "tone": "yes", "badge": "Local PBKDF2 + GCM", "detail": "User-exported .relaisbackup file; zero automatic third-party cloud uploads." }, "other": { "tone": "partial", "badge": "Opt-in E2EE", "detail": "Cloud backups on iCloud/Google Drive require enabling E2EE backups (OPAQUE/HSM)." } },
+        { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Works locally over Wi-Fi subnet, and on Android over BLE Mesh or LoRa RNode." }, "other": { "tone": "no", "badge": "Internet required", "detail": "Cannot deliver messages when Internet access to Meta servers is unavailable." } },
+        { "criterion": "Source Code Transparency", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Public Kotlin source code for app, protocol stack, and tests on GitHub." }, "other": { "tone": "no", "badge": "Proprietary", "detail": "Both WhatsApp client apps and server backends are closed source." } },
+        { "criterion": "Supported Platforms", "relais": { "tone": "partial", "badge": "Android + 3 PC OS", "detail": "Android 8.0+, Linux, macOS, Windows. No iOS client yet." }, "other": { "tone": "yes", "badge": "All major OS + iOS", "detail": "Android, iOS, Windows, macOS, and WhatsApp Web." } }
+      ],
+      "competitor_strengths": [
+        "Built-in Signal Protocol end-to-end encryption across all chats, groups, and video calls.",
+        "Per-message Double Ratchet forward secrecy and optional E2EE cloud backups.",
+        "Huge everyday reach across iOS, Android, desktop, and web, including HD group video calls."
+      ],
+      "relais_strengths": [
+        "No phone number, SIM card, or corporate account required to start communicating.",
+        "Keeps working without Internet over local Wi-Fi, Android Bluetooth Mesh, or LoRa RNode radios.",
+        "Fully open-source client and protocol implementation with self-hostable family or team relays."
+      ],
+      "when_other": "Keep WhatsApp when you need effortless reachability with nearly anyone on iOS and Android or frequent video calls over normal Internet.",
+      "when_relais": "Use Relais when you want messaging without exposing a phone number, private local/off-grid communication, or infrastructure you control.",
+      "faq_items": [
+        { "q": "Is WhatsApp content encryption weaker than Relais?", "a": "No. WhatsApp uses the Signal Protocol (X3DH and Double Ratchet), which offers stronger per-message key rotation than Reticulum. The main differences are identity (phone number vs local key), metadata control, closed vs open source, and offline mesh capability." },
+        { "q": "Does Meta read WhatsApp message content?", "a": "According to the WhatsApp Security Whitepaper, personal 1:1 and group chat content is encrypted end-to-end, while Meta processes account, device, IP, and delivery metadata needed to operate its servers." },
+        { "q": "Can I switch entirely from WhatsApp to Relais with iPhone friends?", "a": "Not directly today because Relais currently supports Android, Linux, macOS, and Windows without an iOS app yet." }
+      ],
+      "sources": [
+        { "label": "WhatsApp Security Whitepaper", "publisher": "WhatsApp / Meta", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
+        { "label": "WhatsApp Privacy Policy", "publisher": "WhatsApp", "url": "https://www.whatsapp.com/legal/privacy-policy" },
+        { "label": "Reticulum Network Stack Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "signal",
+      "alt_slug": "signal",
+      "name": "Signal",
+      "card_summary": "Compare Signal's PQXDH, Sealed Sender, and phone privacy against Relais's zero-account off-grid Reticulum network.",
+      "title": "Relais vs Signal: Cryptography, Metadata & Off-Grid Facts",
+      "description": "Honest technical comparison between Relais and Signal: PQXDH and Double Ratchet vs Reticulum, phone registration, Sealed Sender, and offline mesh.",
+      "h1": "Relais vs Signal",
+      "sub": "Signal sets the gold standard for cloud-assisted cryptography with PQXDH, Double Ratchet, and Sealed Sender. Relais takes a different path: zero registration, no central server dependency, and offline radio or local Wi-Fi links.",
+      "headers": ["Criterion", "Relais", "Signal"],
+      "rows": [
+        { "criterion": "Registration Requirement", "relais": { "tone": "yes", "badge": "No phone or email", "detail": "Instant local keypair generation with no central registration step." }, "other": { "tone": "no", "badge": "Phone number required", "detail": "Registration requires a phone number (now hidden from chats by default via usernames)." } },
+        { "criterion": "Cryptographic Key Exchange", "relais": { "tone": "partial", "badge": "Classical ECC", "detail": "X25519 + Ed25519 + HKDF-SHA256 + AES-256-CBC/HMAC-SHA256." }, "other": { "tone": "yes", "badge": "PQXDH (Post-Quantum)", "detail": "Hybrid X25519 + ML-KEM (Kyber) defending against Harvest Now, Decrypt Later." } },
+        { "criterion": "Forward Secrecy Model", "relais": { "tone": "partial", "badge": "Per-link + Ratchets", "detail": "Ephemeral X25519 link sessions and optional per-contact packet ratchets." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Unique ephemeral key per message with automatic post-compromise healing." } },
+        { "criterion": "Metadata Protection", "relais": { "tone": "yes", "badge": "No directory, local hops", "detail": "No central server over Wi-Fi/radio; relays can be self-hosted (rnsd/lxmd)." }, "other": { "tone": "yes", "badge": "Sealed Sender + SGX", "detail": "Sealed Sender hides sender identity from Signal servers; contact discovery uses SGX enclaves." } },
+        { "criterion": "Infrastructure & Federation", "relais": { "tone": "yes", "badge": "Decentralized", "detail": "Public or private IFAC-isolated relays, plus P2P direct links." }, "other": { "tone": "no", "badge": "Single operator", "detail": "AGPLv3 server is open source, but official clients connect strictly to Signal servers." } },
+        { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Works without Internet on Wi-Fi LAN, and Android BLE Mesh or LoRa RNode." }, "other": { "tone": "no", "badge": "Internet required", "detail": "All messages and calls route through Signal's Internet servers." } },
+        { "criterion": "Open-Source Licensing", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Open client and Reticulum/LXMF/LXST core modules on GitHub." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3", "detail": "Both Signal client apps and Signal server code are open source and independently audited." } },
+        { "criterion": "Platforms & Calls", "relais": { "tone": "partial", "badge": "Android + 3 PC OS", "detail": "Audio calls (FDX/PTT); no iOS app or video calling yet." }, "other": { "tone": "yes", "badge": "iOS, Android, Desktop", "detail": "Includes native iPhone support plus encrypted group audio and video calls." } }
+      ],
+      "competitor_strengths": [
+        "Stronger modern threat model against quantum adversaries (PQXDH with ML-KEM) and key theft (Double Ratchet).",
+        "Sealed Sender minimizes who-talks-to-whom metadata even on central servers, and usernames hide phone numbers inside chats.",
+        "Run by the non-profit Signal Foundation with native iOS support and encrypted group video calls."
+      ],
+      "relais_strengths": [
+        "Requires zero phone number even during first-time setup, avoiding SIM ties completely.",
+        "Continues operating when cellular and fiber Internet fail, via Wi-Fi LAN, Bluetooth Mesh, or LoRa RNode.",
+        "Anyone can deploy and isolate a private family or team propagation relay with zero external service dependency."
+      ],
+      "when_other": "Choose Signal for everyday Internet communication with friends or activists on iPhone and Android where PQXDH post-quantum security and Sealed Sender matter most.",
+      "when_relais": "Choose Relais when you cannot rely on central servers or Internet connectivity, want zero phone-number registration, or need local Wi-Fi, Bluetooth, and LoRa links.",
+      "faq_items": [
+        { "q": "Did Signal remove the phone number requirement completely?", "a": "Signal hides your phone number from people you chat with by default and lets you connect using usernames, but a phone number is still required to register an account." },
+        { "q": "Why doesn't Relais use Double Ratchet and PQXDH?", "a": "Reticulum is engineered for ultra-constrained 500-byte packets over radio links like LoRa (1 to 12 kbps) where large post-quantum prekeys and ratchet headers would overwhelm airtime." },
+        { "q": "Can I self-host a Signal server instead?", "a": "Although Signal publishes its AGPLv3 server code, Signal prohibits third-party clients on its network and official Signal clients do not support switching server endpoints, whereas Relais supports custom rnsd/lxmd relays out of the box." }
+      ],
+      "sources": [
+        { "label": "Signal Technical Specifications & PQXDH", "publisher": "signal.org", "url": "https://signal.org/docs/specifications/pqxdh/" },
+        { "label": "Technology Preview: Sealed Sender", "publisher": "signal.org", "url": "https://signal.org/blog/sealed-sender/" },
+        { "label": "Phone Number Privacy and Usernames", "publisher": "signal.org", "url": "https://signal.org/blog/phone-number-privacy-usernames/" },
+        { "label": "Reticulum Network Stack Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "telegram",
+      "alt_slug": "telegram",
+      "name": "Telegram",
+      "card_summary": "Compare Telegram's Cloud Chats and opt-in Secret Chats against Relais's default E2EE everywhere.",
+      "title": "Relais vs Telegram: Cloud Chats, Secret Chats & Ownership",
+      "description": "Factual comparison of Relais and Telegram: Cloud vs Secret Chats, group encryption, server code access, phone accounts, and off-grid operation.",
+      "h1": "Relais vs Telegram",
+      "sub": "Telegram excels at massive cloud communities, bots, and instant cross-device history sync. By default, however, Telegram stores Cloud Chats and all groups on its servers rather than using end-to-end encryption.",
+      "headers": ["Criterion", "Relais", "Telegram"],
+      "rows": [
+        { "criterion": "Default 1:1 Encryption", "relais": { "tone": "yes", "badge": "E2EE always on", "detail": "Every private message, media file, and call is encrypted end-to-end by default." }, "other": { "tone": "partial", "badge": "Opt-in Secret Chats", "detail": "Regular Cloud Chats use client-server encryption; E2EE Secret Chats must be started manually per device." } },
+        { "criterion": "Group Chat Encryption", "relais": { "tone": "yes", "badge": "E2EE groups", "detail": "All multi-member groups are end-to-end encrypted by default." }, "other": { "tone": "no", "badge": "Not E2EE", "detail": "Telegram FAQ confirms regular groups, supergroups, and channels use Cloud encryption (server keys)." } },
+        { "criterion": "Registration", "relais": { "tone": "yes", "badge": "Zero registration", "detail": "Generated locally; no phone number, email, or paid blockchain number." }, "other": { "tone": "no", "badge": "Phone or Fragment ID", "detail": "Standard sign-up requires a phone number (usernames can hide it afterwards)." } },
+        { "criterion": "Cryptographic Protocol", "relais": { "tone": "yes", "badge": "Reticulum standard", "detail": "Standard X25519, Ed25519, HKDF-SHA256, AES-256-CBC/HMAC-SHA256." }, "other": { "tone": "partial", "badge": "MTProto 2.0", "detail": "Custom protocol; E2EE Secret Chats use Diffie-Hellman key exchange and 256-bit AES." } },
+        { "criterion": "Multi-Device History Sync", "relais": { "tone": "partial", "badge": "Manual backup file", "detail": "Identity and chats export via passphrase-encrypted .relaisbackup." }, "other": { "tone": "yes", "badge": "Instant cloud sync", "detail": "Cloud Chats sync immediately across phones, desktops, and web browsers." } },
+        { "criterion": "Server Transparency & Control", "relais": { "tone": "yes", "badge": "Open & self-hostable", "detail": "No proprietary central server; run private IFAC-isolated relays anywhere." }, "other": { "tone": "no", "badge": "Closed servers", "detail": "Desktop client is open source, while Telegram server software remains closed source." } },
+        { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Operates on Wi-Fi LAN, Android Bluetooth Mesh, and LoRa RNode without Internet." }, "other": { "tone": "no", "badge": "Internet required", "detail": "Cannot operate without connecting to Telegram's cloud infrastructure." } },
+        { "criterion": "Community Scale", "relais": { "tone": "partial", "badge": "Personal & team scale", "detail": "Focused on private contacts, small teams, and NomadNet nodes." }, "other": { "tone": "yes", "badge": "Up to 200k members", "detail": "Supports large public channels, 200,000-member supergroups, and bots." } }
+      ],
+      "competitor_strengths": [
+        "Seamless instant cloud sync across iOS, Android, desktop, and web with generous cloud file limits.",
+        "Huge public broadcast channels, 200,000-member groups, and rich bot integrations.",
+        "Optional Secret Chats provide client-to-client E2EE with self-destruct timers."
+      ],
+      "relais_strengths": [
+        "End-to-end encryption is never optional and covers both 1:1 chats and groups on all connected devices.",
+        "No central cloud database holds your conversation history or group membership graphs.",
+        "Continues operating offline over Wi-Fi, Android Bluetooth Mesh, or LoRa radio."
+      ],
+      "when_other": "Use Telegram for public communities, broadcast channels, bot workflows, and multi-device convenience where cloud access outweighs E2EE.",
+      "when_relais": "Use Relais for private personal or team chats where every message and group must be end-to-end encrypted without server storage.",
+      "faq_items": [
+        { "q": "Are regular Telegram chats end-to-end encrypted?", "a": "No. Per Telegram's official FAQ, default Cloud Chats and all groups/channels are encrypted between your device and Telegram servers so history can sync. Only opt-in 1:1 Secret Chats are end-to-end encrypted." },
+        { "q": "Why doesn't Telegram sync Secret Chats across devices?", "a": "Because Secret Chat keys exist only on the two endpoints participating in that session, which also means starting one on a phone makes it unavailable on a laptop." },
+        { "q": "Can Relais replace a 10,000-member Telegram channel?", "a": "No. Relais encrypts group messages directly per member for private chats and teams rather than giant public broadcast channels." }
+      ],
+      "sources": [
+        { "label": "Telegram Official FAQ (Secret Chats & Security)", "publisher": "telegram.org", "url": "https://telegram.org/faq" },
+        { "label": "Telegram MTProto & End-to-End Secret Chats API", "publisher": "core.telegram.org", "url": "https://core.telegram.org/api/end-to-end" },
+        { "label": "Reticulum Network Stack Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "sms",
+      "alt_slug": "sms",
+      "name": "SMS",
+      "card_summary": "Compare standard cellular SMS (3GPP TS 23.040) against end-to-end encrypted Relais messages and voice calls.",
+      "title": "Relais vs SMS: Encryption, SIM Risks & Offline Reach",
+      "description": "Compare standard SMS (3GPP TS 23.040) and Relais: plaintext SMSC routing, SS7 risks, SIM dependencies, pricing, and off-grid Wi-Fi/radio.",
+      "h1": "Relais vs SMS",
+      "sub": "SMS reaches virtually any mobile phone on Earth without installing an app, making it unmatched as a universal fallback. By design (3GPP TS 23.040), however, SMS has no end-to-end encryption and fails completely without cellular towers or SIM service.",
+      "headers": ["Criterion", "Relais", "SMS (3GPP TS 23.040)"],
+      "rows": [
+        { "criterion": "End-to-End Encryption", "relais": { "tone": "yes", "badge": "Mandatory E2EE", "detail": "Every message, file, location pin, and call is encrypted end-to-end." }, "other": { "tone": "no", "badge": "None (Plaintext core)", "detail": "3GPP SMS does not specify E2EE; carriers process text in plaintext on SMSCs." } },
+        { "criterion": "Signaling & SIM Risks", "relais": { "tone": "yes", "badge": "No SIM or phone number", "detail": "Key-based destinations eliminate SIM-swapping and SS7 interception." }, "other": { "tone": "no", "badge": "SS7 / SIM-swap exposure", "detail": "NIST SP 800-63B classifies SMS as a restricted channel due to SS7, Diameter, and porting risks." } },
+        { "criterion": "Cost & Carrier Dependency", "relais": { "tone": "yes", "badge": "Free, zero SIM needed", "detail": "No monthly plan, international SMS fees, or roaming surcharges." }, "other": { "tone": "no", "badge": "Active carrier & fees", "detail": "Requires an active SIM/plan; international or roaming texts often incur fees." } },
+        { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Works between devices without cellular towers via Wi-Fi LAN or Android BLE/LoRa." }, "other": { "tone": "no", "badge": "Needs cell towers", "detail": "Completely unusable in dead zones or after cellular tower outages." } },
+        { "criterion": "Rich Media & Calls", "relais": { "tone": "yes", "badge": "Photos, files, Opus voice", "detail": "High-res photos (EXIF stripped), encrypted files, voice notes, maps, and live audio calls." }, "other": { "tone": "no", "badge": "160-char plain text", "detail": "Limited to short text segments (or costly, unencrypted MMS with carrier compression)." } },
+        { "criterion": "Spam Filtering", "relais": { "tone": "yes", "badge": "Closed by default", "detail": "Strangers cannot deliver messages or ring your device unless you allow requests." }, "other": { "tone": "no", "badge": "Open phone number", "detail": "Anyone with or dialing a 10-digit number can send phishing and spam texts." } },
+        { "criterion": "Universal Zero-App Reach", "relais": { "tone": "no", "badge": "Requires RNS/Relais app", "detail": "Contacts need Relais (or compatible LXMF apps like Sideband/Columba/MeshChat)." }, "other": { "tone": "yes", "badge": "Built into every phone", "detail": "Works with basic feature phones and every smartphone without installing anything." } }
+      ],
+      "competitor_strengths": [
+        "Preinstalled on virtually every phone in the world, including dumbphones and emergency handsets.",
+        "Works across basic 2G/3G/4G/5G cellular coverage even when mobile data is turned off."
+      ],
+      "relais_strengths": [
+        "Protects messages and voice with mandatory end-to-end encryption instead of carrier plaintext.",
+        "Requires no SIM card, carrier subscription, or roaming plan, and stops spam at the protocol level.",
+        "Communicates directly over local Wi-Fi or Android BLE/LoRa radios where no cellular signal exists."
+      ],
+      "when_other": "Rely on SMS only as an emergency fallback to reach contacts who only have a regular phone number on an active cellular network.",
+      "when_relais": "Use Relais for private daily messaging, Wi-Fi tablets or laptops without SIM cards, international contacts without carrier fees, and dead-zone resilience.",
+      "faq_items": [
+        { "q": "Why does NIST restrict SMS for security codes?", "a": "NIST SP 800-63B restricts out-of-band SMS authentication because standard SMS lacks end-to-end encryption and is vulnerable to SIM-swapping, number porting, and SS7/Diameter interception." },
+        { "q": "Can cellular providers read SMS messages?", "a": "Yes. Standard SMS messages are decrypted at the carrier's Short Message Service Center (SMSC) for routing, logging, and inter-carrier delivery." },
+        { "q": "Does Relais work on a phone without a SIM card?", "a": "Yes. Any phone or laptop with Wi-Fi (or Android Bluetooth / USB LoRa) can install and use Relais with no SIM card at all." }
+      ],
+      "sources": [
+        { "label": "3GPP TS 23.040: Technical realization of SMS", "publisher": "3GPP", "url": "https://portal.3gpp.org/desktopmodules/Specifications/SpecificationDetails.aspx?specificationId=747" },
+        { "label": "NIST SP 800-63B Digital Identity Guidelines", "publisher": "NIST", "url": "https://pages.nist.gov/800-63-3/sp800-63b.html" },
+        { "label": "Reticulum Network Stack Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "rcs",
+      "alt_slug": "rcs",
+      "name": "RCS",
+      "card_summary": "Compare GSMA RCS Universal Profile 3.0 (MLS encryption, carrier IMS, SMS fallback) against Relais.",
+      "title": "Relais vs RCS: GSMA UP 3.0 MLS Encryption, SIM & Offline",
+      "description": "Factual comparison of Relais and RCS: GSMA Universal Profile 3.0 MLS E2EE rollout, SMS fallback, SIM/carrier metadata, and off-grid independence.",
+      "h1": "Relais vs RCS",
+      "sub": "RCS modernizes built-in phone messaging with read receipts and GSMA Universal Profile 3.0's MLS encryption standard. Still, RCS ties your identity to a phone number and carrier infrastructure, and falls back to insecure protocols when unsupported.",
+      "headers": ["Criterion", "Relais", "RCS (GSMA Universal Profile)"],
+      "rows": [
+        { "criterion": "End-to-End Encryption", "relais": { "tone": "yes", "badge": "Unconditional E2EE", "detail": "Always encrypted end-to-end with zero plaintext fallback." }, "other": { "tone": "partial", "badge": "App & UP 3.0 dependent", "detail": "GSMA UP 3.0 (March 2025) standardizes cross-platform MLS E2EE (RFC 9420), while rollout varies across OS versions and apps; RCS Business Messaging is not E2EE." } },
+        { "criterion": "Plaintext Fallback Behavior", "relais": { "tone": "yes", "badge": "Never downgrades", "detail": "Envelopes stay encrypted on propagation nodes until received." }, "other": { "tone": "no", "badge": "Can fall back to SMS", "detail": "When peer client, OS, or carrier lacks RCS support, chats degrade to unencrypted SMS/MMS." } },
+        { "criterion": "Identity & Network Anchor", "relais": { "tone": "yes", "badge": "Self-sovereign keys", "detail": "Zero SIM, carrier, or phone number required." }, "other": { "tone": "no", "badge": "SIM + Carrier IMS", "detail": "Identity stays tied to a mobile number verified by 3GPP SIM/AKA and carrier/Google/Apple hubs." } },
+        { "criterion": "Routing & Contact Metadata", "relais": { "tone": "yes", "badge": "Minimal & self-hostable", "detail": "No central telco directory; optional private family or team relays." }, "other": { "tone": "no", "badge": "Carrier & hub visible", "detail": "Phone numbers, timestamps, message sizes, and IPs remain visible to RCS/IMS routing servers." } },
+        { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Functions without Internet across Wi-Fi LAN, Android BLE Mesh, and LoRa RNode." }, "other": { "tone": "no", "badge": "IP / Carrier required", "detail": "Requires cellular data or Wi-Fi connected to carrier/RCS backend servers." } },
+        { "criterion": "Native Desktop Support", "relais": { "tone": "yes", "badge": "Linux, macOS, Windows", "detail": "Standalone native desktop apps work independently from your phone." }, "other": { "tone": "partial", "badge": "Phone-linked", "detail": "Tied to mobile device/web pairing (Google Messages web or Apple ecosystem Continuity)." } },
+        { "criterion": "Built-in OS Reach", "relais": { "tone": "no", "badge": "App install needed", "detail": "Needs Relais (or compatible Reticulum client) on both sides." }, "other": { "tone": "yes", "badge": "Default Messages app", "detail": "Built directly into Google Messages on Android and Apple Messages since iOS 18." } }
+      ],
+      "competitor_strengths": [
+        "Built right into default Messages apps on Android and iOS 18+, removing app-install friction.",
+        "GSMA Universal Profile 3.0 specifies interoperable personal E2EE across platforms using IETF MLS (RFC 9420).",
+        "Supports typing indicators, high-resolution media, and modern group chats for phone-number contacts."
+      ],
+      "relais_strengths": [
+        "Zero silent downgrade to unencrypted SMS: privacy guarantees stay uniform regardless of carrier or OS.",
+        "Works on tablets and native Linux, macOS, and Windows desktops without a SIM card or phone tethered nearby.",
+        "Operates locally and off-grid via Wi-Fi LAN, Android Bluetooth Mesh, and LoRa RNode hardware."
+      ],
+      "when_other": "Use RCS when texting everyday contacts who only use their phone's built-in Messages app and accept carrier phone-number identity.",
+      "when_relais": "Use Relais when you require strict E2EE with zero SMS fallback, no SIM or carrier dependence, native Linux/Windows desktop independence, or off-grid operation.",
+      "faq_items": [
+        { "q": "Aren't Android-to-iPhone RCS chats already end-to-end encrypted everywhere?", "a": "The GSMA published Universal Profile 3.0 with MLS encryption (RFC 9420) in March 2025, enabling Android and iOS vendors to adopt cross-platform E2EE, but actual encryption depends on client, OS, and carrier rollout, whereas Google Messages previously used proprietary Signal extensions only between Google Messages users." },
+        { "q": "Does RCS work on a Linux or Windows PC without a phone?", "a": "No. Standard RCS anchors identity to a mobile SIM/phone number and relies on phone pairing or carrier registration." },
+        { "q": "Are RCS Business messages end-to-end encrypted?", "a": "No. Under GSMA specifications, personal chats can use MLS E2EE in UP 3.0, while RCS Business Messaging (A2P) is only transport-encrypted to server platforms." }
+      ],
+      "sources": [
+        { "label": "GSMA: RCS Encryption (Universal Profile 3.0 announcement)", "publisher": "gsma.com", "url": "https://www.gsma.com/newsroom/resources/rcs-encryption-a-leap-towards-secure-and-interoperable-messaging/" },
+        { "label": "GSMA RCS Universal Profile 3.0 Specifications", "publisher": "gsma.com", "url": "https://www.gsma.com/solutions-and-impact/technologies/networks/gsma_resources/gsma-rcs-universal-profile-3-0-specifications/" },
+        { "label": "IETF RFC 9420: Messaging Layer Security (MLS)", "publisher": "rfc-editor.org", "url": "https://www.rfc-editor.org/rfc/rfc9420" },
+        { "label": "Reticulum Network Stack Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    }
+  ]
+}

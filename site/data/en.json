@@ -1,20 +1,21 @@
 {
   "lang": "en",
-  "title": "Relais — Encrypted Mesh Messenger & Voice Calls on Reticulum",
-  "description": "Open-source E2EE messenger and Opus voice calls on Reticulum (LXMF/LXST). Works off-grid via Wi-Fi LAN, BLE, LoRa or TCP on Android, Linux, macOS & Windows.",
-  "canonical": "https://relais.sakemaer.fr/",
   "alt_lang": "fr",
   "alt_label": "FR",
-  "alt_url": "https://relais.sakemaer.fr/fr/",
-  "alt_href": "./fr/",
-  "asset_prefix": "./assets",
-  "og_image": "https://relais.sakemaer.fr/assets/img/og-card-en.png",
-  "og_image_alt": "Relais — Encrypted messaging and voice calls interface across Desktop and Android",
   "og_locale": "en_US",
+  "og_locale_alt": "fr_FR",
+  "og_image": "https://relais.sakemaer.fr/assets/img/og-card-en.png",
+  "og_image_alt": "Relais private messaging and voice calls interface on desktop and mobile",
+  "home_href": "/",
+  "how_it_works_href": "/how-it-works/",
+  "compare_href": "/compare/",
+  "download_href": "/#download",
+
+  "nav_aria_label": "Main navigation",
   "skip_to_content": "Skip to main content",
   "nav_features": "Features",
-  "nav_network": "Mesh Network",
-  "nav_security": "Security",
+  "nav_how_it_works": "How it works",
+  "nav_compare": "Compare",
   "nav_download": "Download",
   "nav_faq": "FAQ",
   "nav_github": "GitHub",
@@ -22,204 +23,297 @@
   "theme_toggle_label": "Toggle light or dark theme",
   "menu_toggle_label": "Open navigation menu",
 
-  "eyebrow": "Open Source · Reticulum / LXMF / LXST · v{VERSION}",
-  "hero_h1_prefix": "Encrypted messaging that works ",
-  "hero_h1_accent": "with or without Internet.",
-  "hero_sub": "Relais brings Signal-grade UX to the decentralized Reticulum network. Send E2EE messages, Opus voice notes, HD calls, files, and live telemetry across Android, Linux, macOS, and Windows — with zero phone numbers or central accounts.",
-  "hero_cta_default": "Download Relais",
-  "hero_cta_android": "Download for Android (.apk)",
-  "hero_cta_linux": "Download for Linux (.AppImage)",
-  "hero_cta_macos": "Download for macOS (.dmg)",
-  "hero_cta_windows": "Download for Windows (.msi)",
-  "hero_cta_github": "View Source on GitHub",
-  "metrics": [
-    { "strong": "0", "label": "Phone numbers or servers" },
-    { "strong": "E2EE", "label": "Ed25519 + X25519 + AES-GCM" },
-    { "strong": "4 OS", "label": "Android · Linux · macOS · Windows" },
-    { "strong": "Off-Grid", "label": "Wi-Fi LAN · BLE · LoRa · TCP" }
-  ],
-
-  "screen_tabs": [
-    { "src": "./assets/img/desktop-chat.webp", "label": "4-Pane Messaging", "alt": "Relais desktop 4-pane encrypted messaging workspace showing chats, conversation thread, and contact inspector" },
-    { "src": "./assets/img/desktop-qr.webp", "label": "QR & lxma:// Identity", "alt": "Relais QR code sharing view displaying cryptographic identity invite link" },
-    { "src": "./assets/img/desktop-settings.webp", "label": "Settings & Appearance", "alt": "Relais settings screen showing encrypted identity address, theme selector, backup, and network tools" }
-  ],
-
-  "trust_items": [
-    { "title": "Zero Central Accounts", "body": "Your identity is an Ed25519 + X25519 keypair generated locally on your device." },
-    { "title": "Standard Protocol Interop", "body": "Speak LXMF 1.3.2 & LXST natively with Sideband, Columba, MeshChat, and lxmd relays." },
-    { "title": "Closed by Default", "body": "Unknown callers and unverified senders are silenced unless you explicitly enable requests." },
-    { "title": "Local Encrypted Vault", "body": "Messages, attachments, and keys stay sealed inside SQLite and encrypted block storage." }
-  ],
-
-  "features_kicker": "Built for resilience",
-  "features_title": "Everything you expect from a modern messenger — nothing you leak to a cloud.",
-  "features_sub": "Simple everyday chat on the surface, full Reticulum mesh routing, custom relays, and IFAC isolation one tap away.",
-
-  "bento_msg_badge": "LXMF 1.3.2",
-  "bento_msg_title": "Rich Encrypted Messaging & Groups",
-  "bento_msg_body": "Text, quoted replies, emoji reactions, read receipts, live typing indicators, contact introductions, and multi-member encrypted groups — plus an instant local Note to Self vault.",
-  "bento_msg_chips": ["Opus Voice Notes", "Read Receipts (0x41)", "Contact Cards (0x42)", "Offline Relay Sync"],
-
-  "bento_mesh_badge": "Interactive Topology",
-  "bento_mesh_title": "Multi-Transport Reticulum Routing",
-  "bento_mesh_body": "Switch seamlessly between local Wi-Fi, Bluetooth Mesh, LoRa radio hardware, and encrypted TCP/IFAC relays.",
-  "mesh_node_you": "Your Device",
-  "mesh_node_radio": "Local / Radio",
-  "mesh_node_relay": "Relay (IFAC)",
-  "mesh_node_peer": "Contact",
-  "mesh_transports": [
-    { "id": "lan", "label": "Wi-Fi LAN", "range": "Local subnet", "bitrate": "10+ Mbps", "offline": "Zero Internet", "desc": "Zero-config UDP multicast discovery across phones & laptops on the same Wi-Fi or hotspot." },
-    { "id": "ble", "label": "BLE Mesh", "range": "~30–80 m", "bitrate": "~120 kbps", "offline": "Peer-to-peer", "desc": "Direct Bluetooth Low Energy device-to-device links when Wi-Fi and cellular networks disappear." },
-    { "id": "lora", "label": "LoRa RNode", "range": "2–25+ km", "bitrate": "1–12 kbps", "offline": "Off-grid RF", "desc": "Plug in a USB-OTG or Bluetooth LoRa RNode for long-range emergency and off-grid packets." },
-    { "id": "tcp", "label": "TCP + IFAC", "range": "Global", "bitrate": "Broadband", "offline": "Private or Public", "desc": "Connect to public community relays or isolate a family/team relay with cryptographic IFAC." },
-    { "id": "prop", "label": "Propagation", "range": "Store & Forward", "bitrate": "Async Sync", "offline": "Offline Inbox", "desc": "Encrypted LXMF store-and-forward nodes hold messages until an offline contact reconnects." }
-  ],
-  "mesh_lbl_range": "Range",
-  "mesh_lbl_bitrate": "Throughput",
-  "mesh_lbl_mode": "Connectivity",
-
-  "bento_voice_badge": "LXST Real-Time",
-  "bento_voice_title": "Full-Duplex & Push-to-Talk Calls",
-  "bento_voice_body": "Low-latency encrypted Opus voice calls with Full-Duplex mode, Walkie-Talkie PTT gate, and adaptive bitrate profiles (6 to 32 kbps) for LoRa or fiber.",
-
-  "bento_map_badge": "Telemetry & Maps",
-  "bento_map_title": "Live Location & Sensor Telemetry",
-  "bento_map_body": "Send a one-time GPS map pin or continuous encrypted tracking (battery, altitude, CPU/sensors) rendered on offline-capable MapLibre & OpenStreetMap tiles.",
-
-  "bento_vault_badge": "Keystore & Vault",
-  "bento_vault_title": "Instant QR Onboarding & .relaisbackup",
-  "bento_vault_body": "Scan a QR code or share an lxma:// link with verified public key. Export your identity, trusted contacts, and groups to an Argon2/AES-protected backup anytime.",
-
-  "bento_ux_badge": "Signal + Power User",
-  "bento_ux_title": "Same Polished 4-Pane UI Everywhere",
-  "bento_ux_body": "Compose Multiplatform shares the same clean 3/4-column workspace across Android tablets, Linux, macOS, and Windows — including NomadNet browser and announce explorer.",
-
-  "sec_kicker": "Cryptography & Privacy",
-  "sec_title": "Designed against metadata leaks.",
-  "sec_sub": "Relais eliminates central directories, push notification tokens, and IP-to-phone-number bindings from day one.",
-  "compare_headers": ["Capability", "Relais (Reticulum)", "Mainstream Cloud Messengers"],
-  "compare_rows": [
-    { "cap": "Account registration", "relais": "No phone number, no email", "other": "Phone number or account required" },
-    { "cap": "Off-grid operation", "relais": "Wi-Fi LAN, BLE Mesh & LoRa RNode", "other": "Stops completely without Internet" },
-    { "cap": "Private family/team relay", "relais": "Self-hosted rnsd/lxmd + IFAC auth", "other": "Locked to vendor servers" },
-    { "cap": "Unknown sender handling", "relais": "Closed by default (opt-in requests)", "other": "Exposed to spam & scraping" },
-    { "cap": "Telemetry & attachment vault", "relais": "AES-256-GCM local encrypted vault", "other": "Cloud sync & server retention" },
-    { "cap": "Voice calls & notes", "relais": "LXST Opus FDX/PTT P2P links", "other": "Vendor VoIP/SFU relay servers" }
-  ],
-  "crypto_pills": [
-    "Ed25519 Signatures",
-    "X25519 Key Exchange",
-    "HKDF-SHA256",
-    "AES-256-GCM Vault",
-    "Reticulum 1.6.2",
-    "LXMF 1.3.2",
-    "Concentus Opus"
-  ],
-
-  "dl_kicker": "All Platforms",
-  "dl_title": "Download Relais v{VERSION}",
-  "dl_sub": "Pre-built installers published via GitHub Actions for Android and Desktop, verified with SHA-256 checksums.",
-  "dl_detected": "Recommended for you",
-  "dl_cards": [
-    {
-      "os": "android",
-      "name": "Android",
-      "desc": "Signed APK for Android 8.0+ phones & tablets (BLE, USB LoRa RNode, full-screen calls).",
-      "primary_label": "Download APK",
-      "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-android.apk",
-      "secondary_label": "All Android builds →",
-      "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
-    },
-    {
-      "os": "linux",
-      "name": "Linux",
-      "desc": "Portable AppImage (x86_64) & .tar.gz archive with install-user.sh, plus Flatpak recipe.",
-      "primary_label": "Download AppImage",
-      "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-x86_64.AppImage",
-      "secondary_label": "Download .tar.gz archive →",
-      "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/relais-{VERSION}-linux-x86_64.tar.gz"
-    },
-    {
-      "os": "macos",
-      "name": "macOS",
-      "desc": "Native Apple Silicon (.dmg) desktop image with Keychain master-key protection.",
-      "primary_label": "Download .dmg",
-      "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-macos-arm64.dmg",
-      "secondary_label": "macOS release page →",
-      "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
-    },
-    {
-      "os": "windows",
-      "name": "Windows",
-      "desc": "Signed-structure Windows x64 (.msi) installer with DPAPI vault encryption.",
-      "primary_label": "Download .msi",
-      "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-windows-x64.msi",
-      "secondary_label": "Checksums & notes →",
-      "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/SHA256SUMS.txt"
-    }
-  ],
-  "verify_label": "Verify every download:",
-  "verify_copy": "Copy",
-  "verify_copied": "Copied!",
-
-  "faq_kicker": "FAQ",
-  "faq_title": "Frequently Asked Questions",
-  "faq_items": [
-    {
-      "q": "What makes Relais different from Signal, Telegram, or WhatsApp?",
-      "a": "Relais requires zero phone numbers, emails, or central servers. It runs natively on the Reticulum Network Stack so you can communicate over Internet relays, local Wi-Fi, Bluetooth Mesh, or LoRa RNode hardware even when the Internet is down."
-    },
-    {
-      "q": "Can I talk to people using Sideband, Columba, or MeshChat?",
-      "a": "Yes. Relais implements standard Reticulum (RNS), LXMF 1.3.2, and LXST telemetry/messaging formats. Extension fields like read receipts (0x41) and capabilities (0x43) are strictly optional and safely ignored by other Reticulum clients."
-    },
-    {
-      "q": "Does Relais require an Internet connection?",
-      "a": "No. On local subnets (Wi-Fi / hotspot), nearby Bluetooth LE devices, or connected LoRa RNode radios, peers discover each other automatically without Internet access."
-    },
-    {
-      "q": "Can I run my own private family or team relay?",
-      "a": "Yes. You can deploy your own rnsd and lxmd propagation node on any Linux VPS or Raspberry Pi, restrict access with an IFAC network name/passphrase, and pair it inside Relais in seconds."
-    },
-    {
-      "q": "How do unknown incoming messages and calls work?",
-      "a": "Privacy is closed by default: messages and calls from contacts not in your trusted list are blocked until you choose to enable Message Requests or Unknown Calls in Privacy settings."
-    },
-    {
-      "q": "How is my identity backed up across Android and Desktop?",
-      "a": "Relais lets you export an AES-encrypted, passphrase-protected .relaisbackup file containing your identity keys, trusted contacts, and groups so you can restore on Linux, macOS, Windows, or another Android phone."
-    },
-    {
-      "q": "Are Android and Desktop UIs consistent?",
-      "a": "Yes. Both share the Compose Multiplatform :relais-shared UI core with the exact Signal-inspired 3/4-pane split layout on Desktop and Android tablets, plus keyboard shortcuts and file drag-and-drop."
-    },
-    {
-      "q": "Is Relais open source and how are releases verified?",
-      "a": "Yes, the full source code is published on GitHub. Every release is automatically built after full multi-module tests and 100% domain coverage verification, alongside SHA256SUMS.txt checksums."
-    }
-  ],
-
-  "footer_tagline": "Open-source encrypted Reticulum, LXMF & LXST messenger for Android, Linux, macOS & Windows.",
-  "footer_attribution": "Built with Reticulum Network Stack, Jetpack Compose & Compose Multiplatform, Koin, MapLibre & OpenStreetMap (ODbL).",
+  "footer_col_explore": "Explore",
+  "footer_col_compare": "Compare Relais",
+  "footer_home": "Home",
+  "footer_compare_all": "Overview & Matrix",
+  "footer_tagline": "Free, open-source private messaging and voice calls across Android, Linux, macOS, and Windows.",
+  "footer_attribution": "Built on the open Reticulum network with Jetpack Compose Multiplatform, MapLibre, and OpenStreetMap (ODbL).",
   "footer_releases": "Releases",
   "footer_issues": "Issues",
-  "footer_packaging": "Packaging Guide",
   "footer_switch_lang": "Version française",
 
-  "cmdk_placeholder": "Jump to section, download, or switch theme…",
+  "cmdk_placeholder": "Search pages, comparisons, or downloads...",
   "cmdk_actions": [
-    { "label": "Download Relais for my OS", "hint": "Action", "action": "download-os" },
-    { "label": "Explore Mesh Transports", "hint": "#network", "action": "#network" },
-    { "label": "View Features Bento Grid", "hint": "#features", "action": "#features" },
-    { "label": "Read FAQ", "hint": "#faq", "action": "#faq" },
+    { "label": "Download Relais for your device", "hint": "Action", "action": "download-os" },
+    { "label": "How Relais works (Cryptography & Network)", "hint": "Tech", "action": "/how-it-works/" },
+    { "label": "Compare all messengers (Overview)", "hint": "Compare", "action": "/compare/" },
+    { "label": "Relais vs WhatsApp", "hint": "Compare", "action": "/compare/whatsapp/" },
+    { "label": "Relais vs Signal", "hint": "Compare", "action": "/compare/signal/" },
+    { "label": "Relais vs Telegram", "hint": "Compare", "action": "/compare/telegram/" },
+    { "label": "Relais vs SMS", "hint": "Compare", "action": "/compare/sms/" },
+    { "label": "Relais vs RCS", "hint": "Compare", "action": "/compare/rcs/" },
     { "label": "Toggle Light / Dark Theme", "hint": "Theme", "action": "toggle-theme" },
-    { "label": "Passer en Français (/fr/)", "hint": "Lang", "action": "./fr/" },
+    { "label": "Passer en Français (/fr/)", "hint": "Lang", "action": "/fr/" },
     { "label": "Open GitHub Repository", "hint": "External", "action": "https://github.com/kevin-sakemaer/relais" }
   ],
 
-  "not_found_title": "404 — Page Not Found | Relais",
-  "not_found_heading": "Route not found on this mesh.",
-  "not_found_body": "The page you requested does not exist. Return to the Relais homepage or browse releases on GitHub.",
-  "not_found_cta": "Back to Relais Home"
+  "home": {
+    "title": "Relais: Private Messaging & Calls, With or Without Internet",
+    "description": "Free, open-source encrypted chat, voice calls, and map sharing for Android, Linux, macOS, and Windows. No phone number or account needed.",
+    "canonical": "https://relais.sakemaer.fr/",
+    "alt_canonical": "https://relais.sakemaer.fr/fr/",
+    "alt_href": "/fr/",
+    "eyebrow": "Free & Open Source · Android, Linux, macOS, Windows · v{VERSION}",
+    "h1_prefix": "Private messaging that works ",
+    "h1_accent": "even without Internet.",
+    "sub": "Send messages, voice notes, photos, and clear voice calls to the people you trust across Android, Linux, macOS, and Windows. Zero phone numbers, zero sign-ups, zero central servers collecting your contacts.",
+    "cta_default": "Download Relais",
+    "cta_android": "Download for Android (.apk)",
+    "cta_linux": "Download for Linux (.AppImage)",
+    "cta_macos": "Download for macOS (.dmg)",
+    "cta_windows": "Download for Windows (.msi)",
+    "cta_secondary": "How it works",
+    "metrics": [
+      { "strong": "0", "label": "Phone numbers or accounts" },
+      { "strong": "Private", "label": "Encrypted by default" },
+      { "strong": "4 OS", "label": "Android, Linux, macOS, Windows" },
+      { "strong": "Offline", "label": "Works via Wi-Fi, Bluetooth or radio" }
+    ],
+    "screen_tabs": [
+      { "src": "/assets/img/desktop-chat.webp", "label": "Chats & Groups", "alt": "Relais desktop workspace showing encrypted chats, active conversation thread, and contact details" },
+      { "src": "/assets/img/desktop-qr.webp", "label": "Add by QR Code", "alt": "Relais QR code invitation screen for adding a contact without sharing a phone number" },
+      { "src": "/assets/img/desktop-settings.webp", "label": "Simple Settings", "alt": "Relais settings workspace with appearance options, encrypted backup, and network preferences" }
+    ],
+    "trust_items": [
+      { "title": "Start in seconds", "body": "Just pick a display name. No phone number, no email address, and no verification codes." },
+      { "title": "Only people you trust", "body": "Unknown callers and messages from strangers stay blocked unless you choose to accept requests." },
+      { "title": "Ready when Internet drops", "body": "Keep chatting over local Wi-Fi, nearby Bluetooth on Android, or community relays." },
+      { "title": "Your data stays on your device", "body": "Messages, photos, and keys live locked on your device instead of a company cloud." }
+    ],
+    "features_kicker": "Built for real life",
+    "features_title": "Everything you expect from a modern messenger, without giving away your identity.",
+    "features_sub": "Simple enough for family and friends every day, resilient enough when travel, storms, or outages cut off regular networks.",
+    "cards": [
+      {
+        "span": "span-6",
+        "badge": "Everyday Chat",
+        "title": "Fast messages, groups, and voice notes",
+        "body": "Chat one-on-one or in private groups with quoted replies, emoji reactions, read receipts, typing indicators, photos, files, and voice notes, plus a private Note to Self space.",
+        "chips": ["Voice Notes", "Private Groups", "Read Receipts", "Note to Self"]
+      },
+      {
+        "span": "span-6",
+        "badge": "Works Offline",
+        "title": "Keep talking even when the cell network disappears",
+        "body": "Over the Internet, Relais connects across public or family-hosted relays. When Internet goes out, phones and laptops still talk over local Wi-Fi, and Android phones reach nearby devices via Bluetooth or long-range LoRa radio.",
+        "chips": ["Internet Relays", "Local Wi-Fi", "Android Bluetooth", "LoRa Radio"]
+      },
+      {
+        "span": "span-4",
+        "badge": "Clear Audio",
+        "title": "Live voice calls and Walkie-Talkie mode",
+        "body": "Make direct encrypted voice calls or switch to push-to-talk mode for quick radio-style check-ins on weak connections.",
+        "visual": "voice"
+      },
+      {
+        "span": "span-4",
+        "badge": "Location Sharing",
+        "title": "Share a map pin on your terms",
+        "body": "Send a single meeting point or share live movement with battery status for a set time, and stop anytime from one place.",
+        "chips": ["One-time Pin", "Timed Live Share", "Map View"]
+      },
+      {
+        "span": "span-4",
+        "badge": "Portable",
+        "title": "Add by QR code and back up cleanly",
+        "body": "Scan a friend's QR code in person or share an invite link. Export one encrypted file anytime to move your contacts to a new phone or PC.",
+        "chips": ["QR Pairing", "Encrypted Backup", "Zero Cloud Lock-in"]
+      },
+      {
+        "span": "span-12",
+        "badge": "Same App Everywhere",
+        "title": "A familiar desktop and tablet layout, completely open source",
+        "body": "Use the same clean workspace on Android phones, tablets, Linux, macOS, and Windows with drag-and-drop files and full open-source code you can verify.",
+        "chips": ["Android 8.0+", "Linux", "macOS", "Windows"]
+      }
+    ],
+    "compare_kicker": "Honest Comparisons",
+    "compare_title": "How Relais compares with other messengers",
+    "compare_sub": "Every messaging tool has strengths and trade-offs. We compare verified facts from official specifications, never hype.",
+    "compare_all_cta": "See full comparison table",
+    "tech_kicker": "Under the hood",
+    "tech_title": "Want to verify the cryptography, protocols, and limits?",
+    "tech_body": "Read our source-backed technical guide covering Reticulum, LXMF, LXST, encryption algorithms, key storage, and what Relais does not claim to do.",
+    "tech_cta": "Read Technical Deep Dive",
+    "dl_kicker": "Download",
+    "dl_title": "Get Relais v{VERSION}",
+    "dl_sub": "Official installers built directly from source in GitHub Actions with SHA-256 verification.",
+    "dl_detected": "Recommended for you",
+    "dl_cards": [
+      {
+        "os": "android",
+        "name": "Android",
+        "desc": "Signed APK for Android 8.0+ phones and tablets, including Bluetooth mesh and USB/BT LoRa radio.",
+        "primary_label": "Download APK",
+        "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-android.apk",
+        "secondary_label": "All Android releases",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
+      },
+      {
+        "os": "linux",
+        "name": "Linux",
+        "desc": "Portable x86_64 AppImage and .tar.gz bundle with install helper, plus Flatpak manifest.",
+        "primary_label": "Download AppImage",
+        "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-x86_64.AppImage",
+        "secondary_label": "Download .tar.gz archive",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/relais-{VERSION}-linux-x86_64.tar.gz"
+      },
+      {
+        "os": "macos",
+        "name": "macOS",
+        "desc": "Native Apple Silicon (.dmg) app with local key storage protected by macOS Keychain.",
+        "primary_label": "Download .dmg",
+        "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-macos-arm64.dmg",
+        "secondary_label": "macOS release notes",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
+      },
+      {
+        "os": "windows",
+        "name": "Windows",
+        "desc": "Windows x64 (.msi) installer with local vault protection backed by Windows DPAPI.",
+        "primary_label": "Download .msi",
+        "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-windows-x64.msi",
+        "secondary_label": "SHA-256 checksums",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/SHA256SUMS.txt"
+      }
+    ],
+    "verify_label": "Check download integrity:",
+    "verify_copy": "Copy",
+    "verify_copied": "Copied!",
+    "faq_kicker": "FAQ",
+    "faq_title": "Common Questions",
+    "faq_items": [
+      {
+        "q": "Do I need a phone number or email to use Relais?",
+        "a": "No. Relais creates a unique private keypair directly on your device during setup. You only pick a display name and start chatting."
+      },
+      {
+        "q": "Can I use Relais without Internet access?",
+        "a": "Yes. Devices on the same Wi-Fi or mobile hotspot find each other automatically without Internet. On Android, Relais also connects nearby phones over Bluetooth Low Energy or long-range LoRa radios."
+      },
+      {
+        "q": "Can random strangers message or call me?",
+        "a": "No. Privacy is closed by default: unknown messages and unknown calls are blocked unless you explicitly turn on Message Requests or Unknown Calls in settings."
+      },
+      {
+        "q": "Does Relais work with Sideband, Columba, or MeshChat?",
+        "a": "Yes. Relais uses the open Reticulum, LXMF, and LXST standards, so you can exchange messages with users on compatible Reticulum apps and community relays."
+      },
+      {
+        "q": "What happens to my messages if I switch phones or computers?",
+        "a": "Because nothing is stored on a company cloud, you export a passphrase-protected backup file (.relaisbackup) from Settings and restore your keys, contacts, and groups on your new device."
+      },
+      {
+        "q": "Is there an iPhone or iOS version?",
+        "a": "Not yet. Relais currently supports Android (8.0+), Linux, macOS, and Windows."
+      }
+    ]
+  },
+
+  "how_it_works": {
+    "title": "How Relais Works: Reticulum, Encryption & Architecture",
+    "description": "Verified technical architecture of Relais: Reticulum routing, X25519/Ed25519 keys, AES encryption, local BLKVAULT1 storage, and honest limits.",
+    "canonical": "https://relais.sakemaer.fr/how-it-works/",
+    "alt_canonical": "https://relais.sakemaer.fr/fr/fonctionnement/",
+    "alt_href": "/fr/fonctionnement/",
+    "crumb_label": "How it works",
+    "kicker": "Technical Architecture",
+    "h1": "How Relais works under the hood",
+    "sub": "Every technical claim below is verified directly against the Relais Kotlin source code and the official Reticulum, LXMF, and LXST specifications.",
+    "verified_badge": "Verified against source code v{VERSION} and official Reticulum docs",
+    "toc_title": "Architecture layers",
+    "specs": [
+      {
+        "badge": "Layer 1: Identity",
+        "title": "Dual 256-bit keypair, zero directory",
+        "items": [
+          "<strong>Key generation:</strong> Each device generates a 512-bit RnsIdentity combining a 256-bit <strong>X25519</strong> keypair (Diffie-Hellman encryption) and a 256-bit <strong>Ed25519</strong> keypair (digital signatures).",
+          "<strong>Addressing:</strong> Destinations are addressed by the first 16 bytes (32 hex characters) of the SHA-256 hash of public key material and application name, requiring no DNS or central phone directory.",
+          "<strong>Closed privacy:</strong> Incoming messages and calls from unverified hashes stay blocked by default unless Message Requests or Unknown Calls are enabled."
+        ]
+      },
+      {
+        "badge": "Layer 2: Wire Encryption",
+        "title": "Reticulum Modified Fernet + Per-Link Forward Secrecy",
+        "items": [
+          "<strong>Asymmetric packets &amp; LXMF:</strong> Messages derive a 64-byte session key using an ephemeral <strong>X25519</strong> key exchange and <strong>HKDF-SHA256</strong> (salted with identity hash), then encrypt payloads in Reticulum tokens (16-byte IV, <strong>AES-256-CBC</strong> with PKCS7 padding, authenticated via <strong>HMAC-SHA256</strong>) and sign with <strong>Ed25519</strong>. Optional X25519 ratchets are used when advertised.",
+          "<strong>Reticulum Links &amp; LXST calls:</strong> Direct links negotiate ephemeral per-link X25519 session keys authenticated by Ed25519 proofs, providing forward secrecy per session.",
+          "<strong>Voice pipeline:</strong> LXST encodes audio via Concentus <strong>Opus</strong> across four selectable profiles: <strong>MQ (8 kbps)</strong>, <strong>LL (12 kbps)</strong>, <strong>HQ (16 kbps)</strong>, and <strong>SHQ (32 kbps stereo)</strong> in Full-Duplex or Push-to-Talk mode."
+        ]
+      },
+      {
+        "badge": "Layer 3: Local Vault & Backups",
+        "title": "AES-256-GCM chunked storage and PBKDF2 backups",
+        "items": [
+          "<strong>Attachment &amp; message vault:</strong> Stored locally inside SQLite WAL and encrypted <code>BLKVAULT1</code> 64 KB streams using <strong>AES-256-GCM</strong> (12-byte IV, 128-bit authentication tag) to detect tampering or truncation. Outgoing images strip EXIF metadata.",
+          "<strong>OS key protection:</strong> Master keys sit in <strong>Android Keystore</strong> (hardware StrongBox when present), <strong>Linux Freedesktop Secret Service</strong> (<code>secret-tool</code>), <strong>macOS Keychain</strong>, or <strong>Windows DPAPI</strong> (with strict 0600 file fallback in headless Linux).",
+          "<strong>Portable backups (.relaisbackup):</strong> <code>RELBAK1</code> files derive encryption keys from your passphrase via <strong>PBKDF2-HMAC-SHA256 (600,000 iterations)</strong> with a 16-byte random salt protecting a <code>BLKVAULT1</code> container."
+        ]
+      },
+      {
+        "badge": "Layer 4: Protocols & Interop",
+        "title": "Standard LXMF, Propagation Nodes & IFAC isolation",
+        "items": [
+          "<strong>Protocol compatibility:</strong> Speaks standard Reticulum, LXMF 1.3.2, LXST, and NomadNet Micron pages to interoperate with Sideband, Columba, and MeshChat. Optional Relais extension fields (read receipts <code>0x41</code>, contact cards <code>0x42</code>, capabilities <code>0x43</code>, location pins <code>0x44</code>, typing <code>0x46</code>) are safely ignored by other clients.",
+          "<strong>Async store-and-forward:</strong> When a contact is offline, Relais deposits encrypted LXMF envelopes at an LXMF propagation node (automatic closest node or manual hash) with automatic cooldown failover after 2 failed syncs.",
+          "<strong>Private relays with IFAC:</strong> TCP interfaces support Interface Access Codes (derived via SHA-256 and HKDF-SHA256) so only nodes with your family or team passphrase pass packets."
+        ]
+      }
+    ],
+    "mesh_kicker": "Multi-Transport Routing",
+    "mesh_title": "Interactive transport explorer",
+    "mesh_body": "Inspect each Reticulum interface supported by Relais, including exact platform availability.",
+    "mesh_node_you": "Your Device",
+    "mesh_node_radio": "Local / Radio",
+    "mesh_node_relay": "Relay (IFAC)",
+    "mesh_node_peer": "Contact",
+    "mesh_lbl_range": "Typical Range",
+    "mesh_lbl_bitrate": "Practical Rate",
+    "mesh_lbl_mode": "Platforms",
+    "mesh_transports": [
+      { "id": "lan", "label": "Wi-Fi LAN", "range": "Local subnet", "bitrate": "10+ Mbps", "offline": "Android & Desktop", "desc": "UDP multicast discovery (AutoInterface) across phones and computers on the same Wi-Fi or hotspot, zero Internet needed." },
+      { "id": "ble", "label": "BLE Mesh", "range": "10 to 80 m", "bitrate": "Tens of kbps", "offline": "Android only", "desc": "Direct Bluetooth Low Energy GATT fragmentation between nearby Android devices when Wi-Fi and cellular are down." },
+      { "id": "lora", "label": "LoRa RNode", "range": "2 to 20+ km", "bitrate": "1 to 12 kbps", "offline": "Android only (USB/BT)", "desc": "Hardware KISS framing over USB-OTG or Bluetooth serial to an external RNode transceiver for long-range off-grid text and voice." },
+      { "id": "tcp", "label": "TCP + IFAC", "range": "Global", "bitrate": "Broadband", "offline": "Android & Desktop", "desc": "HDLC-framed TCP links to community nodes or self-hosted rnsd servers, optionally isolated with cryptographic IFAC." },
+      { "id": "prop", "label": "Propagation", "range": "Store & Forward", "bitrate": "Async Sync", "offline": "Android & Desktop", "desc": "Encrypted LXMF propagation nodes hold envelopes for offline peers, synced with PoW stamps and automatic failover." }
+    ],
+    "limits_title": "Honest scope and current limitations",
+    "limits_sub": "Security transparency requires stating clearly what Relais does not provide today:",
+    "limits_items": [
+      "<strong>Platform coverage:</strong> Relais runs on Android 8.0+, Linux, macOS, and Windows. There is no iOS or iPadOS version yet.",
+      "<strong>Hardware radio scope:</strong> Direct Bluetooth LE mesh and external LoRa RNode drivers currently run on Android. Desktop builds use Wi-Fi LAN, TCP/IFAC relays, and Propagation Nodes.",
+      "<strong>Cryptographic design vs Signal:</strong> Reticulum uses classical Curve25519 (X25519) + Ed25519 and per-link ephemeral keys with optional ratchets, optimized for low-bandwidth radio packets. It does not implement post-quantum KEM (Signal PQXDH) or per-message Double Ratchet self-healing.",
+      "<strong>Network metadata over Internet relays:</strong> Reticulum packets contain no source address header, and there is no central directory. However, when you connect directly over TCP to a public community relay, that relay still sees your connecting IP address unless you use a self-hosted relay, local Wi-Fi/radio, or a VPN/Tor tunnel.",
+      "<strong>Group scale:</strong> Groups use encrypted pairwise fan-out to member hashes for personal and team chats, not huge public broadcast channels."
+    ],
+    "faq_kicker": "Technical FAQ",
+    "faq_title": "Protocol & Cryptography Questions",
+    "faq_items": [
+      {
+        "q": "Why does Reticulum use AES-256-CBC + HMAC-SHA256 on the wire but AES-256-GCM locally?",
+        "a": "Wire tokens strictly follow the official Reticulum specification for full interoperability with Sideband, Columba, lxmd, and Python RNS nodes, while local BLKVAULT1 storage uses AES-256-GCM with 64 KB authenticated chunks."
+      },
+      {
+        "q": "What protects my .relaisbackup file if someone gets a copy?",
+        "a": "Exported RELBAK1 backups derive a 256-bit key from your passphrase using 600,000 iterations of PBKDF2-HMAC-SHA256 and a random 16-byte salt, then encrypt the payload inside a BLKVAULT1 AES-256-GCM stream."
+      },
+      {
+        "q": "How do Proof-of-Work stamps work on LXMF?",
+        "a": "Relais implements Reticulum 1.6.x and LXMF 1.3.x proof-of-work stamps to deter spam on public propagation nodes and link requests, configurable per network policy."
+      },
+      {
+        "q": "Can I audit the exact cryptography implementation?",
+        "a": "Yes. All primitives live in the relais-core and reticulum-core modules on GitHub with 100% unit test coverage verification on core security boundaries."
+      }
+    ],
+    "sources_title": "Primary Technical Sources",
+    "sources": [
+      { "label": "Reticulum Network Stack Official Manual", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" },
+      { "label": "Reticulum Reference Implementation", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/Reticulum" },
+      { "label": "LXMF Protocol Specification & Code", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/LXMF" },
+      { "label": "LXST Lightweight Extensible Stream Transport", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/LXST" },
+      { "label": "Relais Source Code (relais-core & reticulum-core)", "publisher": "github.com/kevin-sakemaer", "url": "https://github.com/kevin-sakemaer/relais" }
+    ]
+  }
 }

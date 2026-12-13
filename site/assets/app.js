@@ -154,7 +154,10 @@
       const act = el.getAttribute("data-cmdk-action");
       closePalette();
       if (act === "toggle-theme" && themeBtn) themeBtn.click();
-      else if (act === "download-os" && heroDlBtn) heroDlBtn.click();
+      else if (act === "download-os") {
+        if (heroDlBtn) heroDlBtn.click();
+        else window.location.href = document.body.getAttribute("data-dl-href") || "/#download";
+      }
       else if (act && act.startsWith("http")) window.open(act, "_blank", "noopener");
       else if (act) window.location.href = act;
     });
