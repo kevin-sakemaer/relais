@@ -19,11 +19,15 @@ import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
+import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
+import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
 import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
 import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
 import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
+import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
+import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -67,13 +71,13 @@ class DesktopUiRenderVerificationTest {
         val peer = SharedContact(destHash = peerDest, displayName = "Alice")
         val msg1 = SharedMessage(
             messageHash = "m1", conversationId = peerDest, isGroup = false,
-            senderDestHash = peerDest, outgoing = false, body = "Salut depuis Sideband !",
+            senderDestHash = peerDest, outgoing = false, body = "Hey from Sideband!",
             kind = SharedMessageKind.TEXT, deliveryState = SharedDeliveryState.DELIVERED,
             timestampMs = System.currentTimeMillis() - 60_000L,
         )
         val msg2 = SharedMessage(
             messageHash = "m2", conversationId = peerDest, isGroup = false,
-            senderDestHash = myDest, outgoing = true, body = "Parfait, client Desktop Linux prêt !",
+            senderDestHash = myDest, outgoing = true, body = "Awesome, Linux Desktop client is ready!",
             kind = SharedMessageKind.TEXT, deliveryState = SharedDeliveryState.DELIVERED,
             timestampMs = System.currentTimeMillis() - 10_000L, peerReadAtMs = System.currentTimeMillis(),
         )
@@ -133,17 +137,72 @@ class DesktopUiRenderVerificationTest {
                 navState = SharedNavState(overlay = SharedOverlay.Qr(0)),
             ),
         )
+        renderSnapshot(
+            File(outDir, "desktop_06_4pane_dark.png"),
+            DesktopUiState(
+                runtime = baseRuntime,
+                settings = settings.copy(themeModeCode = SharedThemeMode.DARK.code),
+                chats = chats,
+                trustedContacts = listOf(peer),
+                activeMessages = listOf(msg1, msg2),
+                navState = SharedNavState(
+                    selectedTab = SharedMainTab.MESSAGES,
+                    activeConversation = SharedActiveConversation(peerDest, false),
+                    overlay = SharedOverlay.ContactProfile(peerDest),
+                ),
+            ),
+        )
+        val groupChat = SharedConversationItem(
+            "33".repeat(16), "Family", true,
+            msg1.copy(messageHash = "m3", conversationId = "33".repeat(16), isGroup = true, body = "See you on the local mesh tonight"),
+            unreadCount = 2, sortTimestampMs = msg1.timestampMs,
+        )
+        renderComposable(File(outDir, "mobile_01_chats_dark.png"), 412, 892) {
+            RelaisSharedTheme(themeMode = SharedThemeMode.DARK) {
+                SharedChatsListPane(
+                    items = chats + groupChat,
+                    connectivityBadge = SharedConnectivityBadge.CONNECTED,
+                    pendingRequestsCount = 0,
+                    pendingGroupInvites = emptyList(),
+                    archivedCount = 0,
+                    archivedUnreadCount = 0,
+                    selectedConversationId = null,
+                    onOpenSearch = {}, onNewChat = {}, onOpenConversation = { _, _ -> },
+                    onTogglePin = {}, onToggleMute = {}, onToggleArchive = {},
+                    onDeleteConversation = {}, onOpenArchived = {}, onOpenRequests = {},
+                    onAcceptGroupInvite = {}, onDeclineGroupInvite = {},
+                )
+            }
+        }
+        renderComposable(File(outDir, "mobile_02_conversation_light.png"), 412, 892) {
+            RelaisSharedTheme(themeMode = SharedThemeMode.LIGHT) {
+                SharedConversationPane(
+                    conversationId = peerDest, title = "Alice", isGroup = false, isSelfNote = false,
+                    routeSummary = "Internet · 1 hop", isSharingLiveLocation = false,
+                    messages = listOf(msg1, msg2), senderNameResolver = { "Alice" }, typingSummary = null,
+                    playingMessageHash = null, isRecordingVoice = false, imageLoader = { null },
+                    onStartCall = {}, onOpenInfo = {}, onSendText = { _, _ -> }, onTypingChanged = {},
+                    onAttachFile = {}, onToggleVoiceRecord = {}, onToggleVoicePlay = {},
+                    onOpenImage = {}, onOpenAttachment = {}, onSaveAttachment = {},
+                    onOpenLocation = {}, onAddSharedContact = {}, onReact = { _, _ -> },
+                    onCopyText = {}, onDeleteMessage = {},
+                )
+            }
+        }
 
         outDir.listFiles().orEmpty().forEach { f ->
             assertTrue("Rendered screenshot missing or empty: ${f.name}", f.isFile && f.length() > 10_000L)
         }
     }
 
-    private fun renderSnapshot(outFile: File, state: DesktopUiState) {
-        @Suppress("OPT_IN_USAGE")
-        val scene = ImageComposeScene(width = 1280, height = 800) {
+    private fun renderSnapshot(outFile: File, state: DesktopUiState) =
+        renderComposable(outFile, 1280, 800) {
             DesktopRootContent(state = state, controller = controller)
         }
+
+    private fun renderComposable(outFile: File, width: Int, height: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
+        @Suppress("OPT_IN_USAGE")
+        val scene = ImageComposeScene(width = width, height = height) { content() }
         scene.use {
             val img = it.render()
             val data = img.encodeToData(EncodedImageFormat.PNG)!!
