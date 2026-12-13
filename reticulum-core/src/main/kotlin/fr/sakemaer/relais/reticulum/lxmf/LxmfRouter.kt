@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * LXMF Delivery & Propagation Router on top of [RnsTransport].
@@ -49,23 +50,16 @@ class LxmfRouter(
     private val _inboundMessages = MutableSharedFlow<LxmfMessage>(extraBufferCapacity = 128)
     val inboundMessages: SharedFlow<LxmfMessage> = _inboundMessages.asSharedFlow()
 
-    @Volatile
-    var onLog: ((String) -> Unit)? = null
+    @Volatile var onLog: ((String) -> Unit)? = null
+    @Volatile var propagationNodeDestHash: ByteArray? = null
+    @Volatile var backupPropagationNodesProvider: (() -> List<ByteArray>)? = null
+    @Volatile var onPropagationDeliveryResult: ((destHash: ByteArray, success: Boolean) -> Unit)? = null
+    @Volatile private var lastLocalPathReplyMs: Long = 0L
+    private val lastPeerActivityMs = ConcurrentHashMap<String, Long>()
 
     private fun log(msg: String) {
         onLog?.invoke(msg)
     }
-
-    @Volatile
-    var propagationNodeDestHash: ByteArray? = null
-
-    @Volatile
-    var backupPropagationNodesProvider: (() -> List<ByteArray>)? = null
-
-    @Volatile
-    var onPropagationDeliveryResult: ((destHash: ByteArray, success: Boolean) -> Unit)? = null
-    @Volatile
-    private var lastLocalPathReplyMs: Long = 0L
 
     fun setDisplayName(name: String, newStampCost: Int? = stampCost) {
         displayName = name.trim().ifBlank { "Relais Node" }
@@ -149,6 +143,8 @@ class LxmfRouter(
         }
         val msgHashHex = RelaisCryptoPrimitives.toHexLower(packed.messageHash)
         onMessageHashComputed?.invoke(msgHashHex)
+        val destHex = RelaisCryptoPrimitives.toHexLower(destinationHash16)
+        val sendStartedMs = System.currentTimeMillis()
 
         // 1. Opportunistic single packet when fits inside encrypted SINGLE MTU
         var pathRequested = false
@@ -178,6 +174,7 @@ class LxmfRouter(
                     if (transport.sendPacket(pkt)) {
                         opportunisticProved = withTimeoutOrNull(opportunisticTimeoutMs) { proofWait.await() } == true
                         if (opportunisticProved) {
+                            lastPeerActivityMs[destHex] = System.currentTimeMillis()
                             onProgress?.invoke(1f)
                             return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_OPPORTUNISTIC)
                         }
@@ -185,7 +182,8 @@ class LxmfRouter(
                 } finally {
                     transport.removeProofListener(listener)
                 }
-                if (!opportunisticProved) {
+                val provedAfterSend = (lastPeerActivityMs[destHex] ?: 0L) >= sendStartedMs
+                if (!opportunisticProved && !provedAfterSend) {
                     val stale = transport.pathTable.getPath(destinationHash16)
                     if (stale != null) {
                         log("Opportunistic unproved; invalidating cached path via ${stale.interfaceId} before Direct Link")
@@ -207,14 +205,13 @@ class LxmfRouter(
                     log("Direct link established=$established")
                     if (established) {
                         val sentDirect = if (packed.fullBytes.size <= 380) {
-                            link.sendEncrypted(RnsConstants.CONTEXT_NONE, packed.fullBytes).also { ok ->
-                                if (ok) onProgress?.invoke(1f)
-                            }
+                            LxmfLinkInlineSender.sendAndAwaitProof(transport, link, packed.fullBytes, establishTimeoutMs, onProgress = onProgress)
                         } else {
                             RnsResourceSender.sendAll(link, packed.fullBytes, onProgress = onProgress)
                         }
                         log("Direct send outcome=$sentDirect")
                         if (sentDirect) {
+                            lastPeerActivityMs[destHex] = System.currentTimeMillis()
                             return true
                         }
                     }
@@ -356,6 +353,7 @@ class LxmfRouter(
             ),
             preferredInterfaceId = interfaceId,
         )
+        lastPeerActivityMs[decoded.sourceHex.lowercase()] = System.currentTimeMillis()
         _inboundMessages.tryEmit(decoded)
     }
 
@@ -365,6 +363,7 @@ class LxmfRouter(
                 val msg = LxmfCodec.unpackDirect(data) { src -> transport.pathTable.recallIdentity(src) }
                 if (msg != null) {
                     log("RX resource msg=${msg.messageHashHex.take(8)} src=${msg.sourceHex.take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
+                    lastPeerActivityMs[msg.sourceHex.lowercase()] = System.currentTimeMillis()
                     _inboundMessages.tryEmit(msg)
                 } else {
                     log("RX resource unpackDirect returned null (${data.size}B)")
@@ -381,7 +380,8 @@ class LxmfRouter(
                 runCatching { link.provePacket(packet) }
                 val msg = LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }
                 if (msg != null) {
-                    log("RX direct msg=${msg.messageHashHex.take(8)} src=${msg.sourceHex.take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
+                    log("RX direct msg=${msg.messageHashHex.take(8)} src=${msg.sourceHex.lowercase().take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
+                    lastPeerActivityMs[msg.sourceHex.lowercase()] = System.currentTimeMillis()
                     _inboundMessages.tryEmit(msg)
                 }
             }

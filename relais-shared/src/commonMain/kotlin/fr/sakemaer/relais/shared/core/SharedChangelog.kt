@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.3",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Reliable Direct Link Proofs & Burst Outbound Delivery",
+                fr = "Preuves de livraison Direct Link & fiabilité des rafales",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Verified cryptographic packet proofs (both explicit 96-byte and Python RNS implicit 64-byte link proofs) on inline Direct Link messages (<= 380 B) before closing the link, and activated responder links when LRRTT arrives late or out of order.",
+                    fr = "Vérification cryptographique des preuves de paquet (96 octets explicite et 64 octets implicite compatible RNS Python) sur les messages Direct Link <= 380 o avant fermeture du lien, avec activation côté récepteur si LRRTT arrive en retard ou désordonné.",
+                ),
+                SharedLocalizedText(
+                    en = "Distinguished Propagation Node deposits from end-to-end delivery on Desktop (showing a single Sent check instead of double-check Delivered until the recipient reads or receives directly), serialized per-peer outbound bursts, switched Desktop typing indicators to ephemeral opportunistic packets, preserved wire-hash tracking across queue retries, chunked Desktop read-receipt batches, and recorded announce stamp/transfer metadata.",
+                    fr = "Distinction entre dépôt sur nœud de propagation (1 coche Envoyé) et livraison directe sur Bureau, sérialisation des rafales sortantes par pair, indicateurs de frappe Bureau éphémères, suivi des empreintes sur réessais, découpage des accusés de lecture et enregistrement des métadonnées d’annonces.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.2",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -337,20 +355,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Filtered coarse outliers and single-point teleportation spikes out of the 24-hour contact location history map.",
                     fr = "Nettoyage automatique des points imprécis et pics de téléportation dans l’historique de position sur 24h.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.15",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Clean Overlay Transitions (Contact, Group & Media)",
-                fr = "Transitions propres (Détails contact, groupe & médias)",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Eliminated stale-data flashes when opening or switching between Contact Details, Group Info, and Shared Media screens.",
-                    fr = "Suppression du bref flash des données précédentes lors de l’ouverture ou du passage entre Détails du contact, Infos du groupe et Médias partagés.",
                 ),
             ),
         ),

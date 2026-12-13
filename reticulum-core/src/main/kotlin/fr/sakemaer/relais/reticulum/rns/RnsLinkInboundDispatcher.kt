@@ -32,6 +32,12 @@ internal object RnsLinkInboundDispatcher {
             return
         }
         val plaintext = link.decryptBytes(packet.data) ?: return
+        if (!link.isInitiator && link.state == RnsLink.State.HANDSHAKE &&
+            packet.context != RnsConstants.CONTEXT_LRRTT &&
+            packet.context != RnsConstants.CONTEXT_LINKCLOSE
+        ) {
+            link.activateResponderFromRtt(0.05, interfaceId)
+        }
 
         when (packet.context) {
             RnsConstants.CONTEXT_LRRTT -> {

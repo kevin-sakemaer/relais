@@ -11,15 +11,8 @@ import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
-import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
-import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
-import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfTypingCodec
 import fr.sakemaer.relais.reticulum.lxmf.PropagationSyncClient
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
@@ -29,11 +22,9 @@ import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import fr.sakemaer.relais.reticulum.rns.RnsStampConfig
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
-import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
-import fr.sakemaer.relais.shared.core.isDelivered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +34,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.UUID
 
 class DesktopNodeEngine(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -57,6 +47,7 @@ class DesktopNodeEngine(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startMutex = Mutex()
     private val activeInterfaces = ArrayList<RnsInterface>()
+    private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault)
 
     @Volatile var transport: RnsTransport? = null; private set
     @Volatile var router: LxmfRouter? = null; private set
@@ -129,7 +120,7 @@ class DesktopNodeEngine(
         announceJob?.cancel()
         announceJob = scope.launch {
             t.announces.collect { evt ->
-                val (aspect, _) = inboundHandler.handleAnnounce(evt)
+                val (aspect, _) = inboundHandler.handleAnnounce(evt, t)
                 if (aspect == "lxmf.propagation" && r.propagationNodeDestHash == null) {
                     r.propagationNodeDestHash = evt.announce.destinationHash
                     identityDao.putSetting("selected_propagation_node", evt.announce.destHashHex)
@@ -225,107 +216,39 @@ class DesktopNodeEngine(
         replyTo: SharedMessage? = null,
     ) {
         val r = router ?: return
-        val vaultPath = if (plainBytes != null) vault.saveAttachmentBytes(plainBytes) else ""
-        val msgHash = RelaisCryptoPrimitives.sha256Hex("${r.deliveryDestHex}:$convId:${System.nanoTime()}".toByteArray())
-        val isSelf = convId == fr.sakemaer.relais.shared.core.SharedConstants.SELF_NOTE_ID
-        val localMsg = SharedMessage(
-            messageHash = msgHash,
-            conversationId = convId,
+        val t = transport ?: return
+        outbound.sendTextOrMedia(
+            router = r,
+            transport = t,
+            convId = convId,
             isGroup = isGroup,
-            senderDestHash = r.deliveryDestHex.lowercase(),
-            outgoing = true,
             body = body,
             kind = kind,
-            deliveryState = if (isSelf) SharedDeliveryState.DELIVERED else SharedDeliveryState.SENDING,
-            attachmentPath = vaultPath,
-            attachmentMime = attMime,
-            attachmentName = attName,
-            attachmentSizeBytes = plainBytes?.size?.toLong() ?: 0L,
+            plainBytes = plainBytes,
+            attName = attName,
+            attMime = attMime,
             mediaDurationMs = mediaDurationMs,
-            replyToHash = replyTo?.messageHash.orEmpty(),
-            replyQuote = replyTo?.body?.take(120).orEmpty(),
-            timestampMs = System.currentTimeMillis(),
-            deliveredAtMs = if (isSelf) System.currentTimeMillis() else 0L,
-            peerReadAtMs = if (isSelf) System.currentTimeMillis() else 0L,
+            replyTo = replyTo,
+            onStateUpdated = onStateUpdated,
         )
-        messagesDao.upsertMessage(localMsg)
-        onStateUpdated?.invoke()
-        if (isSelf) return
-
-        val fields = LinkedHashMap<Int, Any?>()
-        fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-        if (replyTo != null) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyTo.messageHash, replyTo.body))
-        if (plainBytes != null) {
-            when (kind) {
-                SharedMessageKind.IMAGE -> fields.putAll(LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment(attName.substringAfterLast('.', "jpg"), plainBytes)))
-                SharedMessageKind.AUDIO -> fields.putAll(LxmfAttachmentsCodec.encodeFields(audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, plainBytes)))
-                else -> fields.putAll(LxmfAttachmentsCodec.encodeFields(files = listOf(LxmfAttachmentsCodec.FileAttachment(attName.ifBlank { "file.bin" }, plainBytes))))
-            }
-        }
-        val targets = if (isGroup) {
-            val g = contactsDao.getGroup(convId)
-            val members = contactsDao.listGroupMembers(convId).map {
-                LxmfGroupCodec.GroupMemberDescriptor(it.memberDestHash, it.displayName, it.publicKeyHex.takeIf { p -> p.length == 128 })
-            }
-            fields.putAll(LxmfGroupCodec.encodeFields(LxmfGroupCodec.GroupEnvelope(convId, LxmfGroupCodec.GroupAction.MESSAGE, g?.name.orEmpty(), members, r.deliveryDestHex)))
-            members.map { it.destHashHex }.filter { !it.equals(r.deliveryDestHex, ignoreCase = true) }
-        } else listOf(convId)
-
-        var anyDelivered = false
-        for (target in targets) {
-            val res = r.sendMessage(
-                destinationHash16 = RelaisCryptoPrimitives.hexToBytes(target),
-                content = body,
-                fields = fields,
-                preferDirectLink = plainBytes != null,
-                onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msgHash, target) },
-            )
-            if (res.outcome.isDelivered()) anyDelivered = true
-            else messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msgHash, target, if (isGroup) convId else "")
-        }
-        if (anyDelivered) messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
-        onStateUpdated?.invoke()
     }
 
     suspend fun flushOutboundQueue() {
         val r = router ?: return
-        for (entry in messagesDao.listDueQueueEntries()) {
-            val m = messagesDao.getMessage(entry.messageHash)
-            if (m == null) { messagesDao.removeQueueEntry(entry.queueId); continue }
-            val bytes = if (m.attachmentPath.isNotBlank()) vault.readAttachmentBytes(m.attachmentPath) else null
-            val fields = LinkedHashMap<Int, Any?>()
-            fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-            if (bytes != null) {
-                when (m.kind) {
-                    SharedMessageKind.IMAGE -> fields.putAll(LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment(m.attachmentName.substringAfterLast('.', "jpg"), bytes)))
-                    SharedMessageKind.AUDIO -> fields.putAll(LxmfAttachmentsCodec.encodeFields(audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, bytes)))
-                    else -> fields.putAll(LxmfAttachmentsCodec.encodeFields(files = listOf(LxmfAttachmentsCodec.FileAttachment(m.attachmentName, bytes))))
-                }
-            }
-            val res = r.sendMessage(RelaisCryptoPrimitives.hexToBytes(entry.targetDestHash), content = m.body, fields = fields)
-            if (res.outcome.isDelivered()) {
-                messagesDao.removeQueueEntry(entry.queueId)
-                messagesDao.updateDeliveryState(m.messageHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
-            } else messagesDao.bumpQueueRetry(entry.queueId, entry.attempts)
-        }
+        val t = transport ?: return
+        outbound.flushOutboundQueue(r, t, onStateUpdated)
     }
 
     fun sendTyping(convId: String, active: Boolean) {
-        if (identityDao.getSetting("typing_indicators_enabled") == "0") return
         val r = router ?: return
-        val c = contactsDao.getContact(convId) ?: return
-        scope.launch {
-            val act = if (active) LxmfTypingCodec.TypingActivity.TEXT else LxmfTypingCodec.TypingActivity.STOP
-            r.sendMessage(RelaisCryptoPrimitives.hexToBytes(c.destHash), fields = LxmfTypingCodec.encodeTypingFields(act), allowPropagatedFallback = false)
-        }
+        val t = transport ?: return
+        outbound.sendTyping(scope, r, t, convId, active)
     }
 
     fun sendReadReceipts(convId: String, hashes: List<String>) {
         val r = router ?: return
-        if (hashes.isEmpty() || convId == fr.sakemaer.relais.shared.core.SharedConstants.SELF_NOTE_ID) return
-        scope.launch {
-            r.sendMessage(RelaisCryptoPrimitives.hexToBytes(convId), fields = LxmfReadReceiptCodec.encodeReadReceiptFields(hashes, System.currentTimeMillis()))
-        }
+        val t = transport ?: return
+        outbound.sendReadReceipts(scope, r, t, convId, hashes)
     }
 
     fun startCall(destHash: String) {

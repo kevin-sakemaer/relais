@@ -6,13 +6,17 @@ import fr.sakemaer.relais.core.backup.BackupGroupMemberEntry
 import fr.sakemaer.relais.core.backup.RelaisBackupCodec
 import fr.sakemaer.relais.core.backup.RelaisBackupPayload
 import fr.sakemaer.relais.reticulum.audio.ConcentusOpusCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.media.OggOpusContainer
 import fr.sakemaer.relais.reticulum.qr.QrMatrixCodec
 import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import fr.sakemaer.relais.shared.core.SharedChangelog
 import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedOpenSourceNotices
+import fr.sakemaer.relais.shared.core.isDeliveredDirectly
+import fr.sakemaer.relais.shared.core.toSharedDeliveryStateOrNull
 import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
 import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
@@ -39,8 +43,8 @@ class SharedModulesTest {
 
     @Test
     fun versionChangelogAndOpenSourceNoticesShareSingleSourceOfTruth() {
-        assertEquals("0.3.2", RelaisBuildVersion.VERSION_NAME)
-        assertEquals(37, RelaisBuildVersion.VERSION_CODE)
+        assertEquals("0.3.3", RelaisBuildVersion.VERSION_NAME)
+        assertEquals(38, RelaisBuildVersion.VERSION_CODE)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedConstants.APP_VERSION)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedChangelog.latestVersion)
         assertTrue(SharedChangelog.releases.size >= 30, "Expected full changelog history (>= 30 entries), got ${SharedChangelog.releases.size}")
@@ -101,5 +105,17 @@ class SharedModulesTest {
         val qr = QrMatrixCodec.encodeMatrix("lxma://test", 200)
         assertNotNull(qr)
         assertTrue(qr!!.width > 0 && qr.height > 0)
+    }
+
+    @Test
+    fun deliveryOutcomeMappingDistinguishesDirectAndPropagated() {
+        assertEquals(SharedDeliveryState.DELIVERED, LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT.toSharedDeliveryStateOrNull())
+        assertEquals(SharedDeliveryState.DELIVERED, LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC.toSharedDeliveryStateOrNull())
+        assertEquals(SharedDeliveryState.SENT, LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED.toSharedDeliveryStateOrNull())
+        assertEquals(null, LxmfRouter.DeliveryOutcome.FAILED_NO_PATH.toSharedDeliveryStateOrNull())
+        assertEquals(null, LxmfRouter.DeliveryOutcome.FAILED_REJECTED.toSharedDeliveryStateOrNull())
+        assertTrue(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT.isDeliveredDirectly())
+        assertTrue(LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC.isDeliveredDirectly())
+        assertFalse(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED.isDeliveredDirectly())
     }
 }

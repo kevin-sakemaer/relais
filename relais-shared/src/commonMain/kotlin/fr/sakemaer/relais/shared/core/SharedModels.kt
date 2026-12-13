@@ -215,10 +215,17 @@ fun formatAttachmentSize(bytes: Long): String = when {
     else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
 }
 
-fun LxmfRouter.DeliveryOutcome.isDelivered(): Boolean =
+fun LxmfRouter.DeliveryOutcome.isDeliveredDirectly(): Boolean =
     this == LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT ||
-        this == LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC ||
-        this == LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED
+        this == LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC
+
+fun LxmfRouter.DeliveryOutcome.toSharedDeliveryStateOrNull(): SharedDeliveryState? = when (this) {
+    LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
+    LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC -> SharedDeliveryState.DELIVERED
+    LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED -> SharedDeliveryState.SENT
+    LxmfRouter.DeliveryOutcome.FAILED_NO_PATH,
+    LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> null
+}
 
 fun sanitizeLocalFileName(raw: String, fallback: String = "attachment"): String {
     val base = File(raw).name.trim().ifBlank { fallback }

@@ -52,13 +52,26 @@ class DesktopInboundHandler(
 
     fun handleAnnounce(
         evt: RnsTransport.InboundAnnounceEvent,
+        transport: RnsTransport? = null,
     ): Pair<String, String> {
         val ann = evt.announce
         val aspect = classifyAnnounceAspect(ann.identity, ann.destinationHash)
-        val name = if (aspect == "lxmf.propagation") {
-            LxmaUriCodec.decodePropagationAnnounceAppData(ann.appData).displayName
-        } else {
-            LxmaUriCodec.decodeAnnounceAppData(ann.appData).displayName
+        val name = when (aspect) {
+            "lxmf.propagation" -> {
+                val meta = LxmaUriCodec.decodePropagationAnnounceAppData(ann.appData)
+                meta.stampCost?.let { transport?.pathTable?.rememberPropagationStampCost(ann.destinationHash, it) }
+                meta.stampCostExact?.let { transport?.pathTable?.rememberPropagationStampCostExact(ann.destinationHash, it) }
+                meta.perTransferLimitKb?.takeIf { it > 0 }?.let {
+                    transport?.pathTable?.rememberPropagationTransferLimitKb(ann.destinationHash, it)
+                }
+                meta.displayName
+            }
+            "lxmf.delivery" -> {
+                val meta = LxmaUriCodec.decodeAnnounceAppData(ann.appData)
+                meta.stampCost?.let { transport?.pathTable?.rememberLxmfStampCost(ann.destinationHash, it) }
+                meta.displayName
+            }
+            else -> LxmaUriCodec.decodeAnnounceAppData(ann.appData).displayName
         }
         val annPubHex = RelaisCryptoPrimitives.toHexLower(ann.identity.publicKey)
         identityDao.upsertAnnounce(

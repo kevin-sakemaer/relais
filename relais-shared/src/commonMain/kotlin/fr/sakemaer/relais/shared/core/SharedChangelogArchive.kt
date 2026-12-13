@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.15",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Clean Overlay Transitions (Contact, Group & Media)",
+            fr = "Transitions propres (Détails contact, groupe & médias)",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Eliminated stale-data flashes when opening or switching between Contact Details, Group Info, and Shared Media screens.",
+                fr = "Suppression du bref flash des données précédentes lors de l’ouverture ou du passage entre Détails du contact, Infos du groupe et Médias partagés.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.14",
         date = "2026-12-12",
         title = SharedLocalizedText(
