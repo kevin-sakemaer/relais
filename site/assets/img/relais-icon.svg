@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" x1="18" y1="90" x2="90" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0F303F"/>
+      <stop offset="0.50" stop-color="#137073"/>
+      <stop offset="1" stop-color="#16A19A"/>
+    </linearGradient>
+    <clipPath id="rounded">
+      <rect x="0" y="0" width="108" height="108" rx="26" ry="26"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#rounded)">
+    <rect x="0" y="0" width="108" height="108" fill="url(#bg)"/>
+    <g transform="translate(54 54) scale(1.38) translate(-54 -54)">
+      <path fill="#FFFFFF" d="M35.00,72.35 L35.00,44.99 A13.79,13.79 0 0,1 48.79,31.20 L59.21,31.20 A13.79,13.79 0 0,1 62.90,58.28 L60.71,55.48 A14.29,14.29 0 0,0 50.91,50.05 L59.21,50.05 A5.05,5.05 0 0,0 59.21,39.94 L48.79,39.94 A5.05,5.05 0 0,0 43.74,44.99 L43.74,72.35 A4.37,4.37 0 0,1 35.00,72.35 Z"/>
+      <path fill="none" stroke="#D6F6F2" stroke-opacity="0.80" stroke-width="8.74" stroke-linecap="round" stroke-linejoin="round" d="M39.37,72.35 L39.37,64.26 A10.07,10.07 0 0,1 57.38,58.07 L68.52,72.35"/>
+    </g>
+  </g>
+</svg>

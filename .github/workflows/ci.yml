@@ -34,9 +34,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Verify version sync and Linux packaging scripts
+      - name: Verify version sync, SEO & Linux packaging scripts
         run: |
           python3 scripts/extract-release-info.py --check
+          python3 scripts/build-and-verify-site.py --verify
           bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh
 
       - name: Run multi-module tests, architecture invariants & Kover 100%
