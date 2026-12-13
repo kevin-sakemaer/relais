@@ -27,6 +27,8 @@ import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryP
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -40,6 +42,7 @@ class RelaisOutboundDispatcher(
     private val networkDao: NetworkAndCallsDao,
 ) {
     private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
+    private val peerSendMutexes = ConcurrentHashMap<String, Mutex>()
 
     fun recoverOrphanedSending(localDestHex: String): Int =
         RelaisOutboundRecovery.recoverOrphanedSendingMessages(contactsDao, messagesDao, localDestHex)
@@ -72,23 +75,30 @@ class RelaisOutboundDispatcher(
         onProgress: ((Float) -> Unit)? = null,
         onHash: ((String) -> Unit)? = null,
     ): LxmfRouter.SendResult {
-        preseedTargetIdentity(targetHex, transport)
-        awaitPathAndIdentity(
-            hasPath = { transport.pathTable.hasPath(destBytes) },
-            hasIdentity = { transport.pathTable.recallIdentity(destBytes) != null },
-            requestPath = { transport.requestPath(destBytes) },
-        )
-        val hint = preseedTargetIdentity(targetHex, transport) ?: transport.pathTable.recallIdentity(destBytes)
-        return router.sendMessage(
-            destinationHash16 = destBytes,
-            content = content,
-            fields = fields,
-            recipientIdentityHint = hint,
-            preferDirectLink = preferDirectLink,
-            allowPropagatedFallback = allowPropagatedFallback,
-            onMessageHashComputed = onHash,
-            onProgress = onProgress,
-        )
+        val runDispatch: suspend () -> LxmfRouter.SendResult = {
+            preseedTargetIdentity(targetHex, transport)
+            awaitPathAndIdentity(
+                hasPath = { transport.pathTable.hasPath(destBytes) },
+                hasIdentity = { transport.pathTable.recallIdentity(destBytes) != null },
+                requestPath = { transport.requestPath(destBytes) },
+            )
+            val hint = preseedTargetIdentity(targetHex, transport) ?: transport.pathTable.recallIdentity(destBytes)
+            router.sendMessage(
+                destinationHash16 = destBytes,
+                content = content,
+                fields = fields,
+                recipientIdentityHint = hint,
+                preferDirectLink = preferDirectLink,
+                allowPropagatedFallback = allowPropagatedFallback,
+                onMessageHashComputed = onHash,
+                onProgress = onProgress,
+            )
+        }
+        return if (preferDirectLink) {
+            runDispatch()
+        } else {
+            peerSendMutexes.getOrPut(targetHex.lowercase()) { Mutex() }.withLock { runDispatch() }
+        }
     }
 
     private fun resolveConversationTargets(conversationId: String, isGroup: Boolean, localHex: String): List<String> =

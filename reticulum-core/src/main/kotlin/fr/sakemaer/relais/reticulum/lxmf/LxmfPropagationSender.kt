@@ -2,9 +2,7 @@ package fr.sakemaer.relais.reticulum.lxmf
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
-import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsLink
-import fr.sakemaer.relais.reticulum.rns.RnsPacket
 import fr.sakemaer.relais.reticulum.rns.RnsResourceSender
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CompletableDeferred
@@ -109,7 +107,14 @@ internal object LxmfPropagationSender {
                 return false
             }
             if (propBytes.size <= 380) {
-                return sendInlineAndAwaitProof(transport, link, propBytes, establishTimeoutMs, onProgress)
+                return LxmfLinkInlineSender.sendAndAwaitProof(
+                    transport = transport,
+                    link = link,
+                    payload = propBytes,
+                    timeoutBaseMs = establishTimeoutMs,
+                    failOnInboundPacket = true,
+                    onProgress = onProgress,
+                )
             }
             val rejected = CompletableDeferred<Unit>()
             val prevClosed = link.onClosed
@@ -126,57 +131,6 @@ internal object LxmfPropagationSender {
             return !tornDown && link.state == RnsLink.State.ACTIVE
         } finally {
             link.close()
-        }
-    }
-
-    private suspend fun sendInlineAndAwaitProof(
-        transport: RnsTransport,
-        link: RnsLink,
-        propBytes: ByteArray,
-        timeoutBaseMs: Long,
-        onProgress: ((Float) -> Unit)?,
-    ): Boolean {
-        if (link.state != RnsLink.State.ACTIVE) return false
-        val encrypted = link.encryptBytes(propBytes) ?: return false
-        val pkt = RnsPacket(
-            headerType = RnsConstants.HEADER_1,
-            propagationType = RnsConstants.PROPAGATION_BROADCAST,
-            destinationType = RnsConstants.DEST_LINK,
-            packetType = RnsConstants.PKT_DATA,
-            destinationHash = link.linkId,
-            context = RnsConstants.CONTEXT_NONE,
-            data = encrypted,
-        )
-        val proofHash = pkt.packetHash()
-        val proofHash16 = proofHash.copyOfRange(0, RnsConstants.TRUNCATED_HASH_BYTES)
-        val outcome = CompletableDeferred<Boolean>()
-        val listener: (ByteArray) -> Unit = { proved ->
-            if (proved.contentEquals(proofHash) || proved.contentEquals(proofHash16)) {
-                outcome.complete(true)
-            }
-        }
-        val prevClosed = link.onClosed
-        link.onClosed = {
-            outcome.complete(false)
-            prevClosed?.invoke()
-        }
-        link.onPacket = { _, _ ->
-            outcome.complete(false)
-        }
-        transport.addProofListener(listener)
-        return try {
-            if (!transport.sendPacket(pkt, link.currentAttachedInterfaceId)) {
-                false
-            } else {
-                val awaitCapMs = minOf(maxOf(timeoutBaseMs, 4_000L), 10_000L)
-                val proved = withTimeoutOrNull(awaitCapMs) { outcome.await() } == true
-                if (proved) {
-                    onProgress?.invoke(1f)
-                }
-                proved
-            }
-        } finally {
-            transport.removeProofListener(listener)
         }
     }
 }
