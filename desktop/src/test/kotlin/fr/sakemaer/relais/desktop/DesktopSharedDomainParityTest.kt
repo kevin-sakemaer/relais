@@ -68,6 +68,7 @@ class DesktopSharedDomainParityTest {
 
     @After
     fun tearDown() {
+        runCatching { controller.shutdown() }
         runCatching { engine.shutdown() }
         runCatching { db.close() }
         runCatching { stopKoin() }
@@ -77,7 +78,9 @@ class DesktopSharedDomainParityTest {
     @Test
     fun desktopInboundHandlerDelegatesToSharedUseCaseAndDeactivatesLeftGroupMembers() {
         val localId = RnsIdentity.generate()
-        val router = LxmfRouter(RnsTransport(), localId)
+        val transport = RnsTransport()
+        val router = LxmfRouter(transport, localId)
+        try {
         val myDestBytes = RnsDestination.destinationHash(localId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
 
         val unknownId = RnsIdentity.generate()
@@ -214,6 +217,10 @@ class DesktopSharedDomainParityTest {
             router,
         ) {}
         assertTrue(contactsDao.listGroupMembers(gid).isEmpty())
+        } finally {
+            runCatching { router.stop() }
+            runCatching { transport.shutdown() }
+        }
     }
 
     @Test

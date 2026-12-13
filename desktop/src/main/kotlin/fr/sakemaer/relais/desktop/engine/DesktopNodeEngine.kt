@@ -101,7 +101,7 @@ class DesktopNodeEngine(
             pathTable.onPathUpdated = { destHex, entry ->
                 if (entry != null) {
                     runCatching { identityDao.updateAnnounceRoute(destHex, entry.hops, entry.interfaceId, entry.timestampMs) }
-                    onStateUpdated?.invoke()
+                    runCatching { onStateUpdated?.invoke() }
                 }
             }
         }
@@ -367,6 +367,8 @@ class DesktopNodeEngine(
     }
 
     fun shutdown() {
+        onStateUpdated = null
+        inboundHandler.onDataChanged = null
         tickerJob?.cancel(); announceJob?.cancel(); inboundJob?.cancel()
         audio.stopCallAudio(); audio.stopVoiceNotePlayback()
         val toStop = activeInterfaces.toList(); activeInterfaces.clear()

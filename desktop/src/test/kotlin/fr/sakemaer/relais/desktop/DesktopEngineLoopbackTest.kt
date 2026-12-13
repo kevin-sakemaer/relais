@@ -163,8 +163,9 @@ class DesktopEngineLoopbackTest {
     fun inboundMessageInOpenDesktopConversationAutoMarksReadAndSendsReceipt() = runBlocking {
         val alice = createNode("alice-auto", "Alice Desktop")
         val bob = createNode("bob-auto", "Bob Desktop")
+        var bobController: DesktopAppController? = null
         try {
-            val bobController = DesktopAppController(
+            bobController = DesktopAppController(
                 identityDao = bob.idDao,
                 contactsDao = bob.contactsDao,
                 messagesDao = bob.msgsDao,
@@ -273,6 +274,7 @@ class DesktopEngineLoopbackTest {
             assertTrue("Closing Settings back into the active conversation must send delayed read receipt", secondReceiptAt > 0L)
             assertEquals(0, bobController.state.value.chats.firstOrNull { it.id == aliceDest }?.unreadCount ?: -1)
         } finally {
+            runCatching { bobController?.shutdown() }
             alice.engine.shutdown(); bob.engine.shutdown()
             alice.db.close(); bob.db.close()
         }
