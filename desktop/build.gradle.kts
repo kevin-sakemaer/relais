@@ -45,7 +45,7 @@ compose.desktop {
         mainClass = "fr.sakemaer.relais.desktop.MainKt"
 
         nativeDistributions {
-            val appVersion = "0.3.1"
+            val appVersion = "0.3.2"
             val macSafeVersion = if (appVersion.startsWith("0.")) "1." + appVersion.removePrefix("0.") else appVersion
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Relais"

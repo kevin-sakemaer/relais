@@ -27,6 +27,20 @@ object SharedCatalogData {
 
     val changelog: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.2",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Reliable Telemetry Loading & 24-Hour Expiry",
+                fr = "Chargement fiable de la télémétrie & expiration 24h",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Eliminated false “No telemetry yet” screens while local DB decryption was still loading or StrongBox keystore access contended, and enforced strict 24-hour local telemetry expiry across Android and Desktop.",
+                    fr = "Suppression des faux écrans « Aucune télémétrie reçue » pendant le déchiffrement SQLite ou en cas de contention StrongBox, avec expiration stricte à 24 h sur Android et Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.1",
             date = "2026-12-13",
             title = SharedLocalizedText(

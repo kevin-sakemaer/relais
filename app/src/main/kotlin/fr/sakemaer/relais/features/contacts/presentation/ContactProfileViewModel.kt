@@ -15,6 +15,7 @@ import fr.sakemaer.relais.ui.navigation.RefCountedSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +33,7 @@ data class ContactProfileUiState(
     val trustedContacts: List<ContactModel> = emptyList(),
     val contactTrack: ContactLocationTrack = ContactLocationTrack(emptyList()),
     val contactTelemetry: ContactTelemetryOverview = ContactTelemetryOverview(),
+    val telemetryLoaded: Boolean = false,
     val activeOutboundLiveSession: LiveLocationSession? = null,
     val sharedMediaCount: Int = 0,
     val latestAnnouncedName: String? = null,
@@ -45,11 +47,13 @@ class ContactProfileViewModel(
 ) : ViewModel() {
 
     private val selection = RefCountedSelection<String>()
+    private val telemetryRefreshTrigger = MutableStateFlow(0L)
 
     val uiState: StateFlow<ContactProfileUiState> = buildContactProfileUiStateFlow(
         targetDestHash = selection.current,
         messagingRepo = messagingRepo,
         profileRepo = profileRepo,
+        telemetryRefreshTrigger = telemetryRefreshTrigger,
     ).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -65,6 +69,10 @@ class ContactProfileViewModel(
 
     fun clearSelection() {
         selection.release()
+    }
+
+    fun refreshTelemetry() {
+        telemetryRefreshTrigger.value += 1L
     }
 
     fun requestPeerTelemetry(destHash: String) {
@@ -93,6 +101,7 @@ internal fun buildContactProfileUiStateFlow(
     targetDestHash: Flow<String?>,
     messagingRepo: MessagingQueryPort,
     profileRepo: ProfileNetworkQueryPort,
+    telemetryRefreshTrigger: Flow<Long> = flowOf(0L),
 ): Flow<ContactProfileUiState> = targetDestHash.flatMapLatest { dest ->
     if (dest.isNullOrBlank()) {
         flowOf(ContactProfileUiState())
@@ -113,16 +122,19 @@ internal fun buildContactProfileUiStateFlow(
                 announcedName = announced,
             )
         }.onStart { emit(ProfileMeta()) }
-        val telemetryFlow = profileRepo.observeContactTelemetry(dest)
-            .onStart { emit(ContactTelemetryOverview()) }
+        val telemetryFlow: Flow<ContactTelemetryOverview?> = telemetryRefreshTrigger
+            .flatMapLatest { profileRepo.observeContactTelemetry(dest) }
+            .map<ContactTelemetryOverview, ContactTelemetryOverview?> { it }
+            .onStart { emit(null) }
         combine(contactFlow, metaFlow, telemetryFlow) { contact, meta, telemetry ->
             ContactProfileUiState(
                 targetDestHash = dest,
                 contact = contact,
                 contactLoaded = true,
                 trustedContacts = meta.trustedContacts,
-                contactTrack = telemetry.track,
-                contactTelemetry = telemetry,
+                contactTrack = telemetry?.track ?: ContactLocationTrack(emptyList()),
+                contactTelemetry = telemetry ?: ContactTelemetryOverview(),
+                telemetryLoaded = telemetry != null,
                 activeOutboundLiveSession = meta.liveSession,
                 sharedMediaCount = meta.mediaCount,
                 latestAnnouncedName = meta.announcedName,

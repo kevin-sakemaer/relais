@@ -163,7 +163,10 @@ object ContactLocationTrackBuilder {
     ): ContactLocationTrack {
         val recent = buildLast24hTrack(last24hSamples, nowMs)
         if (!recent.isEmpty || latestFallback == null) return recent
-        val point = parseMetadataJson(latestFallback.first, latestFallback.second, nowMs) ?: return recent
+        val cutoff = nowMs - ContactLocationTrack.LAST_24_HOURS_MS
+        val point = parseMetadataJson(latestFallback.first, latestFallback.second, nowMs)
+            ?.takeIf { it.timestampMs >= cutoff }
+            ?: return recent
         return ContactLocationTrack(listOf(point))
     }
 }

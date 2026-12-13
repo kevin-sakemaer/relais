@@ -37,8 +37,8 @@ android {
         applicationId = "fr.sakemaer.relais"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "0.3.1"
+        versionCode = 37
+        versionName = "0.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

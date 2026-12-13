@@ -53,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationPoint
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryDisplayState
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,9 +64,11 @@ import java.util.Locale
 fun ContactLocationMapDialog(
     contactName: String,
     overview: ContactTelemetryOverview,
+    isLoading: Boolean = false,
     onRefreshLocation: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
+    val displayState = overview.resolveDisplayState(isTelemetryLoaded = !isLoading)
     val track = overview.track
     val points = track.pointsChronological
     val context = LocalContext.current
@@ -205,14 +208,14 @@ fun ContactLocationMapDialog(
             },
         ) { innerPadding ->
             when {
-                overview.hasLocation && safeIndex >= 0 -> MapLibreTrackView(
+                displayState == ContactTelemetryDisplayState.MAP && safeIndex >= 0 -> MapLibreTrackView(
                     points = points,
                     selectedIndex = safeIndex,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
                 )
-                overview.latestReading != null -> Column(
+                displayState == ContactTelemetryDisplayState.SENSORS -> Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -223,6 +226,9 @@ fun ContactLocationMapDialog(
                         selectedPoint = null,
                     )
                 }
+                displayState == ContactTelemetryDisplayState.LOADING -> ContactTelemetryLoadingView(
+                    modifier = Modifier.padding(innerPadding),
+                )
                 else -> ContactTelemetryEmptyView(
                     contactName = contactName,
                     onRequestTelemetry = onRefreshLocation,

@@ -36,8 +36,31 @@ data class ContactTelemetryExtras(
             !information.isNullOrBlank() ||
             customFields.isNotEmpty()
 
+    val hasStandaloneSensor: Boolean
+        get() = batteryPercent != null ||
+            batteryTempC != null ||
+            pressureHpa != null ||
+            temperatureC != null ||
+            humidityPct != null ||
+            lightLux != null ||
+            rssiDbm != null ||
+            snrDb != null ||
+            linkQualityPct != null ||
+            cpuLoadPct != null ||
+            ramUsedPct != null ||
+            nvmUsedPct != null ||
+            !information.isNullOrBlank() ||
+            customFields.isNotEmpty()
+
     val hasAnySensor: Boolean
         get() = batteryPercent != null || hasNonMapTelemetry
+}
+
+enum class ContactTelemetryDisplayState {
+    LOADING,
+    MAP,
+    SENSORS,
+    EMPTY,
 }
 
 data class ContactTelemetryReading(
@@ -51,7 +74,29 @@ data class ContactTelemetryOverview(
     val latestReading: ContactTelemetryReading? = null,
 ) {
     val hasLocation: Boolean get() = !track.isEmpty
-    val hasAnyTelemetry: Boolean get() = hasLocation || latestReading != null
+    val hasDisplayableReading: Boolean get() = latestReading?.extras?.hasStandaloneSensor == true
+    val hasAnyTelemetry: Boolean get() = hasLocation || hasDisplayableReading
+
+    fun resolveDisplayState(isTelemetryLoaded: Boolean): ContactTelemetryDisplayState = when {
+        hasLocation -> ContactTelemetryDisplayState.MAP
+        hasDisplayableReading -> ContactTelemetryDisplayState.SENSORS
+        !isTelemetryLoaded -> ContactTelemetryDisplayState.LOADING
+        else -> ContactTelemetryDisplayState.EMPTY
+    }
+
+    fun activeWithinWindowAt(
+        nowMs: Long,
+        windowMs: Long = ContactLocationTrack.LAST_24_HOURS_MS,
+    ): ContactTelemetryOverview {
+        val cutoff = nowMs - windowMs
+        val validPoints = track.pointsChronological.filter { it.timestampMs >= cutoff }
+        val validReading = latestReading?.takeIf { it.timestampMs >= cutoff }
+        return if (validPoints.size == track.pointsChronological.size && validReading == latestReading) {
+            this
+        } else {
+            ContactTelemetryOverview(track = ContactLocationTrack(validPoints), latestReading = validReading)
+        }
+    }
 
     val effectiveBatteryPercent: Int?
         get() {
@@ -160,6 +205,7 @@ object ContactTelemetryParser {
             recent.reduce(::mergeReadings)
         } else {
             latestFallback?.let { (json, ts) -> parseReading(json, ts, nowMs) }
+                ?.takeIf { it.timestampMs >= cutoff }
         }
         return ContactTelemetryOverview(track = track, latestReading = mergedReading)
     }

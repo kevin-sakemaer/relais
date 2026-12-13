@@ -54,7 +54,7 @@ data class OpenSourceLibrary(
 )
 
 fun formatAppVersionDisplay(versionName: String?): String =
-    versionName?.trim()?.takeIf { it.isNotBlank() } ?: "0.3.1"
+    versionName?.trim()?.takeIf { it.isNotBlank() } ?: "0.3.2"
 
 object OpenSourceNotices {
     val libraries: List<OpenSourceLibrary> = listOf(

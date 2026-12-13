@@ -212,19 +212,28 @@ class LiveLocationUiAndTelemetryInteropTest {
     }
 
     @Test
-    fun buildTrackWithFallbackUsesLatestOlderFixWhenLast24hEmpty() {
+    fun buildTrackWithFallbackUsesLatestRecentFixWithin24hAndDropsExpiredFallback() {
         val nowMs = 1_700_500_000_000L
         val olderMs = nowMs - 48L * 3600_000L
         val olderSample = """{"lat":48.8566,"lon":2.3522,"alt":35.0,"acc":8.0,"ts":${olderMs / 1000L},"live":true}""" to olderMs
 
-        val fallbackTrack = ContactLocationTrackBuilder.buildTrackWithFallback(
+        val expiredFallbackTrack = ContactLocationTrackBuilder.buildTrackWithFallback(
             last24hSamples = emptyList(),
             latestFallback = olderSample,
             nowMs = nowMs,
         )
-        assertEquals(1, fallbackTrack.pointsChronological.size)
-        assertFalse(fallbackTrack.isActivelyLiveAt(nowMs))
-        assertEquals(48.8566, fallbackTrack.latest!!.latitude, 0.0001)
+        assertTrue(expiredFallbackTrack.isEmpty)
+
+        val within12hMs = nowMs - 12L * 3600_000L
+        val validFallbackSample = """{"lat":48.8566,"lon":2.3522,"alt":35.0,"acc":8.0,"ts":${within12hMs / 1000L},"live":true}""" to within12hMs
+        val validFallbackTrack = ContactLocationTrackBuilder.buildTrackWithFallback(
+            last24hSamples = emptyList(),
+            latestFallback = validFallbackSample,
+            nowMs = nowMs,
+        )
+        assertEquals(1, validFallbackTrack.pointsChronological.size)
+        assertFalse(validFallbackTrack.isActivelyLiveAt(nowMs))
+        assertEquals(48.8566, validFallbackTrack.latest!!.latitude, 0.0001)
 
         val recentMs = nowMs - 120_000L
         val recentSample = """{"lat":45.7640,"lon":4.8357,"alt":170.0,"acc":5.0,"ts":${recentMs / 1000L},"live":true}""" to recentMs
