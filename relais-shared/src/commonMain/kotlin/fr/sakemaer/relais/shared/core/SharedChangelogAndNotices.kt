@@ -27,6 +27,20 @@ object SharedCatalogData {
 
     val changelog: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.1",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Desktop Hover Polish & Pointing Cursors",
+                fr = "Survols Bureau soignés & curseurs interactifs",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Refined Desktop hover shapes across conversation headers, bubbles, reaction emojis, filter chips, and action rows, added right-click message context menus, and applied native pointing-hand cursors everywhere.",
+                    fr = "Affinage des effets de survol Bureau (en-tête arrondi, bulles, émojis circulaires, puces de filtre, listes d’actions), menu contextuel au clic droit sur les messages et curseur main sur tous les contrôles.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.0",
             date = "2026-12-13",
             title = SharedLocalizedText(

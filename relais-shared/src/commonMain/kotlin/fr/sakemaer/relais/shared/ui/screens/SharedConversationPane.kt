@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
@@ -57,6 +58,7 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.SharedSelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,7 +109,11 @@ fun SharedConversationPane(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.clickable(onClick = onOpenInfo),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .handCursor()
+                            .clickable(onClick = onOpenInfo)
+                            .padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
                     ) {
                         if (isSelfNote) SharedSelfNoteAvatar(size = 38.dp) else SharedRelaisAvatar(name = title, idHint = conversationId, size = 38.dp)
                         Column(modifier = Modifier.weight(1f, fill = false)) {
@@ -125,11 +131,11 @@ fun SharedConversationPane(
                 },
                 actions = {
                     if (onStartCall != null) {
-                        IconButton(onClick = onStartCall) {
+                        IconButton(onClick = onStartCall, modifier = Modifier.handCursor()) {
                             Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
                         }
                     }
-                    IconButton(onClick = onOpenInfo) {
+                    IconButton(onClick = onOpenInfo, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Info, contentDescription = tr("action_info"))
                     }
                 },
@@ -147,7 +153,7 @@ fun SharedConversationPane(
                                 Text(tr("action_reply"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                                 Text(target.body.ifBlank { target.attachmentName }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                             }
-                            IconButton(onClick = { replyTarget = null }, modifier = Modifier.size(28.dp)) {
+                            IconButton(onClick = { replyTarget = null }, modifier = Modifier.size(28.dp).handCursor()) {
                                 Icon(Icons.Default.Close, contentDescription = tr("action_close"), modifier = Modifier.size(16.dp))
                             }
                         }
@@ -158,7 +164,7 @@ fun SharedConversationPane(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    IconButton(onClick = onAttachFile) {
+                    IconButton(onClick = onAttachFile, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.AttachFile, contentDescription = tr("attach_file"))
                     }
                     OutlinedTextField(
@@ -189,11 +195,12 @@ fun SharedConversationPane(
                                 replyTarget = null
                                 onTypingChanged(false)
                             },
+                            modifier = Modifier.handCursor(),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("action_send"))
                         }
                     } else {
-                        FilledIconButton(onClick = onToggleVoiceRecord) {
+                        FilledIconButton(onClick = onToggleVoiceRecord, modifier = Modifier.handCursor()) {
                             Icon(if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic, contentDescription = tr("bubble_voice_note"))
                         }
                     }

@@ -245,6 +245,8 @@ fun SharedRelaisAnimatedBrandLogo(
     Box(
         modifier = modifier
             .size(46.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .handCursor()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 manualPulseSeq++
             },
@@ -299,18 +301,18 @@ fun SharedOverlayTopBar(
         },
         navigationIcon = {
             if (showNavigationBack) {
-                IconButton(onClick = onCloseOrBack) {
+                IconButton(onClick = onCloseOrBack, modifier = Modifier.handCursor()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("action_close"))
                 }
             }
         },
         actions = {
             if (useTrailingCloseButton) {
-                IconButton(onClick = onCloseOrBack) {
+                IconButton(onClick = onCloseOrBack, modifier = Modifier.handCursor()) {
                     Icon(Icons.Default.Close, contentDescription = tr("action_close"))
                 }
             } else if (onClosePanel != null) {
-                IconButton(onClick = onClosePanel) {
+                IconButton(onClick = onClosePanel, modifier = Modifier.handCursor()) {
                     Icon(Icons.Default.Close, contentDescription = tr("action_close"))
                 }
             }

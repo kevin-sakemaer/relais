@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +64,7 @@ import fr.sakemaer.relais.shared.core.SharedCallRecord
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -93,10 +96,10 @@ fun SharedCallsListPane(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenSearch) {
+                    IconButton(onClick = onOpenSearch, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Search, contentDescription = tr("action_search"))
                     }
-                    IconButton(onClick = onNewCall) {
+                    IconButton(onClick = onNewCall, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
                     }
                 },
@@ -129,6 +132,7 @@ fun SharedCallsListPane(
                     val label = call.contactLabel.ifBlank { call.peerDestHash.ifBlank { call.peerIdentityHash }.take(12) }
 
                     ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = {
                             Text(label, color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                         },
@@ -143,14 +147,18 @@ fun SharedCallsListPane(
                         },
                         trailingContent = {
                             if (call.peerDestHash.isNotBlank()) {
-                                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }) {
+                                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }, modifier = Modifier.handCursor()) {
                                     Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
                                 }
                             }
                         },
-                        modifier = Modifier.clickable {
-                            if (call.peerDestHash.isNotBlank()) onOpenChat(call.peerDestHash)
-                        },
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .handCursor(call.peerDestHash.isNotBlank())
+                            .clickable(enabled = call.peerDestHash.isNotBlank()) {
+                                onOpenChat(call.peerDestHash)
+                            },
                     )
                 }
             }
@@ -169,7 +177,7 @@ fun SharedActiveCallReturnBanner(
         onClick = onReturnToCall,
         color = Color(0xFF1F9D55),
         contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().handCursor(),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -181,7 +189,7 @@ fun SharedActiveCallReturnBanner(
                 Text(callerLabel.ifBlank { tr("unknown_sender_badge") }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(callSnapshot.statusDetail.ifBlank { tr("calls_ongoing") }, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.9f))
             }
-            IconButton(onClick = onHangup) {
+            IconButton(onClick = onHangup, modifier = Modifier.handCursor()) {
                 Icon(Icons.Default.CallEnd, contentDescription = tr("calls_hangup"), tint = Color.White)
             }
         }
@@ -225,7 +233,7 @@ fun SharedCallDetailPane(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (callSnapshot.state == LxstCallEngine.CallState.ACTIVE) {
                     Box {
-                        IconButton(onClick = { showQualityMenu = true }) {
+                        IconButton(onClick = { showQualityMenu = true }, modifier = Modifier.handCursor()) {
                             Icon(Icons.Default.MoreVert, contentDescription = tr("calls_audio_quality"))
                         }
                         DropdownMenu(expanded = showQualityMenu, onDismissRequest = { showQualityMenu = false }) {
@@ -233,6 +241,7 @@ fun SharedCallDetailPane(
                                 DropdownMenuItem(
                                     text = { Text("${profile.displayName} (${profile.bitrateBps / 1000} kbps)") },
                                     onClick = { showQualityMenu = false; onSelectProfile(profile) },
+                                    modifier = Modifier.handCursor(),
                                 )
                             }
                         }
@@ -262,7 +271,7 @@ fun SharedCallDetailPane(
                     color = if (callSnapshot.isPttTalking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = if (callSnapshot.isPttTalking) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
                     shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.padding(bottom = 20.dp).pointerInput(Unit) {
+                    modifier = Modifier.padding(bottom = 20.dp).clip(RoundedCornerShape(24.dp)).handCursor().pointerInput(Unit) {
                         detectTapGestures(onPress = { onPttPressedChanged(true); tryAwaitRelease(); onPttPressedChanged(false) })
                     },
                 ) {
@@ -278,24 +287,24 @@ fun SharedCallDetailPane(
                     FilledIconButton(
                         onClick = onDecline,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(64.dp).handCursor(),
                     ) { Icon(Icons.Default.CallEnd, contentDescription = tr("calls_decline")) }
                     FilledIconButton(
                         onClick = onAnswer,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1F9D55), contentColor = Color.White),
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(64.dp).handCursor(),
                     ) { Icon(Icons.Default.Call, contentDescription = tr("calls_answer")) }
                 } else {
-                    FilledTonalIconToggleButton(checked = isMuted, onCheckedChange = { onToggleMute() }, modifier = Modifier.size(56.dp)) {
+                    FilledTonalIconToggleButton(checked = isMuted, onCheckedChange = { onToggleMute() }, modifier = Modifier.size(56.dp).handCursor()) {
                         Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = tr("calls_mute"))
                     }
-                    FilledTonalIconToggleButton(checked = isPttMode, onCheckedChange = { onTogglePttMode() }, modifier = Modifier.size(56.dp)) {
+                    FilledTonalIconToggleButton(checked = isPttMode, onCheckedChange = { onTogglePttMode() }, modifier = Modifier.size(56.dp).handCursor()) {
                         Icon(Icons.Default.RecordVoiceOver, contentDescription = tr("calls_ptt"))
                     }
                     FilledIconButton(
                         onClick = onHangup,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.size(64.dp),
+                        modifier = Modifier.size(64.dp).handCursor(),
                     ) { Icon(Icons.Default.CallEnd, contentDescription = tr("calls_hangup")) }
                 }
             }

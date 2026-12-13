@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisBrandBadge
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlin.random.Random
@@ -95,7 +96,7 @@ fun SharedOnboardingPane(
                         label = { Text(tr("onboarding_name_label")) },
                         singleLine = true,
                         trailingIcon = {
-                            IconButton(onClick = { displayName = generateRandomRelaisAlias() }) {
+                            IconButton(onClick = { displayName = generateRandomRelaisAlias() }, modifier = Modifier.handCursor()) {
                                 Icon(Icons.Default.Casino, contentDescription = null)
                             }
                         },
@@ -104,14 +105,14 @@ fun SharedOnboardingPane(
                     Button(
                         enabled = displayName.isNotBlank(),
                         onClick = { onContinue(displayName.trim()) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().handCursor(displayName.isNotBlank()),
                     ) {
                         Text(tr("onboarding_start_btn"))
                     }
                     if (onImportBackup != null) {
                         OutlinedButton(
                             onClick = onImportBackup,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().handCursor(),
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),

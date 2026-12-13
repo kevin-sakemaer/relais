@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,12 +108,12 @@ fun SharedTelemetryDialog(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, tr("action_close")) }
+                        IconButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Icon(Icons.Default.Close, tr("action_close")) }
                     },
                     actions = {
-                        IconButton(onClick = onRefreshTelemetry) { Icon(Icons.Default.Refresh, tr("telemetry_refresh")) }
+                        IconButton(onClick = onRefreshTelemetry, modifier = Modifier.handCursor()) { Icon(Icons.Default.Refresh, tr("telemetry_refresh")) }
                         if (geoPoints.isNotEmpty() && selected?.extraSensors?.isNotEmpty() == true) {
-                            IconButton(onClick = { showExtraSheet = true }) { Icon(Icons.Default.MoreVert, tr("telemetry_more_details")) }
+                            IconButton(onClick = { showExtraSheet = true }, modifier = Modifier.handCursor()) { Icon(Icons.Default.MoreVert, tr("telemetry_more_details")) }
                         }
                     },
                 )
@@ -131,9 +132,9 @@ fun SharedTelemetryDialog(
                             tileLoader = tileLoader,
                         )
                         Column(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilledTonalIconButton(onClick = { if (zoom < 18) zoom++ }) { Icon(Icons.Default.Add, "Zoom in") }
-                            FilledTonalIconButton(onClick = { if (zoom > 3) zoom-- }) { Icon(Icons.Default.Remove, "Zoom out") }
-                            FilledTonalIconButton(onClick = { onOpenExternalMap(lat, lon) }) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open") }
+                            FilledTonalIconButton(onClick = { if (zoom < 18) zoom++ }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Add, "Zoom in") }
+                            FilledTonalIconButton(onClick = { if (zoom > 3) zoom-- }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Remove, "Zoom out") }
+                            FilledTonalIconButton(onClick = { onOpenExternalMap(lat, lon) }, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.OpenInNew, "Open") }
                         }
                     }
                     Text("%.6f, %.6f".format(lat, lon), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -261,8 +262,8 @@ fun SharedImageLightboxDialog(
                 Image(bitmap = bmp, contentDescription = message.attachmentName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             Row(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalIconButton(onClick = { onSave(message) }) { Icon(Icons.Default.Download, tr("action_download")) }
-                FilledTonalIconButton(onClick = onDismiss) { Icon(Icons.Default.Close, tr("action_close")) }
+                FilledTonalIconButton(onClick = { onSave(message) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Download, tr("action_download")) }
+                FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Icon(Icons.Default.Close, tr("action_close")) }
             }
         }
     }

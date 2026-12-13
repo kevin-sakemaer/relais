@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.shared.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -56,6 +54,9 @@ import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedNomadBookmark
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedAdvancedSubRoute
 import fr.sakemaer.relais.shared.ui.theme.tr
 
@@ -84,11 +85,12 @@ fun SharedAdvancedWorkspace(
 ) {
     when (subRoute) {
         SharedAdvancedSubRoute.HUB -> AdvScaffold(tr("settings_advanced"), onCloseToSettings) {
-            ListItem(headlineContent = { Text(tr("adv_interfaces")) }, leadingContent = { Icon(Icons.Default.Hub, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.INTERFACES) })
-            ListItem(headlineContent = { Text(tr("adv_propagation")) }, leadingContent = { Icon(Icons.Default.CloudSync, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.PROPAGATION) })
-            ListItem(headlineContent = { Text(tr("adv_announces")) }, leadingContent = { Icon(Icons.Default.Campaign, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.ANNOUNCES) })
-            ListItem(headlineContent = { Text(tr("adv_technical_id")) }, leadingContent = { Icon(Icons.Default.Tune, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.IDENTITY_AUDIO) })
-            ListItem(headlineContent = { Text(tr("adv_nomadnet")) }, leadingContent = { Icon(Icons.Default.Language, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.NOMADNET) })
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            SharedActionRow(headlineContent = { Text(tr("adv_interfaces")) }, leadingContent = { Icon(Icons.Default.Hub, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.INTERFACES) }, modifier = rowMod)
+            SharedActionRow(headlineContent = { Text(tr("adv_propagation")) }, leadingContent = { Icon(Icons.Default.CloudSync, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.PROPAGATION) }, modifier = rowMod)
+            SharedActionRow(headlineContent = { Text(tr("adv_announces")) }, leadingContent = { Icon(Icons.Default.Campaign, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.ANNOUNCES) }, modifier = rowMod)
+            SharedActionRow(headlineContent = { Text(tr("adv_technical_id")) }, leadingContent = { Icon(Icons.Default.Tune, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.IDENTITY_AUDIO) }, modifier = rowMod)
+            SharedActionRow(headlineContent = { Text(tr("adv_nomadnet")) }, leadingContent = { Icon(Icons.Default.Language, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.NOMADNET) }, modifier = rowMod)
         }
         SharedAdvancedSubRoute.INTERFACES -> InterfacesPane(
             interfaces = interfaces,
@@ -103,17 +105,18 @@ fun SharedAdvancedWorkspace(
                     Text(tr("adv_prop_active"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     Text(runtime.activePropagationNodeHex.ifBlank { tr("adv_prop_mode_auto") }, fontFamily = FontFamily.Monospace)
                     if (runtime.lastSyncSummary.isNotBlank()) Text(runtime.lastSyncSummary, style = MaterialTheme.typography.bodySmall)
-                    Button(enabled = !runtime.isSyncingPropagation, onClick = onSyncPropagationNow) {
+                    Button(enabled = !runtime.isSyncingPropagation, onClick = onSyncPropagationNow, modifier = Modifier.handCursor(!runtime.isSyncingPropagation)) {
                         Text(tr(if (runtime.isSyncingPropagation) "adv_prop_syncing" else "adv_sync_now"))
                     }
                 }
             }
             val propNodes = announces.filter { it.aspect == "lxmf.propagation" }
             propNodes.forEach { node ->
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(node.displayName.ifBlank { node.destHash.take(12) }) },
                     supportingContent = { Text("${node.hops} hops · ${node.viaInterface}") },
-                    modifier = Modifier.clickable { onSelectPropagationNode(node.destHash) },
+                    onClick = { onSelectPropagationNode(node.destHash) },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
         }
@@ -121,8 +124,8 @@ fun SharedAdvancedWorkspace(
             topBar = {
                 TopAppBar(
                     title = { Text(tr("adv_announces")) },
-                    navigationIcon = { IconButton(onClick = { onNavigateSub(SharedAdvancedSubRoute.HUB) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
-                    actions = { IconButton(onClick = onAnnounceNow) { Icon(Icons.Default.Campaign, contentDescription = "Announce") } },
+                    navigationIcon = { IconButton(onClick = { onNavigateSub(SharedAdvancedSubRoute.HUB) }, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                    actions = { IconButton(onClick = onAnnounceNow, modifier = Modifier.handCursor()) { Icon(Icons.Default.Campaign, contentDescription = "Announce") } },
                 )
             },
         ) { pad ->
@@ -133,7 +136,7 @@ fun SharedAdvancedWorkspace(
                         supportingContent = { Text("${ann.aspect} · ${ann.hops} hops · ${ann.viaInterface}") },
                         trailingContent = {
                             if (ann.aspect == "lxmf.delivery") {
-                                IconButton(onClick = { onAddAnnounceAsContact(ann) }) { Icon(Icons.Default.PersonAdd, tr("action_add_contact")) }
+                                IconButton(onClick = { onAddAnnounceAsContact(ann) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.PersonAdd, tr("action_add_contact")) }
                             }
                         },
                     )
@@ -148,19 +151,19 @@ fun SharedAdvancedWorkspace(
                 ListItem(
                     headlineContent = { Text("Identity Hash") },
                     supportingContent = { Text(runtime.identityHashHex, fontFamily = FontFamily.Monospace) },
-                    trailingContent = { IconButton(onClick = { onCopyText(runtime.identityHashHex) }) { Icon(Icons.Default.ContentCopy, null) } },
+                    trailingContent = { IconButton(onClick = { onCopyText(runtime.identityHashHex) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, null) } },
                 )
                 ListItem(
                     headlineContent = { Text("LXMF Destination") },
                     supportingContent = { Text(runtime.lxmfDestHex, fontFamily = FontFamily.Monospace) },
-                    trailingContent = { IconButton(onClick = { onCopyText(runtime.lxmfDestHex) }) { Icon(Icons.Default.ContentCopy, null) } },
+                    trailingContent = { IconButton(onClick = { onCopyText(runtime.lxmfDestHex) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, null) } },
                 )
                 if (uri.isNotEmpty()) {
-                    OutlinedButton(onClick = { onCopyText(uri) }, modifier = Modifier.fillMaxWidth()) { Text(tr("qr_copy_link")) }
+                    OutlinedButton(onClick = { onCopyText(uri) }, modifier = Modifier.fillMaxWidth().handCursor()) { Text(tr("qr_copy_link")) }
                 }
                 Text(tr("calls_audio_quality"), style = MaterialTheme.typography.titleSmall)
                 LxstCallProfile.entries.forEach { p ->
-                    FilterChip(
+                    SharedFilterChip(
                         selected = p == defaultProfile,
                         onClick = { onSelectCallProfile(p) },
                         label = { Text("${p.displayName} (${p.bitrateBps / 1000} kbps)") },
@@ -192,8 +195,8 @@ private fun InterfacesPane(
         topBar = {
             TopAppBar(
                 title = { Text(tr("adv_interfaces")) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
-                actions = { IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Add TCP") } },
+                navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                actions = { IconButton(onClick = { showAddDialog = true }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Add, contentDescription = "Add TCP") } },
             )
         },
     ) { pad ->
@@ -212,9 +215,9 @@ private fun InterfacesPane(
                     },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = iface.enabled, onCheckedChange = { onToggleInterface(iface.id, it) })
+                            Switch(checked = iface.enabled, onCheckedChange = { onToggleInterface(iface.id, it) }, modifier = Modifier.handCursor())
                             if (iface.type == "TCP_CLIENT") {
-                                IconButton(onClick = { onDeleteInterface(iface.id) }) { Icon(Icons.Default.Delete, tr("action_delete")) }
+                                IconButton(onClick = { onDeleteInterface(iface.id) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Delete, tr("action_delete")) }
                             }
                         }
                     },
@@ -241,17 +244,17 @@ private fun InterfacesPane(
                     OutlinedTextField(value = ifacPass, onValueChange = { ifacPass = it }, label = { Text("IFAC Passphrase (optional)") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         KnownReticulumTcpServers.all.take(2).forEach { preset ->
-                            FilterChip(selected = host == preset.host, onClick = { name = preset.name; host = preset.host; port = preset.port.toString() }, label = { Text(preset.name) })
+                            SharedFilterChip(selected = host == preset.host, onClick = { name = preset.name; host = preset.host; port = preset.port.toString() }, label = { Text(preset.name) })
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(enabled = host.isNotBlank(), onClick = { showAddDialog = false; onSaveTcpInterface(null, name.ifBlank { host }, host.trim(), port.toIntOrNull() ?: 4242, ifacNet.trim(), ifacPass) }) {
+                Button(enabled = host.isNotBlank(), onClick = { showAddDialog = false; onSaveTcpInterface(null, name.ifBlank { host }, host.trim(), port.toIntOrNull() ?: 4242, ifacNet.trim(), ifacPass) }, modifier = Modifier.handCursor(host.isNotBlank())) {
                     Text(tr("action_save"))
                 }
             },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text(tr("action_cancel")) } },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 }
@@ -270,7 +273,7 @@ private fun NomadPane(
             OutlinedTextField(value = nodeHash, onValueChange = { nodeHash = it }, label = { Text("Node hash") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = path, onValueChange = { path = it }, label = { Text("Path") }, singleLine = true, modifier = Modifier.weight(1f))
-                Button(enabled = nodeHash.isNotBlank(), onClick = { onFetch(nodeHash.trim(), path.trim()) }) { Text("Fetch") }
+                Button(enabled = nodeHash.isNotBlank(), onClick = { onFetch(nodeHash.trim(), path.trim()) }, modifier = Modifier.handCursor(nodeHash.isNotBlank())) { Text("Fetch") }
             }
             if (markup.isNotBlank()) {
                 Card(modifier = Modifier.fillMaxWidth()) {
@@ -288,7 +291,7 @@ private fun AdvScaffold(title: String, onBack: () -> Unit, content: @Composable 
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
             )
         },
     ) { pad ->
