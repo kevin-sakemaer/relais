@@ -71,13 +71,13 @@ class DesktopUiRenderVerificationTest {
         val peer = SharedContact(destHash = peerDest, displayName = "Alice")
         val msg1 = SharedMessage(
             messageHash = "m1", conversationId = peerDest, isGroup = false,
-            senderDestHash = peerDest, outgoing = false, body = "Salut depuis Sideband !",
+            senderDestHash = peerDest, outgoing = false, body = "Hey from Sideband!",
             kind = SharedMessageKind.TEXT, deliveryState = SharedDeliveryState.DELIVERED,
             timestampMs = System.currentTimeMillis() - 60_000L,
         )
         val msg2 = SharedMessage(
             messageHash = "m2", conversationId = peerDest, isGroup = false,
-            senderDestHash = myDest, outgoing = true, body = "Parfait, client Desktop Linux prêt !",
+            senderDestHash = myDest, outgoing = true, body = "Awesome, Linux Desktop client is ready!",
             kind = SharedMessageKind.TEXT, deliveryState = SharedDeliveryState.DELIVERED,
             timestampMs = System.currentTimeMillis() - 10_000L, peerReadAtMs = System.currentTimeMillis(),
         )
@@ -154,7 +154,7 @@ class DesktopUiRenderVerificationTest {
         )
         val groupChat = SharedConversationItem(
             "33".repeat(16), "Family", true,
-            msg1.copy(messageHash = "m3", conversationId = "33".repeat(16), isGroup = true, body = "Rendez-vous sur le nœud local ce soir"),
+            msg1.copy(messageHash = "m3", conversationId = "33".repeat(16), isGroup = true, body = "See you on the local mesh tonight"),
             unreadCount = 2, sortTimestampMs = msg1.timestampMs,
         )
         renderComposable(File(outDir, "mobile_01_chats_dark.png"), 412, 892) {

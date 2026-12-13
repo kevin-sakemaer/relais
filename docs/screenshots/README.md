@@ -1,46 +1,46 @@
-# Captures d'écran de Relais
+# Relais Screenshots Gallery
 
-Aperçu de l'interface **Relais** sur ordinateur (Linux, macOS, Windows), tablette et mobile (Android) — en thème sombre et clair.
+Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and Android Mobile — in both Dark and Light themes.
 
-*(Toutes les données affichées ci-dessous utilisent des profils de démonstration anonymisés.)*
+*(All screenshots use anonymized demo identities and synthetic addresses.)*
 
 ---
 
-## Ordinateur & Tablette (disposition 4 volets)
+## Desktop & Tablet (3/4-Pane Split Layout)
 
-### Messagerie chiffrée & fiche contact — Thème sombre
-![Relais Desktop Messagerie — Thème sombre](desktop-messaging-dark.png)
+### Encrypted Messaging & Contact Inspector — Dark Theme
+![Relais Desktop Messaging — Dark Theme](desktop-messaging-dark.png)
 
-### Messagerie chiffrée & fiche contact — Thème clair
-![Relais Desktop Messagerie — Thème clair](desktop-messaging-light.png)
+### Encrypted Messaging & Contact Inspector — Light Theme
+![Relais Desktop Messaging — Light Theme](desktop-messaging-light.png)
 
-### Appels vocaux chiffrés
-![Relais Desktop Appels vocaux](desktop-calls.png)
+### Encrypted Voice Calls
+![Relais Desktop Voice Calls](desktop-calls.png)
 
-### Partage d'identité par QR Code
+### Identity Sharing & QR Scanner
 ![Relais Desktop QR Code](desktop-qr.png)
 
-### Paramètres & configuration réseau
-![Relais Desktop Paramètres](desktop-settings.png)
+### Settings & Network Configuration
+![Relais Desktop Settings](desktop-settings.png)
 
-### Premier lancement (sans compte ni numéro)
-![Relais Desktop Accueil](desktop-onboarding.png)
+### First Launch (No Account or Phone Number)
+![Relais Desktop Onboarding](desktop-onboarding.png)
 
 ---
 
-## Téléphone Android
+## Android Phone
 
 <table>
   <tr>
-    <td align="center"><strong>Liste des discussions (thème sombre)</strong></td>
-    <td align="center"><strong>Fil de conversation (thème clair)</strong></td>
+    <td align="center"><strong>Chats List (Dark Theme)</strong></td>
+    <td align="center"><strong>Conversation Thread (Light Theme)</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="mobile-chats-dark.png" alt="Liste des discussions mobile thème sombre" width="320"></td>
-    <td align="center"><img src="mobile-conversation-light.png" alt="Conversation mobile thème clair" width="320"></td>
+    <td align="center"><img src="mobile-chats-dark.png" alt="Mobile Chats List Dark Theme" width="320"></td>
+    <td align="center"><img src="mobile-conversation-light.png" alt="Mobile Conversation Light Theme" width="320"></td>
   </tr>
 </table>
 
 ---
 
-← [Retour à la présentation principale](../../README.md)
+← [Back to README](../../README.md)

@@ -54,4 +54,5 @@ Applies to all modules in this repository (`:relais-core`, `:reticulum-core`, `:
   3. Commit using **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `ci:`, `docs:`, `chore:`).
   4. Open a Pull Request (`gh pr create`), wait for the required CI check `Verify (Tests, Architecture & Kover)` (`gh pr checks --watch`), and merge via **Squash & Merge** (`gh pr merge --squash --delete-branch`).
 - **Automated Multi-Platform Releases**: when a merged PR on `main` introduces an untagged `versionName`, `.github/workflows/release.yml` MUST re-run `.github/workflows/ci.yml` (`Verify (Tests, Architecture & Kover)`) before building Android signed APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`) + `SHA256SUMS.txt`, and only creates `v<version>` + the GitHub Release after all checks and builds pass.
+- **Documentation Language**: all repository Markdown files (`*.md`) MUST be written in English.
 - **Public-Repo Privacy**: never commit `.signing/`, `local.properties`, backups (`*.relaisbackup`), real IPs/VPS hostnames, personal Reticulum hashes, real GPS coordinates, or local filesystem paths.
