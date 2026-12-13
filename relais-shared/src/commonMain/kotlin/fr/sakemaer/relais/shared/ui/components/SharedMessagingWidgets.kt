@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
@@ -84,12 +83,7 @@ fun SharedTypingIndicatorBubble(summary: ConversationTypingSummary) {
         ),
         label = "typingPhase",
     )
-    val bubbleShape = RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 18.dp,
-        bottomStart = 4.dp,
-        bottomEnd = 18.dp,
-    )
+    val bubbleShape = sharedMessageBubbleShape(outgoing = false)
 
     Column(
         modifier = Modifier

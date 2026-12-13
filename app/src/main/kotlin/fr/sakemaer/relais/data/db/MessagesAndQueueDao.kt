@@ -377,7 +377,7 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
         attachmentSizeBytes = c.getLong(11),
         mediaDurationMs = c.getLong(12),
         metadataJson = db.vault.decryptText(c.getString(13)) ?: "",
-        replyToHash = c.getString(14),
+        replyToHash = c.getString(14).let { if (it.isNotBlank()) resolveLocalMessageHash(it) else "" },
         replyQuote = db.vault.decryptText(c.getString(15)) ?: "",
         timestampMs = c.getLong(16),
         readAtMs = c.getLong(17),

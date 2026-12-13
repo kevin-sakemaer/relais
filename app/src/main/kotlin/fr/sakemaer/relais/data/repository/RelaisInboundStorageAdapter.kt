@@ -172,7 +172,7 @@ class RelaisInboundStorageAdapter(
                 attachmentSizeBytes = attSize,
                 mediaDurationMs = durMs,
                 metadataJson = msg.metadataJson,
-                replyToHash = msg.replyToHash,
+                replyToHash = if (msg.replyToHash.isNotBlank()) messagesDao.resolveLocalMessageHash(msg.replyToHash) else "",
                 replyQuote = msg.replyQuote,
                 timestampMs = msg.timestampMs,
                 readAtMs = 0L,

@@ -37,6 +37,7 @@ import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentRead
 import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
 import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
+import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
@@ -47,9 +48,13 @@ import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
+import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
+import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
+import fr.sakemaer.relais.shared.ui.theme.tr
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +111,15 @@ fun ConversationScreen(
     var videoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var infoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var pendingDeleteMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
+    var highlightNonce by remember(conversationId) { mutableStateOf(0) }
+
+    LaunchedEffect(highlightedMessageHash, highlightNonce) {
+        if (highlightedMessageHash != null) {
+            delay(1400L)
+            highlightedMessageHash = null
+        }
+    }
 
     LaunchedEffect(isRecordingVoice) {
         while (isRecordingVoice) {
@@ -209,7 +223,7 @@ fun ConversationScreen(
                         onSendText(
                             txt,
                             rt?.messageHash.orEmpty(),
-                            rt?.let { it.body.ifBlank { it.attachmentName } }?.take(180).orEmpty(),
+                            rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty(),
                         )
                         draft = ""
                         replyTarget = null
@@ -244,6 +258,18 @@ fun ConversationScreen(
                             senderNames[senderKey] ?: senderKey.take(8)
                         } else null
                         val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
+                        val resolvedReplyQuote = when {
+                            msg.replyQuote.isNotBlank() -> msg.replyQuote
+                            msg.replyToHash.isNotBlank() -> {
+                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
+                                if (target != null) {
+                                    sharedReplyPreviewText(target.messageKind.name, target.body, target.attachmentName)
+                                } else {
+                                    tr("action_reply")
+                                }
+                            }
+                            else -> ""
+                        }
                         MessageBubble(
                             message = msg,
                             peerLabel = title,
@@ -269,6 +295,26 @@ fun ConversationScreen(
                             onOpenLocation = onOpenLocationViewer,
                             onAddSharedContact = onAddSharedContact,
                             onOpenUrl = onOpenUrl,
+                            displayReplyQuote = resolvedReplyQuote,
+                            isHighlighted = highlightedMessageHash == msg.messageHash,
+                            onJumpToReply = { replyHash, replyQuote ->
+                                val hasLeading = typingSummary != null
+                                val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
+                                    messages = messages,
+                                    replyToHash = replyHash,
+                                    replyQuote = replyQuote,
+                                    excludeHash = msg.messageHash,
+                                    hasLeadingItem = hasLeading,
+                                    hashOf = { it.messageHash },
+                                    bodyOf = { it.body },
+                                    attachmentNameOf = { it.attachmentName },
+                                ) ?: return@MessageBubble
+                                val listIdx = if (hasLeading) targetIdx - 1 else targetIdx
+                                highlightedMessageHash = messages.getOrNull(listIdx)?.messageHash
+                                highlightNonce++
+                                scope.launch { listState.animateScrollToItem(targetIdx) }
+                            },
+                            onSwipeReply = { replyTarget = it },
                         )
                     }
                 }

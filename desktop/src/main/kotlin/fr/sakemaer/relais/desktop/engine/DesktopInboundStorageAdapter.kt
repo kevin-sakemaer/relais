@@ -125,7 +125,7 @@ class DesktopInboundStorageAdapter(
                 attachmentSizeBytes = att?.bytes?.size?.toLong() ?: 0L,
                 mediaDurationMs = att?.durationMs ?: 0L,
                 metadataJson = msg.metadataJson,
-                replyToHash = msg.replyToHash,
+                replyToHash = if (msg.replyToHash.isNotBlank()) messagesDao.resolveLocalMessageHash(msg.replyToHash) else "",
                 replyQuote = msg.replyQuote,
                 timestampMs = msg.timestampMs,
             ),

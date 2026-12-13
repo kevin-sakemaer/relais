@@ -22,6 +22,7 @@ import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.toSharedDeliveryStateOrNull
+import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -116,6 +117,7 @@ internal class DesktopOutboundDispatcher(
         val vaultPath = if (plainBytes != null) vault.saveAttachmentBytes(plainBytes) else ""
         val msgHash = RelaisCryptoPrimitives.sha256Hex("${router.deliveryDestHex}:$convId:${System.nanoTime()}".toByteArray())
         val isSelf = convId == SharedConstants.SELF_NOTE_ID
+        val computedReplyQuote = replyTo?.let { formatSharedReplyPreview(it.kind.name, it.body, it.attachmentName) }.orEmpty()
         val localMsg = SharedMessage(
             messageHash = msgHash,
             conversationId = convId,
@@ -131,7 +133,7 @@ internal class DesktopOutboundDispatcher(
             attachmentSizeBytes = plainBytes?.size?.toLong() ?: 0L,
             mediaDurationMs = mediaDurationMs,
             replyToHash = replyTo?.messageHash.orEmpty(),
-            replyQuote = replyTo?.body?.take(120).orEmpty(),
+            replyQuote = computedReplyQuote,
             timestampMs = System.currentTimeMillis(),
             deliveredAtMs = if (isSelf) System.currentTimeMillis() else 0L,
             peerReadAtMs = if (isSelf) System.currentTimeMillis() else 0L,
@@ -142,7 +144,7 @@ internal class DesktopOutboundDispatcher(
 
         val fields = LinkedHashMap<Int, Any?>()
         fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-        if (replyTo != null) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyTo.messageHash, replyTo.body))
+        if (replyTo != null) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyTo.messageHash, computedReplyQuote))
         if (plainBytes != null) buildAttachmentFields(fields, kind, attName, plainBytes)
         val targets = if (isGroup) {
             val (gFields, gTargets) = buildGroupEnvelope(convId, router.deliveryDestHex)

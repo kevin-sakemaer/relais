@@ -35,7 +35,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuotePolicy
+import fr.sakemaer.relais.shared.core.SharedDeliveryState
+import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
 import fr.sakemaer.relais.shared.ui.theme.tr
+import java.util.Locale
 
 val SHARED_QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
@@ -47,6 +51,69 @@ enum class SharedOutgoingTick {
     READ,
     FAILED,
 }
+
+/**
+ * Resolves the canonical Desktop outgoing status badge, keeping Read dominant over any stale state.
+ */
+fun resolveSharedOutgoingTick(
+    deliveryState: SharedDeliveryState,
+    peerReadAtMs: Long,
+): SharedOutgoingTick = when {
+    peerReadAtMs > 0L -> SharedOutgoingTick.READ
+    deliveryState == SharedDeliveryState.SENDING -> SharedOutgoingTick.SENDING
+    deliveryState == SharedDeliveryState.SENT -> SharedOutgoingTick.SENT_RELAY
+    deliveryState == SharedDeliveryState.DELIVERED -> SharedOutgoingTick.DELIVERED
+    else -> SharedOutgoingTick.FAILED
+}
+
+/**
+ * Canonical asymmetric message bubble shape shared by Android and Desktop (subtle bottom tail).
+ */
+fun sharedMessageBubbleShape(outgoing: Boolean): RoundedCornerShape = RoundedCornerShape(
+    topStart = 18.dp,
+    topEnd = 18.dp,
+    bottomStart = if (outgoing) 18.dp else 4.dp,
+    bottomEnd = if (outgoing) 4.dp else 18.dp,
+)
+
+/**
+ * Formats a localized non-empty reply preview for text, media, voice notes, files, locations, or cards.
+ */
+fun formatSharedReplyPreview(
+    kindCode: String,
+    body: String,
+    attachmentName: String,
+    languageTag: String = Locale.getDefault().language,
+): String = ReplyQuotePolicy.formatPreview(
+    kindCode = kindCode,
+    body = body,
+    attachmentName = attachmentName,
+    photoLabel = SharedStringsCatalog.resolve("msg_info_type_image", languageTag),
+    videoLabel = SharedStringsCatalog.resolve("bubble_video", languageTag),
+    voiceNoteLabel = SharedStringsCatalog.resolve("bubble_voice_note", languageTag),
+    fileLabel = SharedStringsCatalog.resolve("bubble_file", languageTag),
+    locationLabel = SharedStringsCatalog.resolve("bubble_location", languageTag),
+    contactCardLabel = SharedStringsCatalog.resolve("bubble_contact_card", languageTag),
+    fallbackLabel = SharedStringsCatalog.resolve("action_reply", languageTag),
+)
+
+@Composable
+fun sharedReplyPreviewText(
+    kindCode: String,
+    body: String,
+    attachmentName: String,
+): String = ReplyQuotePolicy.formatPreview(
+    kindCode = kindCode,
+    body = body,
+    attachmentName = attachmentName,
+    photoLabel = tr("msg_info_type_image"),
+    videoLabel = tr("bubble_video"),
+    voiceNoteLabel = tr("bubble_voice_note"),
+    fileLabel = tr("bubble_file"),
+    locationLabel = tr("bubble_location"),
+    contactCardLabel = tr("bubble_contact_card"),
+    fallbackLabel = tr("action_reply"),
+)
 
 /**
  * Canonical conversation TopAppBar header pill shared by Android and Desktop.
@@ -120,11 +187,16 @@ fun SharedConversationHeader(
 fun SharedReplyQuoteBlock(
     quoteText: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
+    val quoteShape = RoundedCornerShape(10.dp)
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier.fillMaxWidth(),
+        shape = quoteShape,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(quoteShape)
+            .then(if (onClick != null) Modifier.handCursor().clickable(onClick = onClick) else Modifier),
     ) {
         Text(
             text = quoteText,

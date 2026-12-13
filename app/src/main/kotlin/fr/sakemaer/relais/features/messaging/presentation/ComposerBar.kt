@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
+import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
 import kotlinx.coroutines.delay
 
 @Composable
@@ -87,7 +88,11 @@ fun ComposerBar(
             }
             if (replyTarget != null) {
                 SharedReplyComposerBanner(
-                    replyPreview = replyTarget.body.ifBlank { replyTarget.attachmentName.ifBlank { replyTarget.messageKind.name } },
+                    replyPreview = sharedReplyPreviewText(
+                        kindCode = replyTarget.messageKind.name,
+                        body = replyTarget.body,
+                        attachmentName = replyTarget.attachmentName,
+                    ),
                     onCancel = onCancelReply,
                 )
             }

@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,13 +47,17 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.handCursor
+import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
 import fr.sakemaer.relais.shared.ui.theme.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +92,17 @@ fun SharedConversationPane(
 ) {
     var draft by remember(conversationId) { mutableStateOf("") }
     var replyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
+    var highlightNonce by remember(conversationId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(highlightedMessageHash, highlightNonce) {
+        if (highlightedMessageHash != null) {
+            delay(1400L)
+            highlightedMessageHash = null
+        }
+    }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -125,7 +140,7 @@ fun SharedConversationPane(
             Column(modifier = Modifier.fillMaxWidth()) {
                 replyTarget?.let { target ->
                     SharedReplyComposerBanner(
-                        replyPreview = target.body.ifBlank { target.attachmentName },
+                        replyPreview = sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName),
                         onCancel = { replyTarget = null },
                     )
                 }
@@ -189,11 +204,40 @@ fun SharedConversationPane(
                 ) {
                     items(messages, key = { it.messageHash }) { msg ->
                         val senderLabel = if (isGroup && !msg.outgoing) senderNameResolver(msg.senderDestHash) else null
+                        val resolvedReplyQuote = when {
+                            msg.replyQuote.isNotBlank() -> msg.replyQuote
+                            msg.replyToHash.isNotBlank() -> {
+                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
+                                if (target != null) {
+                                    sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName)
+                                } else {
+                                    tr("action_reply")
+                                }
+                            }
+                            else -> ""
+                        }
                         SharedMessageBubble(
                             message = msg,
                             senderLabel = senderLabel,
                             isPlayingVoice = playingMessageHash == msg.messageHash,
                             imageLoader = imageLoader,
+                            displayReplyQuote = resolvedReplyQuote,
+                            isHighlighted = highlightedMessageHash == msg.messageHash,
+                            onJumpToReply = { replyHash, replyQuote ->
+                                val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
+                                    messages = messages,
+                                    replyToHash = replyHash,
+                                    replyQuote = replyQuote,
+                                    excludeHash = msg.messageHash,
+                                    hasLeadingItem = false,
+                                    hashOf = { it.messageHash },
+                                    bodyOf = { it.body },
+                                    attachmentNameOf = { it.attachmentName },
+                                ) ?: return@SharedMessageBubble
+                                highlightedMessageHash = messages.getOrNull(targetIdx)?.messageHash
+                                highlightNonce++
+                                scope.launch { listState.animateScrollToItem(targetIdx) }
+                            },
                             onToggleVoicePlay = { onToggleVoicePlay(msg) },
                             onOpenImage = { onOpenImage(msg) },
                             onOpenAttachment = { onOpenAttachment(msg) },
