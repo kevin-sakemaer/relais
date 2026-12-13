@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.features.messaging.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,15 +13,12 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Unarchive
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +36,8 @@ import fr.sakemaer.relais.features.messaging.domain.model.ConversationSettings
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.features.messaging.domain.partitionAndSortConversations
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 
 fun buildPartitionedConversations(
@@ -157,17 +155,19 @@ fun ConversationActionsSheet(
             }
             HorizontalDivider()
 
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
             if (!item.isArchived) {
-                ListItem(
+                SharedActionRow(
                     headlineContent = {
                         Text(stringResource(if (item.isPinned) R.string.conv_action_unpin else R.string.conv_action_pin))
                     },
                     leadingContent = { Icon(Icons.Default.PushPin, contentDescription = null) },
-                    modifier = Modifier.clickable { onDismiss(); onTogglePin() },
+                    onClick = { onDismiss(); onTogglePin() },
+                    modifier = rowMod,
                 )
             }
 
-            ListItem(
+            SharedActionRow(
                 headlineContent = {
                     Text(stringResource(if (item.isMuted) R.string.conv_action_unmute else R.string.conv_action_mute))
                 },
@@ -177,18 +177,20 @@ fun ConversationActionsSheet(
                         contentDescription = null,
                     )
                 },
-                modifier = Modifier.clickable { onDismiss(); onToggleMute() },
+                onClick = { onDismiss(); onToggleMute() },
+                modifier = rowMod,
             )
 
             if (item.unreadCount > 0) {
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.conv_action_mark_read)) },
                     leadingContent = { Icon(Icons.Default.DoneAll, contentDescription = null) },
-                    modifier = Modifier.clickable { onDismiss(); onMarkAsRead() },
+                    onClick = { onDismiss(); onMarkAsRead() },
+                    modifier = rowMod,
                 )
             }
 
-            ListItem(
+            SharedActionRow(
                 headlineContent = {
                     Text(stringResource(if (item.isArchived) R.string.conv_action_unarchive else R.string.conv_action_archive))
                 },
@@ -198,13 +200,15 @@ fun ConversationActionsSheet(
                         contentDescription = null,
                     )
                 },
-                modifier = Modifier.clickable { onDismiss(); onToggleArchive() },
+                onClick = { onDismiss(); onToggleArchive() },
+                modifier = rowMod,
             )
 
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.conv_action_delete), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                modifier = Modifier.clickable { onDismiss(); onDeleteConversation() },
+                onClick = { onDismiss(); onDeleteConversation() },
+                modifier = rowMod,
             )
         }
     }
@@ -216,20 +220,13 @@ fun DeleteConversationConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${stringResource(R.string.conv_delete_confirm_title)} ($conversationTitle)") },
-        text = { Text(stringResource(R.string.conv_delete_confirm_body)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
+    SharedDestructiveConfirmDialog(
+        title = "${stringResource(R.string.conv_delete_confirm_title)} ($conversationTitle)",
+        body = stringResource(R.string.conv_delete_confirm_body),
+        confirmLabel = stringResource(R.string.action_delete),
+        cancelLabel = stringResource(R.string.action_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
     )
 }
 

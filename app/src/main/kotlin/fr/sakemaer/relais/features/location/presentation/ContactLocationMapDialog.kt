@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationPoint
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryDisplayState
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
+import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -322,7 +322,7 @@ private fun MapTrackBottomBar(
                         } else {
                             timeFmt.format(Date(pt.timestampMs))
                         }
-                        FilterChip(
+                        SharedFilterChip(
                             selected = idx == safeIndex,
                             onClick = { onSelectPoint(idx) },
                             label = { Text(label) },

@@ -172,9 +172,17 @@ class LiveLocationUiAndTelemetryInteropTest {
             "RelaisNodeEngineCoordinator must respond to incoming CMD_TELEMETER_REQUEST only via active live session",
             engineSrc.contains("isTelemeterRequest") && engineSrc.contains("sendImmediateFixIfSharing"),
         )
+        val sharedUiComponents = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components",
+        )
+        val sharedListSrc = File(sharedUiComponents, "SharedListComponents.kt").readText()
         assertTrue(
-            "ChatsListScreen must expose isSharingLiveLocation badge with Icons.Default.MyLocation",
-            chatsSrc.contains("isSharingLiveLocation") && chatsSrc.contains("Icons.Default.MyLocation"),
+            "ChatsListScreen must expose isSharingLiveLocation via SharedConversationRowContent with Icons.Default.MyLocation",
+            chatsSrc.contains("isSharingLiveLocation") &&
+                chatsSrc.contains("SharedConversationRowContent(") &&
+                sharedListSrc.contains("Icons.Default.MyLocation") &&
+                sharedListSrc.contains("Color(0xFF22A06B)"),
         )
         assertTrue(
             "ConversationActionsSheet must populate isSharingLiveLocation from activeLiveConversationIds",
@@ -453,11 +461,16 @@ class LiveLocationUiAndTelemetryInteropTest {
         assertFalse("ConversationTopBarContent.kt must be removed", bannerFile.exists())
         assertFalse(convScreenSrc.contains("ConversationLiveLocationBanner"))
         assertFalse(convScreenSrc.contains("onStopLiveLocation"))
+        val sharedConvSrc = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components/SharedConversationComponents.kt",
+        ).readText()
         assertTrue(convScreenSrc.contains("isSharingLiveLocation"))
-        assertTrue(convScreenSrc.contains("Icons.Default.MyLocation"))
-        assertTrue(convScreenSrc.contains("Color(0xFF22A06B)"))
+        assertTrue(convScreenSrc.contains("SharedConversationHeader("))
         assertTrue(convScreenSrc.contains("R.string.location_sharing_badge_cd"))
         assertTrue(convScreenSrc.contains("relaisSharedTitle(conversationId)"))
+        assertTrue(sharedConvSrc.contains("Icons.Default.MyLocation"))
+        assertTrue(sharedConvSrc.contains("Color(0xFF22A06B)"))
 
         assertTrue("OutboundLiveLocationCard.kt must exist", cardFile.isFile)
         val cardSrc = cardFile.readText()

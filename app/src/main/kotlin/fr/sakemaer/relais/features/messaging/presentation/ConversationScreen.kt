@@ -1,15 +1,12 @@
 package fr.sakemaer.relais.features.messaging.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,16 +14,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,12 +28,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
@@ -55,12 +45,11 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
-import fr.sakemaer.relais.ui.components.RelaisAvatar
-import fr.sakemaer.relais.ui.components.SelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
+import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -147,69 +136,42 @@ fun ConversationScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.clickable(onClick = onOpenHeaderInfo),
-                        ) {
-                            if (isSelfNote) {
-                                SelfNoteAvatar(size = 36.dp, modifier = Modifier.relaisSharedAvatar(conversationId))
+                        val routeText = if (!isGroup && !isSelfNote && peerRoute != null) {
+                            val transportLabel = stringResource(
+                                when (peerRoute.transportKind) {
+                                    PeerTransportKind.LOCAL -> R.string.route_transport_local
+                                    PeerTransportKind.INTERNET -> R.string.route_transport_internet
+                                    PeerTransportKind.BLE -> R.string.route_transport_ble
+                                    PeerTransportKind.LORA -> R.string.route_transport_lora
+                                    PeerTransportKind.OTHER -> R.string.route_transport_other
+                                },
+                            )
+                            if (peerRoute.hops <= 1) {
+                                stringResource(R.string.conv_route_single_hop, transportLabel)
                             } else {
-                                RelaisAvatar(name = title, idHint = conversationId, size = 36.dp, modifier = Modifier.relaisSharedAvatar(conversationId))
+                                stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
                             }
-                            Column {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = title,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f, fill = false)
-                                            .relaisSharedTitle(conversationId),
-                                    )
-                                    if (isSharingLiveLocation) {
-                                        Icon(
-                                            imageVector = Icons.Default.MyLocation,
-                                            contentDescription = stringResource(R.string.location_sharing_badge_cd),
-                                            tint = Color(0xFF22A06B),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                            if (!isGroup && !isSelfNote && peerRoute != null) {
-                                val transportLabel = stringResource(
-                                    when (peerRoute.transportKind) {
-                                        PeerTransportKind.LOCAL -> R.string.route_transport_local
-                                        PeerTransportKind.INTERNET -> R.string.route_transport_internet
-                                        PeerTransportKind.BLE -> R.string.route_transport_ble
-                                        PeerTransportKind.LORA -> R.string.route_transport_lora
-                                        PeerTransportKind.OTHER -> R.string.route_transport_other
-                                    },
-                                )
-                                val routeText = if (peerRoute.hops <= 1) {
-                                    stringResource(R.string.conv_route_single_hop, transportLabel)
-                                } else {
-                                    stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
-                                }
-                                Text(
-                                    text = routeText,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (peerRoute.transportKind == PeerTransportKind.LOCAL) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                        } else null
+                        val routeColor = if (peerRoute?.transportKind == PeerTransportKind.LOCAL) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         }
-                    }
-                },
-                navigationIcon = {
+                        SharedConversationHeader(
+                            conversationId = conversationId,
+                            title = title,
+                            isSelfNote = isSelfNote,
+                            isSharingLiveLocation = isSharingLiveLocation,
+                            liveLocationContentDescription = stringResource(R.string.location_sharing_badge_cd),
+                            routeSummary = routeText,
+                            routeSummaryColor = routeColor,
+                            avatarSize = 36.dp,
+                            onClick = onOpenHeaderInfo,
+                            avatarModifier = Modifier.relaisSharedAvatar(conversationId),
+                            titleModifier = Modifier.relaisSharedTitle(conversationId),
+                        )
+                    },
+                    navigationIcon = {
                     if (showBackButton) {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_close))
@@ -344,25 +306,16 @@ fun ConversationScreen(
     }
 
     pendingDeleteMsg?.let { toDelete ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteMsg = null },
-            title = { Text(stringResource(R.string.msg_delete_confirm_title)) },
-            text = { Text(stringResource(R.string.msg_delete_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDeleteMsg = null
-                        onDeleteMessage(toDelete)
-                    },
-                ) {
-                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
-                }
+        SharedDestructiveConfirmDialog(
+            title = stringResource(R.string.msg_delete_confirm_title),
+            body = stringResource(R.string.msg_delete_confirm_body),
+            confirmLabel = stringResource(R.string.action_delete),
+            cancelLabel = stringResource(R.string.action_cancel),
+            onConfirm = {
+                pendingDeleteMsg = null
+                onDeleteMessage(toDelete)
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteMsg = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
+            onDismiss = { pendingDeleteMsg = null },
         )
     }
 

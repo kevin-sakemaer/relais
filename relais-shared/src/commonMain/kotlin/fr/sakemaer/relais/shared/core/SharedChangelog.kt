@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.4",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Unified Reusable Cross-Platform UI Components",
+                fr = "Unification des composants UI réutilisables Android & Bureau",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Extracted shared reusable Compose UI bricks into :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) and wired both Android and Desktop onto this single canonical implementation.",
+                    fr = "Extraction des briques Compose réutilisables dans :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) et bascule d’Android et du Bureau sur cette implémentation unique.",
+                ),
+                SharedLocalizedText(
+                    en = "Aligned rounded hover/touch feedback, clipped interactive rows, circular quick reactions, and empty states across phones, tablets, and desktops while enforcing cross-platform UI guards in CI.",
+                    fr = "Alignement des retours visuels arrondis au survol et au appui, des lignes interactives découpées, des réactions circulaires et des écrans vides sur mobile, tablette et Bureau avec garde-fous CI dédiés.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.3",
             date = "2026-12-13",
             title = SharedLocalizedText(

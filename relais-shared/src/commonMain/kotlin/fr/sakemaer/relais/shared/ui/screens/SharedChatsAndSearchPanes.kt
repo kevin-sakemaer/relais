@@ -20,12 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MarkEmailUnread
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -56,10 +51,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.core.SharedConversationItem
@@ -68,8 +61,8 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.SharedTypingActivity
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
-import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
-import fr.sakemaer.relais.shared.ui.components.SharedSelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedConversationRowContent
+import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -172,13 +165,7 @@ fun SharedChatsListPane(
             }
 
             if (items.isEmpty() && archivedCount == 0) {
-                Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = tr("empty_chats_title"),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                SharedEmptyState(title = tr("empty_chats_title"))
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
                     items(items, key = { it.id }) { item ->
@@ -233,58 +220,30 @@ fun SharedConversationRow(
     onDelete: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val preview = if (item.typingSummary != null) {
+    val typingText = if (item.typingSummary != null) {
         if (item.typingSummary.primaryActivity == SharedTypingActivity.VOICE) tr("typing_voice_direct") else tr("typing_single_direct")
-    } else {
-        formatSharedLastMessagePreview(item.lastMessage)
-    }
+    } else null
+    val preview = if (typingText != null) "" else formatSharedLastMessagePreview(item.lastMessage)
     val timeLabel = if (item.sortTimestampMs > 0L) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.sortTimestampMs))
     } else ""
 
     Box {
-        ListItem(
-            colors = ListItemDefaults.colors(
-                containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent,
-            ),
-            headlineContent = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (item.isGroup) Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                    if (item.isSharingLiveLocation) Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF22A06B))
-                    if (item.isPinned) Icon(Icons.Default.PushPin, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                    if (item.isMuted) Icon(Icons.Default.NotificationsOff, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            supportingContent = {
-                if (item.typingSummary != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (item.typingSummary.primaryActivity == SharedTypingActivity.VOICE) {
-                            Icon(Icons.Default.Mic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                        }
-                        Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Medium)
-                    }
-                } else {
-                    Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            leadingContent = {
-                if (item.isSelfNote) SharedSelfNoteAvatar(size = 44.dp) else SharedRelaisAvatar(name = item.title, idHint = item.id)
-            },
-            trailingContent = {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (timeLabel.isNotEmpty()) Text(timeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (item.unreadCount > 0) {
-                        Badge(containerColor = if (item.isMuted) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary) {
-                            Text("${item.unreadCount}")
-                        }
-                    }
-                }
-            },
+        SharedConversationRowContent(
+            id = item.id,
+            title = item.title,
+            isGroup = item.isGroup,
+            isSelfNote = item.isSelfNote,
+            isPinned = item.isPinned,
+            isMuted = item.isMuted,
+            isSharingLiveLocation = item.isSharingLiveLocation,
+            isSelected = isSelected,
+            previewText = preview,
+            typingText = typingText,
+            isVoiceTyping = item.typingSummary?.primaryActivity == SharedTypingActivity.VOICE,
+            timeLabel = timeLabel,
+            unreadCount = item.unreadCount,
             modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .handCursor()
                 .onSecondaryClick { menuExpanded = true }
                 .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
         )
@@ -362,9 +321,7 @@ fun SharedChatsSearchPane(
         },
     ) { innerPadding ->
         if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding).padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(tr(if (query.isBlank()) "contacts_empty" else "search_no_results"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            SharedEmptyState(title = tr(if (query.isBlank()) "contacts_empty" else "search_no_results"), modifier = Modifier.padding(innerPadding))
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(filtered, key = { it.id }) { item ->

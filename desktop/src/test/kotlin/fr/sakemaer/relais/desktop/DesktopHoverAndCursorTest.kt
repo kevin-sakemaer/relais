@@ -47,6 +47,7 @@ class DesktopHoverAndCursorTest {
     fun interactiveSharedScreensUseClippedHoversSharedChipsAndHandCursors() {
         val root = resolveRepoRoot()
         val uiRoot = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui")
+        val appFeaturesDir = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features")
 
         val screenFiles = File(uiRoot, "screens").listFiles { f -> f.extension == "kt" }.orEmpty()
         assertTrue(screenFiles.isNotEmpty())
@@ -62,21 +63,48 @@ class DesktopHoverAndCursorTest {
             )
         }
 
+        val androidFeatureFiles = appFeaturesDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        assertTrue(androidFeatureFiles.isNotEmpty())
+        for (file in androidFeatureFiles) {
+            val src = file.readText()
+            assertFalse(
+                "Android ${file.name} must use SharedFilterChip instead of raw FilterChip",
+                Regex("""\bFilterChip\(""").containsMatchIn(src),
+            )
+        }
+
+        val sharedConvComponentsSrc = File(uiRoot, "components/SharedConversationComponents.kt").readText()
+        assertTrue("Conversation header brick must use pill shape", sharedConvComponentsSrc.contains(".clip(RoundedCornerShape(50))"))
+        assertTrue("Conversation header brick must apply handCursor", sharedConvComponentsSrc.contains(".handCursor()"))
+        assertTrue("Quick reactions brick must use circular CircleShape hover buttons", sharedConvComponentsSrc.contains(".clip(CircleShape)"))
+        assertTrue("Quick reactions brick must iterate SHARED_QUICK_REACTIONS", sharedConvComponentsSrc.contains("SHARED_QUICK_REACTIONS.forEach"))
+
+        val sharedListComponentsSrc = File(uiRoot, "components/SharedListComponents.kt").readText()
+        assertTrue("Conversation row brick must clip hover to RoundedCornerShape(14.dp)", sharedListComponentsSrc.contains(".clip(RoundedCornerShape(14.dp))"))
+        assertTrue("Conversation row brick must apply handCursor", sharedListComponentsSrc.contains(".handCursor()"))
+
         val convSrc = File(uiRoot, "screens/SharedConversationPane.kt").readText()
-        assertTrue("Conversation TopBar contact row must use pill shape", convSrc.contains(".clip(RoundedCornerShape(50))"))
-        assertTrue("Conversation TopBar contact row must apply handCursor", convSrc.contains(".handCursor()"))
+        val androidConvSrc = File(appFeaturesDir, "messaging/presentation/ConversationScreen.kt").readText()
+        assertTrue(convSrc.contains("SharedConversationHeader("))
+        assertTrue(androidConvSrc.contains("SharedConversationHeader("))
 
         val bubbleSrc = File(uiRoot, "screens/SharedMessageBubble.kt").readText()
-        assertTrue("Quick reactions must use circular CircleShape hover buttons", bubbleSrc.contains(".clip(CircleShape)"))
+        val androidBubbleSrc = File(appFeaturesDir, "messaging/presentation/MessageBubble.kt").readText()
+        val androidActionsSrc = File(appFeaturesDir, "messaging/presentation/MessageActionsSheet.kt").readText()
+        assertTrue(bubbleSrc.contains("SharedQuickReactionBar("))
+        assertTrue(androidActionsSrc.contains("SharedQuickReactionBar("))
+        assertTrue(bubbleSrc.contains("SharedOutgoingStatusIcon(") && bubbleSrc.contains("SharedReplyQuoteBlock("))
+        assertTrue(androidBubbleSrc.contains("SharedOutgoingStatusIcon(") && androidBubbleSrc.contains("SharedReplyQuoteBlock("))
         assertTrue("Message bubble must support right-click context menu", bubbleSrc.contains(".onSecondaryClick"))
-        assertFalse(
-            "DropdownMenuItem must not wrap quick-reaction emojis with a full-width hover strip",
-            bubbleSrc.contains("QUICK_REACTIONS.forEach") && bubbleSrc.indexOf("DropdownMenuItem(") < bubbleSrc.indexOf("QUICK_REACTIONS.forEach"),
-        )
         assertFalse(
             "Surface outer modifier must not carry unclipped combinedClickable",
             Regex("""Surface\([^)]*modifier\s*=\s*Modifier[^)]*combinedClickable""", RegexOption.DOT_MATCHES_ALL).containsMatchIn(bubbleSrc),
         )
+
+        val sharedChatsSrc = File(uiRoot, "screens/SharedChatsAndSearchPanes.kt").readText()
+        val androidChatsSrc = File(appFeaturesDir, "messaging/presentation/ChatsListScreen.kt").readText()
+        assertTrue(sharedChatsSrc.contains("SharedConversationRowContent("))
+        assertTrue(androidChatsSrc.contains("SharedConversationRowContent("))
 
         val interactionSrc = File(uiRoot, "components/RelaisDesktopInteraction.kt").readText()
         assertTrue(interactionSrc.contains("PointerIcon.Hand"))

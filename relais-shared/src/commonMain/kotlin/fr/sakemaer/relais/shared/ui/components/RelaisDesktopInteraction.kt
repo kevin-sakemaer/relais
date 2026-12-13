@@ -97,6 +97,7 @@ fun SharedActionRow(
     trailingContent: (@Composable () -> Unit)? = null,
     containerColor: Color = Color.Transparent,
     shape: Shape = RoundedCornerShape(14.dp),
+    enabled: Boolean = true,
 ) {
     ListItem(
         headlineContent = headlineContent,
@@ -106,7 +107,7 @@ fun SharedActionRow(
         colors = ListItemDefaults.colors(containerColor = containerColor),
         modifier = modifier
             .clip(shape)
-            .handCursor()
-            .clickable(onClick = onClick),
+            .handCursor(enabled)
+            .clickable(enabled = enabled, onClick = onClick),
     )
 }

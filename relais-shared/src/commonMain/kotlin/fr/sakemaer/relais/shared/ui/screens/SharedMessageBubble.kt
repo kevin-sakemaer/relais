@@ -2,7 +2,6 @@ package fr.sakemaer.relais.shared.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,20 +16,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -40,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,14 +52,16 @@ import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.components.SharedOutgoingStatusIcon
+import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
+import fr.sakemaer.relais.shared.ui.components.SharedQuickReactionBar
+import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-private val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -121,19 +116,7 @@ fun SharedMessageBubble(
                         Text(senderLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                     if (message.replyQuote.isNotBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = message.replyQuote,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            )
-                        }
+                        SharedReplyQuoteBlock(quoteText = message.replyQuote)
                     }
 
                     when (message.kind) {
@@ -238,13 +221,14 @@ fun SharedMessageBubble(
                     ) {
                         Text(timeLabel, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.7f))
                         if (message.outgoing) {
-                            when {
-                                message.deliveryState == SharedDeliveryState.FAILED -> Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
-                                message.peerReadAtMs > 0L -> Icon(Icons.Default.DoneAll, contentDescription = null, tint = Color(0xFF1A73E8), modifier = Modifier.size(15.dp))
-                                message.deliveryState == SharedDeliveryState.DELIVERED -> Icon(Icons.Default.DoneAll, contentDescription = null, tint = fgColor.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
-                                message.deliveryState == SharedDeliveryState.SENT -> Icon(Icons.Default.Check, contentDescription = null, tint = fgColor.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
-                                else -> Icon(Icons.Default.Schedule, contentDescription = null, tint = fgColor.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+                            val tick = when {
+                                message.deliveryState == SharedDeliveryState.FAILED -> SharedOutgoingTick.FAILED
+                                message.peerReadAtMs > 0L -> SharedOutgoingTick.READ
+                                message.deliveryState == SharedDeliveryState.DELIVERED -> SharedOutgoingTick.DELIVERED
+                                message.deliveryState == SharedDeliveryState.SENT -> SharedOutgoingTick.SENT_RELAY
+                                else -> SharedOutgoingTick.SENDING
                             }
+                            SharedOutgoingStatusIcon(tick = tick, contentColor = fgColor)
                         }
                     }
                 }
@@ -252,24 +236,10 @@ fun SharedMessageBubble(
             }
 
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                Row(
+                SharedQuickReactionBar(
+                    onSelectEmoji = { emoji -> showMenu = false; onReact(emoji) },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    QUICK_REACTIONS.forEach { emoji ->
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .handCursor()
-                                .clickable { showMenu = false; onReact(emoji) },
-                        ) {
-                            Text(text = emoji, style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
+                )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
                 DropdownMenuItem(text = { Text(tr("action_reply")) }, onClick = { showMenu = false; onReply() }, modifier = Modifier.handCursor())
                 if (message.body.isNotBlank()) {

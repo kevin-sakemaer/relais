@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -40,10 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
+import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import kotlinx.coroutines.delay
 
 @Composable
@@ -87,30 +86,10 @@ fun ComposerBar(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             if (replyTarget != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.action_reply),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = replyTarget.body.ifBlank { replyTarget.attachmentName.ifBlank { replyTarget.messageKind.name } },
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    IconButton(onClick = onCancelReply, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel), modifier = Modifier.size(18.dp))
-                    }
-                }
+                SharedReplyComposerBanner(
+                    replyPreview = replyTarget.body.ifBlank { replyTarget.attachmentName.ifBlank { replyTarget.messageKind.name } },
+                    onCancel = onCancelReply,
+                )
             }
 
             Row(

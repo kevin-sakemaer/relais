@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.features.contacts.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,8 +23,6 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -35,12 +30,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +50,8 @@ import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.presentation.OutboundLiveLocationCard
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -230,7 +224,8 @@ fun ContactProfileScreen(
             Spacer(Modifier.height(20.dp))
             HorizontalDivider()
 
-            ListItem(
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.contact_shared_media)) },
                 supportingContent = {
                     Text(
@@ -243,20 +238,23 @@ fun ContactProfileScreen(
                 },
                 leadingContent = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
-                modifier = Modifier.clickable(onClick = onOpenSharedMedia),
+                onClick = onOpenSharedMedia,
+                modifier = rowMod,
             )
             if (otherTrustedContacts.isNotEmpty()) {
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.contact_introduce_to)) },
                     supportingContent = { Text(stringResource(R.string.contact_introduce_subtitle)) },
                     leadingContent = { Icon(Icons.Default.People, contentDescription = null) },
-                    modifier = Modifier.clickable { showIntroduceDialog = true },
+                    onClick = { showIntroduceDialog = true },
+                    modifier = rowMod,
                 )
             }
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.contact_security_code)) },
                 leadingContent = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
-                modifier = Modifier.clickable { showSecurityCode = !showSecurityCode },
+                onClick = { showSecurityCode = !showSecurityCode },
+                modifier = rowMod,
             )
             if (showSecurityCode) {
                 val grouped = remember(contact.destHash) {
@@ -272,23 +270,25 @@ fun ContactProfileScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-            ListItem(
+            SharedActionRow(
                 headlineContent = {
                     Text(stringResource(R.string.action_block), color = MaterialTheme.colorScheme.error)
                 },
                 leadingContent = {
                     Icon(Icons.Default.Block, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 },
-                modifier = Modifier.clickable(onClick = onBlock),
+                onClick = onBlock,
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 headlineContent = {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 },
                 leadingContent = {
                     Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 },
-                modifier = Modifier.clickable { showDeleteConfirm = true },
+                onClick = { showDeleteConfirm = true },
+                modifier = rowMod,
             )
         }
     }
@@ -322,19 +322,16 @@ fun ContactProfileScreen(
     }
 
     if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(stringResource(R.string.action_delete)) },
-            text = { Text(stringResource(R.string.contact_delete_confirm)) },
-            confirmButton = {
-                Button(onClick = {
-                    showDeleteConfirm = false
-                    onDelete()
-                }) { Text(stringResource(R.string.action_delete)) }
+        SharedDestructiveConfirmDialog(
+            title = stringResource(R.string.action_delete),
+            body = stringResource(R.string.contact_delete_confirm),
+            confirmLabel = stringResource(R.string.action_delete),
+            cancelLabel = stringResource(R.string.action_cancel),
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { showDeleteConfirm = false },
         )
     }
 }

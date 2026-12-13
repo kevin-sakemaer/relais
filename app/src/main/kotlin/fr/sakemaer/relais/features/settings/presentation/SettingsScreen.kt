@@ -33,12 +33,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +57,7 @@ import fr.sakemaer.relais.features.onboarding.domain.model.RandomDisplayNameGene
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
 import fr.sakemaer.relais.features.settings.domain.model.formatAppVersionDisplay
 import fr.sakemaer.relais.features.settings.domain.repository.ApkShareGateway
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -105,7 +103,7 @@ fun SettingsScreen(
     var showLocationInterval by remember { mutableStateOf(false) }
     var showShareApkSheet by remember { mutableStateOf(false) }
     var isExportingApk by remember { mutableStateOf(false) }
-    val intervalLabel = intervalLabelFor(liveLocationInterval)
+    val intervalLabel = settingsIntervalLabelFor(liveLocationInterval)
     val appVersion = remember(context) {
         val raw = runCatching {
             @Suppress("DEPRECATION")
@@ -134,7 +132,8 @@ fun SettingsScreen(
                 .padding(pad)
                 .verticalScroll(rememberScrollState()),
         ) {
-            ListItem(
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            SharedActionRow(
                 leadingContent = {
                     RelaisAvatar(name = displayName.ifBlank { "R" }, idHint = lxmfDestHex.ifBlank { "local" }, size = 48.dp)
                 },
@@ -150,41 +149,47 @@ fun SettingsScreen(
                         }
                     }
                 },
-                modifier = Modifier.clickable(onClick = onOpenMyQr),
+                onClick = onOpenMyQr,
+                modifier = rowMod,
             )
             HorizontalDivider()
 
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Shield, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_privacy)) },
                 supportingContent = { Text(stringResource(R.string.settings_privacy_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenPrivacy),
+                onClick = onOpenPrivacy,
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.BatteryChargingFull, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_background)) },
                 supportingContent = { Text(stringResource(R.string.settings_background_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenBackground),
+                onClick = onOpenBackground,
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.LocationOn, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_live_location_interval)) },
                 supportingContent = { Text(stringResource(R.string.settings_live_location_interval_sub, intervalLabel)) },
-                modifier = Modifier.clickable { showLocationInterval = true },
+                onClick = { showLocationInterval = true },
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Palette, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_appearance)) },
                 supportingContent = { Text(stringResource(R.string.settings_appearance_sub)) },
-                modifier = Modifier.clickable { showAppearance = true },
+                onClick = { showAppearance = true },
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.CloudUpload, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_backup)) },
                 supportingContent = { Text(stringResource(R.string.settings_backup_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenBackup),
+                onClick = onOpenBackup,
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Share, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_share_apk)) },
                 supportingContent = { Text(stringResource(R.string.settings_share_apk_sub)) },
@@ -193,31 +198,34 @@ fun SettingsScreen(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                 },
-                modifier = Modifier.clickable(enabled = !isExportingApk) {
-                    showShareApkSheet = true
-                },
+                enabled = !isExportingApk,
+                onClick = { showShareApkSheet = true },
+                modifier = rowMod,
             )
 
             Spacer(Modifier.height(12.dp))
             HorizontalDivider()
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Hub, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = { Text(stringResource(R.string.settings_advanced), color = MaterialTheme.colorScheme.primary) },
                 supportingContent = { Text(stringResource(R.string.settings_advanced_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenAdvanced),
+                onClick = onOpenAdvanced,
+                modifier = rowMod,
             )
             HorizontalDivider()
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.NewReleases, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_changelog)) },
                 supportingContent = { Text(stringResource(R.string.settings_changelog_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenChangelog),
+                onClick = onOpenChangelog,
+                modifier = rowMod,
             )
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Description, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_licenses)) },
                 supportingContent = { Text(stringResource(R.string.settings_licenses_sub)) },
-                modifier = Modifier.clickable(onClick = onOpenLicenses),
+                onClick = onOpenLicenses,
+                modifier = rowMod,
             )
             Text(
                 text = stringResource(R.string.settings_version_footer, appVersion),
@@ -274,65 +282,20 @@ fun SettingsScreen(
     }
 
     if (showAppearance) {
-        AlertDialog(
-            onDismissRequest = { showAppearance = false },
-            title = { Text(stringResource(R.string.settings_appearance)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeOptionRow(stringResource(R.string.theme_system), themeMode == ThemeMode.SYSTEM) {
-                        onChangeThemeMode(ThemeMode.SYSTEM)
-                    }
-                    ThemeOptionRow(stringResource(R.string.theme_light), themeMode == ThemeMode.LIGHT) {
-                        onChangeThemeMode(ThemeMode.LIGHT)
-                    }
-                    ThemeOptionRow(stringResource(R.string.theme_dark), themeMode == ThemeMode.DARK) {
-                        onChangeThemeMode(ThemeMode.DARK)
-                    }
-                    HorizontalDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.theme_dynamic_colors),
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        )
-                        Switch(checked = dynamicColors, onCheckedChange = onToggleDynamicColors)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAppearance = false }) {
-                    Text(stringResource(R.string.action_close))
-                }
-            },
+        AppearanceSettingsDialog(
+            themeMode = themeMode,
+            dynamicColors = dynamicColors,
+            onChangeThemeMode = onChangeThemeMode,
+            onToggleDynamicColors = onToggleDynamicColors,
+            onDismiss = { showAppearance = false },
         )
     }
 
     if (showLocationInterval) {
-        AlertDialog(
-            onDismissRequest = { showLocationInterval = false },
-            title = { Text(stringResource(R.string.settings_live_location_interval)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LiveLocationInterval.entries.forEach { option ->
-                        ThemeOptionRow(
-                            label = intervalLabelFor(option),
-                            selected = liveLocationInterval == option,
-                            onClick = {
-                                onChangeLiveLocationInterval(option)
-                                showLocationInterval = false
-                            },
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLocationInterval = false }) {
-                    Text(stringResource(R.string.action_close))
-                }
-            },
+        LiveLocationIntervalSettingsDialog(
+            liveLocationInterval = liveLocationInterval,
+            onChangeLiveLocationInterval = onChangeLiveLocationInterval,
+            onDismiss = { showLocationInterval = false },
         )
     }
 
@@ -368,30 +331,5 @@ fun SettingsScreen(
             },
             onDismiss = { showShareApkSheet = false },
         )
-    }
-}
-
-@Composable
-private fun intervalLabelFor(interval: LiveLocationInterval): String = stringResource(
-    when (interval) {
-        LiveLocationInterval.THIRTY_SEC -> R.string.location_interval_30s
-        LiveLocationInterval.ONE_MIN -> R.string.location_interval_1m
-        LiveLocationInterval.FIVE_MIN -> R.string.location_interval_5m
-        LiveLocationInterval.FIFTEEN_MIN -> R.string.location_interval_15m
-        LiveLocationInterval.THIRTY_MIN -> R.string.location_interval_30m
-    },
-)
-
-@Composable
-private fun ThemeOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(label)
     }
 }
