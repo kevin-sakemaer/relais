@@ -21,6 +21,20 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.7",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Rich Media Thumbnails & Inline Voice Playback in Replies",
+                fr = "Miniatures et lecture audio dans les citations de réponse",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Upgraded reply quotes and composer reply banners on Android and Desktop to display rounded photo/video thumbnails, exact attached file names and sizes, and an inline Play/Pause control for listening to quoted voice notes directly from a reply bubble.",
+                    fr = "Enrichissement des citations de réponse et bannières de composition sur Android et Bureau avec miniatures photo/vidéo arrondies, nom et taille du fichier cité, et bouton Lecture/Pause intégré pour écouter directement une note vocale citée.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.6",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -355,20 +369,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Supported small groups (with count summary when multiple members type simultaneously) and added a Typing Indicators toggle in Settings -> Privacy.",
                     fr = "Prise en charge des petits groupes (avec compteur lorsque plusieurs personnes écrivent ensemble) et ajout d’un interrupteur dans Paramètres -> Confidentialité.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.18",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Distinct Read Receipt Badge",
-                fr = "Badge distinct pour les messages lus",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added a filled accent double-check circle badge under read messages and aligned Message Info status with Read state.",
-                    fr = "Ajout d’une pastille pleine accentuée avec double coche sous les messages lus et alignement du statut dans Détails du message.",
                 ),
             ),
         ),

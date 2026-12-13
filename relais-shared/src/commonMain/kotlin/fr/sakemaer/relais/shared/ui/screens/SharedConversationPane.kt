@@ -48,13 +48,18 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
+import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
+import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
+import fr.sakemaer.relais.shared.ui.components.SharedReplyVoiceBadge
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
+import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,6 +101,7 @@ fun SharedConversationPane(
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
 
     LaunchedEffect(highlightedMessageHash, highlightNonce) {
         if (highlightedMessageHash != null) {
@@ -139,8 +145,35 @@ fun SharedConversationPane(
         bottomBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 replyTarget?.let { target ->
+                    val bannerDisplay = sharedReplyRichDisplay(
+                        kindCode = target.kind.name,
+                        body = target.body,
+                        attachmentName = target.attachmentName,
+                        attachmentMime = target.attachmentMime,
+                        attachmentSizeBytes = target.attachmentSizeBytes,
+                        mediaDurationMs = target.mediaDurationMs,
+                    )
+                    val bannerLeading: (@Composable () -> Unit)? = when (bannerDisplay.visualKind) {
+                        ReplyQuoteVisualKind.IMAGE,
+                        ReplyQuoteVisualKind.VIDEO -> {
+                            {
+                                val bmp = remember(target.attachmentPath) {
+                                    if (target.attachmentPath.isNotBlank()) imageLoader(target.attachmentPath) else null
+                                }
+                                SharedReplyMediaThumbnail(
+                                    bitmap = bmp,
+                                    isVideo = bannerDisplay.visualKind == ReplyQuoteVisualKind.VIDEO,
+                                )
+                            }
+                        }
+                        ReplyQuoteVisualKind.AUDIO -> { { SharedReplyVoiceBadge() } }
+                        ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
+                        else -> null
+                    }
                     SharedReplyComposerBanner(
-                        replyPreview = sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName),
+                        replyPreview = bannerDisplay.title,
+                        supportingText = bannerDisplay.subtitle,
+                        leadingContent = bannerLeading,
                         onCancel = { replyTarget = null },
                     )
                 }
@@ -204,16 +237,11 @@ fun SharedConversationPane(
                 ) {
                     items(messages, key = { it.messageHash }) { msg ->
                         val senderLabel = if (isGroup && !msg.outgoing) senderNameResolver(msg.senderDestHash) else null
+                        val quotedMsg = msg.replyToHash.trim().lowercase().takeIf { it.isNotEmpty() }?.let { messagesByHash[it] }
                         val resolvedReplyQuote = when {
                             msg.replyQuote.isNotBlank() -> msg.replyQuote
-                            msg.replyToHash.isNotBlank() -> {
-                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
-                                if (target != null) {
-                                    sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName)
-                                } else {
-                                    tr("action_reply")
-                                }
-                            }
+                            quotedMsg != null -> sharedReplyPreviewText(quotedMsg.kind.name, quotedMsg.body, quotedMsg.attachmentName)
+                            msg.replyToHash.isNotBlank() -> tr("action_reply")
                             else -> ""
                         }
                         SharedMessageBubble(
@@ -222,6 +250,9 @@ fun SharedConversationPane(
                             isPlayingVoice = playingMessageHash == msg.messageHash,
                             imageLoader = imageLoader,
                             displayReplyQuote = resolvedReplyQuote,
+                            quotedMessage = quotedMsg,
+                            isPlayingQuotedVoice = quotedMsg != null && playingMessageHash == quotedMsg.messageHash,
+                            onToggleQuotedVoicePlay = { quotedMsg?.let(onToggleVoicePlay) },
                             isHighlighted = highlightedMessageHash == msg.messageHash,
                             onJumpToReply = { replyHash, replyQuote ->
                                 val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(

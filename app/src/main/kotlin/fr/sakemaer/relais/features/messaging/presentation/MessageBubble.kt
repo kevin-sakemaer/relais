@@ -38,6 +38,7 @@ import fr.sakemaer.relais.features.messaging.domain.MessageReactionPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageStatusDisplayPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
 import fr.sakemaer.relais.features.messaging.domain.OutgoingStatusIndicator
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageDeliveryStatus
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
@@ -46,6 +47,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
 import fr.sakemaer.relais.shared.ui.components.SharedSwipeToReplyRow
 import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
+import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -75,6 +77,8 @@ fun MessageBubble(
     onAddSharedContact: (destHash: String, name: String, pk: String) -> Unit,
     onOpenUrl: (String) -> Unit = {},
     displayReplyQuote: String = message.replyQuote,
+    quotedMessage: MessageModel? = null,
+    isPlayingQuotedAudio: Boolean = false,
     isHighlighted: Boolean = false,
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onSwipeReply: (MessageModel) -> Unit = {},
@@ -132,11 +136,39 @@ fun MessageBubble(
                     }
                 }
 
-                if (displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
+                if (quotedMessage != null || displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
+                    val rich = quotedMessage?.let {
+                        sharedReplyRichDisplay(
+                            kindCode = it.messageKind.name,
+                            body = it.body,
+                            attachmentName = it.attachmentName,
+                            attachmentMime = it.attachmentMime,
+                            attachmentSizeBytes = it.attachmentSizeBytes,
+                            mediaDurationMs = it.mediaDurationMs,
+                        )
+                    }
+                    val hasLeading = quotedMessage != null && rich != null && (
+                        rich.visualKind == ReplyQuoteVisualKind.IMAGE ||
+                            rich.visualKind == ReplyQuoteVisualKind.VIDEO ||
+                            rich.visualKind == ReplyQuoteVisualKind.AUDIO ||
+                            rich.visualKind == ReplyQuoteVisualKind.FILE
+                        )
                     SharedReplyQuoteBlock(
-                        quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
+                        quoteText = rich?.title ?: displayReplyQuote.ifBlank { tr("action_reply") },
+                        supportingText = rich?.subtitle,
+                        leadingContent = if (hasLeading) {
+                            {
+                                AndroidReplyQuoteLeading(
+                                    quoted = quotedMessage!!,
+                                    attachmentReader = attachmentReader,
+                                    visualKind = rich!!.visualKind,
+                                    isPlayingAudio = isPlayingQuotedAudio,
+                                    onToggleVoicePlay = { onToggleVoicePlay(quotedMessage) },
+                                )
+                            }
+                        } else null,
                         modifier = Modifier.padding(bottom = 4.dp),
-                        onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
+                        onClick = { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich?.title.orEmpty() }) },
                     )
                 }
 

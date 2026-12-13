@@ -49,8 +49,6 @@ import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
-import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
-import fr.sakemaer.relais.shared.ui.theme.tr
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import kotlinx.coroutines.delay
@@ -102,6 +100,7 @@ fun ConversationScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val voicePlayer = remember(attachmentReader, context) { VoiceNotePlayerController(context, attachmentReader, scope) }
+    val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
 
     var draft by remember(conversationId) { mutableStateOf("") }
     var replyTarget by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
@@ -231,6 +230,7 @@ fun ConversationScreen(
                 },
                 onStartVoiceRecord = onStartVoiceRecord,
                 onStopVoiceRecord = onStopVoiceRecord,
+                attachmentReader = attachmentReader,
             )
         },
     ) { innerPadding ->
@@ -258,18 +258,7 @@ fun ConversationScreen(
                             senderNames[senderKey] ?: senderKey.take(8)
                         } else null
                         val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
-                        val resolvedReplyQuote = when {
-                            msg.replyQuote.isNotBlank() -> msg.replyQuote
-                            msg.replyToHash.isNotBlank() -> {
-                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
-                                if (target != null) {
-                                    sharedReplyPreviewText(target.messageKind.name, target.body, target.attachmentName)
-                                } else {
-                                    tr("action_reply")
-                                }
-                            }
-                            else -> ""
-                        }
+                        val quotedMsg = msg.replyToHash.trim().lowercase().takeIf { it.isNotEmpty() }?.let { messagesByHash[it] }
                         MessageBubble(
                             message = msg,
                             peerLabel = title,
@@ -295,7 +284,8 @@ fun ConversationScreen(
                             onOpenLocation = onOpenLocationViewer,
                             onAddSharedContact = onAddSharedContact,
                             onOpenUrl = onOpenUrl,
-                            displayReplyQuote = resolvedReplyQuote,
+                            quotedMessage = quotedMsg,
+                            isPlayingQuotedAudio = quotedMsg != null && voicePlayer.playingMessageHash == quotedMsg.messageHash,
                             isHighlighted = highlightedMessageHash == msg.messageHash,
                             onJumpToReply = { replyHash, replyQuote ->
                                 val hasLeading = typingSummary != null
