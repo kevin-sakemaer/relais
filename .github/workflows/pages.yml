@@ -7,21 +7,17 @@ on:
     paths:
       - "site/**"
       - "scripts/build-and-verify-site.py"
-      - "app/build.gradle.kts"
       - ".github/workflows/pages.yml"
   release:
     types:
       - published
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -51,6 +47,9 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
