@@ -113,7 +113,7 @@ class DesktopMessagesDao(
         val reactionsByMsg = loadReactionsMap(conn, clean)
         val out = ArrayList<SharedMessage>()
         conn.prepareStatement(
-            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms ASC",
+            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms, read_at_ms FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms ASC",
         ).use { ps ->
             ps.setString(1, clean)
             ps.executeQuery().use { rs -> while (rs.next()) out += rowToMessage(rs, reactionsByMsg[rs.getString(1)].orEmpty()) }
@@ -123,7 +123,7 @@ class DesktopMessagesDao(
 
     fun getMessage(hash: String): SharedMessage? = db.withDb { conn ->
         conn.prepareStatement(
-            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE message_hash = ?",
+            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms, read_at_ms FROM messages WHERE message_hash = ?",
         ).use { ps ->
             ps.setString(1, hash)
             ps.executeQuery().use { rs -> if (rs.next()) rowToMessage(rs, emptyList()) else null }
@@ -300,6 +300,7 @@ class DesktopMessagesDao(
         timestampMs = rs.getLong(17),
         deliveredAtMs = rs.getLong(18),
         peerReadAtMs = rs.getLong(19),
+        readAtMs = rs.getLong(20),
         reactions = reactions,
     )
 }

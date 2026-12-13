@@ -11,7 +11,7 @@ import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryParser
-import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
+import fr.sakemaer.relais.features.messaging.domain.MessageReactionPolicy
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
@@ -20,25 +20,22 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
-import fr.sakemaer.relais.shared.core.SharedAnnounce
-import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
-import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
-import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
 import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
-import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,56 +85,28 @@ class DesktopAppController(
         }
     }
 
-    fun refresh() = synchronized(refreshLock) {
+    fun refresh(): Unit = synchronized(refreshLock) {
+        if (!scope.isActive) return
         val local = identityDao.getLocalIdentityRow()
         val settings = identityDao.loadAppSettings()
         val ifaces: List<SharedInterfaceConfig> = engine.onlineInterfaceSummaries()
-        val online: List<SharedInterfaceConfig> = ifaces.filter { cfg -> cfg.isOnline }
-        val badge = when {
-            online.any { cfg -> cfg.type == "TCP_CLIENT" } -> SharedConnectivityBadge.CONNECTED
-            online.isNotEmpty() -> SharedConnectivityBadge.LOCAL_ONLY
-            engine.transport != null && ifaces.any { cfg -> cfg.enabled } -> SharedConnectivityBadge.CONNECTING
-            else -> SharedConnectivityBadge.OFFLINE
-        }
         val callSnap = engine.callEngine?.snapshot?.value ?: LxstCallEngine.CallSnapshot()
         val curState = _state.value
         val activeNav = curState.navState
         markVisibleConversationRead(activeNav, curState.showCallInDetail, callSnap.state)
         val allConvs = messagesDao.listConversations()
-        val openConv = activeNav.activeConversation
-        val msgs = openConv?.let { messagesDao.listMessages(it.id) }.orEmpty()
-        val groupMembers = if (openConv?.isGroup == true) contactsDao.listGroupMembers(openConv.id) else emptyList()
-        val typing = openConv?.let { engine.inboundHandler.getTypingSummary(it.id, it.isGroup) { sender -> resolveSenderName(sender) } }
-        val activeRoute: PeerRouteInfo? = if (openConv != null && !openConv.isGroup && openConv.id != SharedConstants.SELF_NOTE_ID) engine.resolvePeerRoute(openConv.id) else null
-        val callerDest = callSnap.peerIdentityHex.takeIf { it.isNotBlank() }?.let { contactsDao.findDestByIdentity(it) }
-        val callerContact = callerDest?.let { contactsDao.getContact(it) }
-
+        val snap = loadActiveConversationSnapshot(activeNav.activeConversation, messagesDao, contactsDao, engine, ::resolveSenderName)
+        val runtimeSnap = buildDesktopRuntimeSnapshot(local, ifaces, callSnap, contactsDao, messagesDao, engine, inboundSeq, isCallMuted)
         val enrichedChats = allConvs.filter { !it.isArchived }.map { c ->
             c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id, c.isGroup) { resolveSenderName(it) })
         }
 
+        var needsFollowUpRefresh = false
         _state.update { latest ->
-            val navChanged = latest.navState != activeNav
+            val convChanged = latest.navState.activeConversation != activeNav.activeConversation
+            if (convChanged) needsFollowUpRefresh = true
             latest.copy(
-                runtime = SharedRuntimeSnapshot(
-                    nodeRunning = engine.transport != null,
-                    onboardingDone = local?.onboardingDone == true,
-                    displayName = local?.displayName.orEmpty(),
-                    identityHashHex = local?.identityHashHex.orEmpty(),
-                    lxmfDestHex = local?.lxmfDestHex.orEmpty(),
-                    publicKeyHex = local?.publicKeyHex.orEmpty(),
-                    connectivityBadge = badge,
-                    onlineInterfaces = online.map { cfg -> cfg.name },
-                    pendingQueueCount = messagesDao.countPendingQueue(),
-                    inboundMessageSeq = inboundSeq,
-                    activePropagationNodeHex = engine.activePropagationHex(),
-                    isSyncingPropagation = engine.isSyncingPropagation,
-                    lastSyncSummary = engine.lastSyncSummary,
-                    callSnapshot = callSnap,
-                    activeCallLabel = callerContact?.displayName ?: callSnap.peerIdentityHex.take(10),
-                    activeCallIsUnknown = callSnap.peerIdentityHex.isNotBlank() && callerContact?.isTrusted != true,
-                    isCallMuted = isCallMuted,
-                ),
+                runtime = runtimeSnap,
                 settings = settings,
                 chats = enrichedChats,
                 archivedChats = allConvs.filter { it.isArchived },
@@ -147,15 +116,17 @@ class DesktopAppController(
                 missedCallsCount = identityDao.countUnreadMissedCalls(),
                 trustedContacts = contactsDao.listContactsByTrust("TRUSTED"),
                 blockedContacts = contactsDao.listContactsByTrust("BLOCKED"),
-                activeMessages = if (navChanged) latest.activeMessages else msgs,
-                activeGroupMembers = if (navChanged) latest.activeGroupMembers else groupMembers,
-                activeTypingSummary = if (navChanged) latest.activeTypingSummary else typing,
-                activePeerRoute = if (navChanged) latest.activePeerRoute else activeRoute,
+                activeConversationId = if (convChanged) latest.activeConversationId else snap.conversationId,
+                activeMessages = if (convChanged) latest.activeMessages else snap.messages,
+                activeGroupMembers = if (convChanged) latest.activeGroupMembers else snap.groupMembers,
+                activeTypingSummary = if (convChanged) latest.activeTypingSummary else snap.typingSummary,
+                activePeerRoute = if (convChanged) latest.activePeerRoute else snap.peerRoute,
                 interfaces = ifaces,
                 announces = identityDao.listAnnounces(),
                 nomadBookmarks = identityDao.listNomadBookmarks(),
             )
         }
+        if (needsFollowUpRefresh) scope.launch { refresh() }
     }
 
     fun completeOnboarding(name: String) {
@@ -170,26 +141,40 @@ class DesktopAppController(
     fun selectRailTab(tab: SharedMainTab) {
         val cur = _state.value
         val switching = cur.navState.selectedTab != tab || SharedLayoutPolicy.isFullWorkspaceOverlay(cur.navState.overlay)
+        val nextNav = SharedLayoutPolicy.selectSplitRailTab(cur.navState, tab)
+        val convChanged = nextNav.activeConversation != cur.navState.activeConversation
+        val snap = if (convChanged) loadActiveConversationSnapshot(nextNav.activeConversation, messagesDao, contactsDao, engine, ::resolveSenderName) else null
         val ongoing = SharedLayoutPolicy.isCallOngoing(cur.runtime.callSnapshot.state)
         if (tab == SharedMainTab.CALLS) scope.launch { identityDao.markCallsRead(); refresh() }
-        _state.value = cur.copy(
-            navState = SharedLayoutPolicy.selectSplitRailTab(cur.navState, tab),
-            showCallInDetail = if (switching) ongoing && tab == SharedMainTab.CALLS else cur.showCallInDetail,
-        )
-        refresh()
+        _state.update { latest ->
+            val updated = latest.copy(
+                navState = nextNav,
+                showCallInDetail = if (switching) ongoing && tab == SharedMainTab.CALLS else latest.showCallInDetail,
+            )
+            if (snap != null) updated.withActiveConversationSnapshot(snap) else updated
+        }
+        scope.launch { refresh() }
     }
 
     fun openConversation(id: String, isGroup: Boolean) {
         val next = _state.value.navState.openConversation(id, isGroup)
-        _state.value = _state.value.copy(navState = next, showCallInDetail = false)
+        val snap = loadActiveConversationSnapshot(next.activeConversation, messagesDao, contactsDao, engine, ::resolveSenderName)
+        _state.update { latest ->
+            latest.copy(navState = next, showCallInDetail = false).withActiveConversationSnapshot(snap)
+        }
         if (!isGroup && id != SharedConstants.SELF_NOTE_ID) engine.requestPeerRouteIfMissing(id)
         scope.launch { refresh() }
     }
 
     fun updateNavState(next: SharedNavState) {
-        val cur = _state.value
-        _state.value = cur.copy(navState = next)
-        val becameVisible = visibleConversationFor(next, cur.showCallInDetail)
+        val prevConv = _state.value.navState.activeConversation
+        val convChanged = next.activeConversation != prevConv
+        val snap = if (convChanged) loadActiveConversationSnapshot(next.activeConversation, messagesDao, contactsDao, engine, ::resolveSenderName) else null
+        _state.update { latest ->
+            val updated = latest.copy(navState = next)
+            if (snap != null) updated.withActiveConversationSnapshot(snap) else updated
+        }
+        val becameVisible = visibleConversationFor(next, _state.value.showCallInDetail)
         if (becameVisible != null) {
             if (!becameVisible.isGroup && becameVisible.id != SharedConstants.SELF_NOTE_ID) engine.requestPeerRouteIfMissing(becameVisible.id)
             scope.launch { refresh() }
@@ -280,6 +265,7 @@ class DesktopAppController(
     fun toggleReaction(msg: SharedMessage, emoji: String) {
         val myDest = _state.value.runtime.lxmfDestHex.lowercase()
         val already = msg.reactions.any { it.senderHash.equals(myDest, true) && it.emoji == emoji }
+        if (!MessageReactionPolicy.canToggleReactionPill(msg.outgoing, already)) return
         messagesDao.toggleReaction(msg.messageHash, msg.conversationId, myDest, emoji, remove = already)
         refresh()
         val r = engine.router ?: return
@@ -345,12 +331,12 @@ class DesktopAppController(
     fun requestTelemetry(destHash: String) { scope.launch { engine.router?.sendMessage(RelaisCryptoPrimitives.hexToBytes(destHash), fields = mapOf(LxmfConstants.FIELD_COMMANDS to LxmfTelemetryCodec.encodeTelemeterRequestCommand())) } }
     fun acceptRequest(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun deleteRequest(dest: String) { messagesDao.deleteConversation(dest); contactsDao.deleteContact(dest); refresh() }
-    fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = RelaisOverlayDestination.None)); refresh() }
+    fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
     fun unblockContact(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun renameContact(dest: String, name: String) { contactsDao.renameContact(dest, name); refresh() }
     fun deleteMessage(msg: SharedMessage) { messagesDao.deleteMessage(msg.messageHash); refresh() }
     fun togglePref(convId: String, col: String, value: Boolean) { messagesDao.setPref(convId, col, value); refresh() }
-    fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null)); refresh() }
+    fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.update { it.clearActiveConversation() }; refresh() }
     fun addContact(dest: String, name: String, idHash: String = "", pk: String = "") { contactsDao.upsertContact(dest, name, idHash, pk, "TRUSTED"); refresh() }
     fun startCall(dest: String) = engine.startCall(dest)
     fun answerCall() = engine.answerCall()
@@ -363,7 +349,7 @@ class DesktopAppController(
     fun declineGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); refresh() }
     fun renameGroup(gid: String, name: String) { contactsDao.upsertGroup(gid, name, "ACTIVE"); refresh() }
     fun addMemberToGroup(gid: String, dest: String) { contactsDao.getContact(dest)?.let { contactsDao.addGroupMember(gid, dest, it.displayName, it.publicKeyHex) }; refresh() }
-    fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = RelaisOverlayDestination.None)); refresh() }
+    fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
 
     fun exportBackup(passphrase: String, file: File) {
         scope.launch { runCatching { file.writeBytes(backupService.exportEncrypted(passphrase)); showToast("Backup exported") }.onFailure { showToast("Export failed") } }
@@ -392,4 +378,9 @@ class DesktopAppController(
     fun resolveSenderName(destHash: String): String =
         if (destHash.equals(_state.value.runtime.lxmfDestHex, true)) _state.value.runtime.displayName
         else contactsDao.getContact(destHash)?.displayName ?: destHash.take(8)
+
+    fun shutdown() {
+        scope.cancel()
+        synchronized(refreshLock) {}
+    }
 }

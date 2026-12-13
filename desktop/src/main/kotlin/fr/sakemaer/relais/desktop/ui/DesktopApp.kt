@@ -222,7 +222,9 @@ private fun DesktopSplitShell(
                             val conv = navState.activeConversation!!
                             val convItem = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(conv.id, true) }
                             val isSelf = conv.id == SharedConstants.SELF_NOTE_ID
-                            val route = if (!conv.isGroup && !isSelf) state.activePeerRoute else null
+                            val snapshotMatches = state.activeConversationId.equals(conv.id, true)
+                            val peerSupportsReadReceipts = !conv.isGroup && !isSelf && (state.trustedContacts.firstOrNull { it.destHash.equals(conv.id, true) }?.supportsReadReceipts == true)
+                            val route = if (!conv.isGroup && !isSelf && snapshotMatches) state.activePeerRoute else null
                             val routeText = route?.let { r ->
                                 val kindLabel = when (r.transportKind) {
                                     PeerTransportKind.LOCAL -> tr("route_transport_local")
@@ -247,9 +249,11 @@ private fun DesktopSplitShell(
                                     routeSummary = routeText,
                                     routeSummaryColor = routeColor,
                                     isSharingLiveLocation = false,
-                                    messages = state.activeMessages,
+                                    messages = if (snapshotMatches) state.activeMessages else emptyList(),
+                                    myDestHash = state.runtime.lxmfDestHex,
+                                    peerSupportsReadReceipts = peerSupportsReadReceipts,
                                     senderNameResolver = controller::resolveSenderName,
-                                    typingSummary = state.activeTypingSummary,
+                                    typingSummary = if (snapshotMatches) state.activeTypingSummary else null,
                                     playingMessageHash = state.playingMessageHash,
                                     isRecordingVoice = state.isRecordingVoice,
                                     imageLoader = controller.media::loadVaultImageBitmap,

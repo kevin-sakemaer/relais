@@ -95,6 +95,7 @@ data class SharedMessage(
     val timestampMs: Long,
     val deliveredAtMs: Long = 0L,
     val peerReadAtMs: Long = 0L,
+    val readAtMs: Long = 0L,
     val reactions: List<SharedReaction> = emptyList(),
 )
 

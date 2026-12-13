@@ -2,6 +2,34 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.27",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Note to Self Immediate Read Status",
+            fr = "Statut Lu immédiat dans Note à moi-même",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Marked Note to Self messages as Read immediately upon creation (with automatic backfill for existing notes).",
+                fr = "Les messages de Note à moi-même passent désormais immédiatement en statut Lu (avec mise à jour automatique des notes existantes).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.26",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Refined Onboarding Card for Tablet & Desktop",
+            fr = "Onboarding centré sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Centered the welcome and permission onboarding screens inside a 480dp Material 3 card on wide Tablet & Desktop displays instead of stretching across the entire screen.",
+                fr = "Affichage des écrans d’accueil et d’autorisations dans une carte centrée de 480dp sur tablette et bureau au lieu d’occuper toute la largeur de l’écran.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.25",
         date = "2026-12-13",
         title = SharedLocalizedText(

@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.13",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Desktop Hover Message Actions, Android Menu Parity & Switch Glitch Fix",
+                fr = "Actions de message au survol, parité Android & fluidité sur Bureau",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added a hover 3-dot action button beside Desktop message rows (left of your messages, right of peer messages) alongside right-click, keeping full visual parity with the Android message menu.",
+                    fr = "Ajout d’un bouton à trois points au survol des messages sur Bureau (à gauche de vos messages, à droite de ceux du contact) en plus du clic droit, avec la même présentation que sur Android.",
+                ),
+                SharedLocalizedText(
+                    en = "Aligned Desktop message actions 1:1 with Android: quick reaction gating, Reply, Copy, Save/Download (omitted on voice notes), Message Info dialog, Delete confirmation dialog, and unified rounded hover items across all Desktop menus.",
+                    fr = "Alignement 1:1 du menu des messages sur Bureau avec Android : réactions rapides restreintes aux messages reçus, Répondre, Copier, Enregistrer/Télécharger (hors notes vocales), fenêtre Infos du message, confirmation de suppression et survols arrondis dans tous les menus.",
+                ),
+                SharedLocalizedText(
+                    en = "Eliminated the Desktop message list glitch when switching conversations by updating the active thread snapshot synchronously and anchoring the message list to the bottom from the first frame.",
+                    fr = "Suppression du glitch d’affichage lors du changement de conversation sur Bureau grâce au chargement synchrone de la discussion active et à l’ancrage direct en bas du fil dès la première image.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.12",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -329,34 +351,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Replaced the left back arrow with a far-right close (×) button on Contact Details, Group Info, and Shared Media when opened in the Tablet/Desktop side inspector.",
                     fr = "Remplacement de la flèche retour par une croix (×) tout à droite sur les panneaux latéraux Fiche contact, Infos du groupe et Médias partagés sur tablette et bureau.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.27",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Note to Self Immediate Read Status",
-                fr = "Statut Lu immédiat dans Note à moi-même",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Marked Note to Self messages as Read immediately upon creation (with automatic backfill for existing notes).",
-                    fr = "Les messages de Note à moi-même passent désormais immédiatement en statut Lu (avec mise à jour automatique des notes existantes).",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.26",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Refined Onboarding Card for Tablet & Desktop",
-                fr = "Onboarding centré sur Tablette & Bureau",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Centered the welcome and permission onboarding screens inside a 480dp Material 3 card on wide Tablet & Desktop displays instead of stretching across the entire screen.",
-                    fr = "Affichage des écrans d’accueil et d’autorisations dans une carte centrée de 480dp sur tablette et bureau au lieu d’occuper toute la largeur de l’écran.",
                 ),
             ),
         ),

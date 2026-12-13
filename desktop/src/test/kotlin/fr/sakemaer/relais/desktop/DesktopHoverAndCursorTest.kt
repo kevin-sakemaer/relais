@@ -10,10 +10,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.Density
@@ -23,6 +25,7 @@ import fr.sakemaer.relais.shared.core.SharedConversationItem
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
+import fr.sakemaer.relais.shared.core.SharedReaction
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedContactProfilePane
 import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
@@ -60,6 +63,10 @@ class DesktopHoverAndCursorTest {
             assertFalse(
                 "${file.name} must use SharedFilterChip instead of raw FilterChip",
                 Regex("""\bFilterChip\(""").containsMatchIn(src),
+            )
+            assertFalse(
+                "${file.name} must use SharedMenuActionItem instead of raw DropdownMenuItem",
+                Regex("""\bDropdownMenuItem\(""").containsMatchIn(src),
             )
             assertTrue(
                 "${file.name} must apply handCursor or shared interactive wrappers",
@@ -593,6 +600,182 @@ class DesktopHoverAndCursorTest {
             onNodeWithContentDescription("Send").performClick()
             waitForIdle()
             assertEquals(listOf("Bonjour. Ça va ? Oui ! Visite relais.sakemaer.fr"), sentMessages)
+        }
+    }
+
+    @Test
+    fun hoverRevealsThreeDotActionButtonOnCorrectSideWithAndroidMenuParity() {
+        val peerDest = "11".repeat(16)
+        val myDest = "22".repeat(16)
+        val deletedHashes = mutableListOf<String>()
+        val copiedTexts = mutableListOf<String>()
+        val reactions = mutableListOf<String>()
+
+        val incomingMsg = SharedMessage(
+            messageHash = "in_img_hash_01",
+            conversationId = peerDest,
+            isGroup = false,
+            senderDestHash = peerDest,
+            outgoing = false,
+            body = "Incoming photo message",
+            kind = SharedMessageKind.IMAGE,
+            deliveryState = SharedDeliveryState.DELIVERED,
+            attachmentPath = "vault/photo.jpg",
+            attachmentName = "photo.jpg",
+            attachmentSizeBytes = 2048L,
+            timestampMs = 1_734_100_000_000L,
+            readAtMs = 1_734_100_001_000L,
+            reactions = listOf(SharedReaction(myDest, "❤️", 1_734_100_002_000L)),
+        )
+        val outgoingTextMsg = SharedMessage(
+            messageHash = "out_txt_hash_02",
+            conversationId = peerDest,
+            isGroup = false,
+            senderDestHash = myDest,
+            outgoing = true,
+            body = "Outgoing text message",
+            kind = SharedMessageKind.TEXT,
+            deliveryState = SharedDeliveryState.DELIVERED,
+            timestampMs = 1_734_100_010_000L,
+            deliveredAtMs = 1_734_100_011_000L,
+            peerReadAtMs = 1_734_100_012_000L,
+        )
+        val outgoingVoiceMsg = SharedMessage(
+            messageHash = "out_voice_hash_03",
+            conversationId = peerDest,
+            isGroup = false,
+            senderDestHash = myDest,
+            outgoing = true,
+            body = "",
+            kind = SharedMessageKind.AUDIO,
+            deliveryState = SharedDeliveryState.SENT,
+            attachmentPath = "vault/voice.ogg",
+            attachmentName = "voice.ogg",
+            mediaDurationMs = 9_000L,
+            timestampMs = 1_734_100_020_000L,
+        )
+
+        DesktopComposeUiTest(width = 960, height = 1000, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SharedConversationPane(
+                            conversationId = peerDest,
+                            title = "Alice",
+                            isGroup = false,
+                            isSelfNote = false,
+                            routeSummary = "Internet · 1 hop",
+                            isSharingLiveLocation = false,
+                            messages = listOf(incomingMsg, outgoingTextMsg, outgoingVoiceMsg),
+                            myDestHash = myDest,
+                            peerSupportsReadReceipts = true,
+                            senderNameResolver = { hash -> if (hash.equals(myDest, true)) "Me" else "Alice" },
+                            typingSummary = null,
+                            playingMessageHash = null,
+                            isRecordingVoice = false,
+                            imageLoader = { null },
+                            onStartCall = null,
+                            onOpenInfo = {},
+                            onSendText = { _, _ -> },
+                            onTypingChanged = {},
+                            onAttachFile = {},
+                            onToggleVoiceRecord = {},
+                            onToggleVoicePlay = {},
+                            onOpenImage = {},
+                            onOpenAttachment = {},
+                            onSaveAttachment = {},
+                            onOpenLocation = {},
+                            onAddSharedContact = {},
+                            onReact = { _, emoji -> reactions.add(emoji) },
+                            onCopyText = { copiedTexts.add(it) },
+                            onDeleteMessage = { deletedHashes.add(it.messageHash) },
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+            onNodeWithContentDescription("Message options").assertDoesNotExist()
+
+            // Incoming row: 3-dot button appears to the right of the bubble and opens full Android-parity menu.
+            onNodeWithText("Incoming photo message").performMouseInput {
+                enter(center)
+                moveTo(center)
+            }
+            waitForIdle()
+            val incomingBtn = onNodeWithContentDescription("Message options")
+            incomingBtn.assertExists()
+            val inBtnBounds = incomingBtn.fetchSemanticsNode().boundsInRoot
+            val inMsgBounds = onNodeWithText("Incoming photo message").fetchSemanticsNode().boundsInRoot
+            assertTrue("Expected 3-dot button on the right of incoming bubble", inBtnBounds.left >= inMsgBounds.right)
+
+            incomingBtn.performClick()
+            waitForIdle()
+            onNodeWithText("👍").assertExists()
+            onNodeWithText("Reply").assertExists()
+            onNodeWithText("Copy").assertExists()
+            onNodeWithText("Save").assertExists()
+            onNodeWithText("Info").assertExists()
+            onNodeWithText("Delete").assertExists()
+
+            onNodeWithText("Info").performClick()
+            waitForIdle()
+            onNodeWithText("Message info").assertExists()
+            onNodeWithText("End-to-end encrypted (LXMF)").assertExists()
+            onNodeWithText("in_img_hash_01").performScrollTo().performClick()
+            waitForIdle()
+            assertEquals(listOf("in_img_hash_01"), copiedTexts)
+            onNodeWithText("Close").performClick()
+            waitForIdle()
+
+            onNodeWithText("Incoming photo message").performMouseInput {
+                moveTo(center)
+            }
+            waitForIdle()
+            onNodeWithContentDescription("Message options").performClick()
+            waitForIdle()
+            onNodeWithText("Delete").performClick()
+            waitForIdle()
+            onNodeWithText("Delete message?").assertExists()
+            assertEquals(emptyList<String>(), deletedHashes)
+            onAllNodesWithText("Delete").onLast().performClick()
+            waitForIdle()
+            assertEquals(listOf("in_img_hash_01"), deletedHashes)
+
+            // Leave incoming row and hover outgoing text row: 3-dot button sits to the left and omits quick reactions.
+            onNodeWithText("Incoming photo message").performMouseInput { exit() }
+            waitForIdle()
+            onNodeWithText("Outgoing text message").performMouseInput {
+                enter(center)
+                moveTo(center)
+            }
+            waitForIdle()
+            val outBtn = onNodeWithContentDescription("Message options")
+            outBtn.assertExists()
+            val outBtnBounds = outBtn.fetchSemanticsNode().boundsInRoot
+            val outMsgBounds = onNodeWithText("Outgoing text message").fetchSemanticsNode().boundsInRoot
+            assertTrue("Expected 3-dot button on the left of outgoing bubble", outBtnBounds.right <= outMsgBounds.left)
+
+            outBtn.performClick()
+            waitForIdle()
+            onNodeWithText("👍").assertDoesNotExist()
+            onNodeWithText("Reply").assertExists()
+            onNodeWithText("Copy").assertExists()
+            onNodeWithText("Info").assertExists()
+            onNodeWithText("Delete").assertExists()
+            onNodeWithText("Reply").performClick()
+            waitForIdle()
+
+            // Hover outgoing voice note row: Download/Save must be omitted just like Android.
+            onNodeWithText("Voice note · 0:09").performMouseInput {
+                moveTo(center)
+            }
+            waitForIdle()
+            onNodeWithContentDescription("Message options").performClick()
+            waitForIdle()
+            onNodeWithText("Save").assertDoesNotExist()
+            onNodeWithText("Download").assertDoesNotExist()
+            onNodeWithText("Info").assertExists()
+            assertEquals(emptyList<String>(), reactions)
         }
     }
 }
