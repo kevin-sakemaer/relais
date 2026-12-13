@@ -1,7 +1,10 @@
 package fr.sakemaer.relais.features.messaging.presentation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +44,8 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.shared.ui.components.SharedOutgoingStatusIcon
 import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
+import fr.sakemaer.relais.shared.ui.components.SharedSwipeToReplyRow
+import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,23 +73,32 @@ fun MessageBubble(
     onOpenLocation: (lat: Double, lon: Double, isLive: Boolean) -> Unit,
     onAddSharedContact: (destHash: String, name: String, pk: String) -> Unit,
     onOpenUrl: (String) -> Unit = {},
+    isHighlighted: Boolean = false,
+    onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
+    onSwipeReply: (MessageModel) -> Unit = {},
 ) {
     val isMine = message.outgoing
     val bubbleColor = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val contentColor = if (isMine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    val shape = RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 18.dp,
-        bottomStart = if (isMine) 18.dp else 4.dp,
-        bottomEnd = if (isMine) 4.dp else 18.dp,
+    val shape = sharedMessageBubbleShape(outgoing = isMine)
+    val highlightColor by animateColorAsState(
+        targetValue = if (isHighlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent,
+        animationSpec = tween(durationMillis = 250),
+        label = "replyHighlight",
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp),
-        horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+    SharedSwipeToReplyRow(
+        itemKey = message.messageHash,
+        outgoing = isMine,
+        onTriggerReply = { onSwipeReply(message) },
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(highlightColor)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+        ) {
         Surface(
             color = bubbleColor,
             contentColor = contentColor,
@@ -115,10 +130,11 @@ fun MessageBubble(
                     }
                 }
 
-                if (message.replyToHash.isNotBlank() && message.replyQuote.isNotBlank()) {
+                if (message.replyQuote.isNotBlank()) {
                     SharedReplyQuoteBlock(
                         quoteText = message.replyQuote,
                         modifier = Modifier.padding(bottom = 4.dp),
+                        onClick = { onJumpToReply(message.replyToHash, message.replyQuote) },
                     )
                 }
 
@@ -236,6 +252,7 @@ fun MessageBubble(
                     }
                 }
             }
+        }
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -312,5 +313,122 @@ class DesktopHoverAndCursorTest {
 
         val licensesSrc = File(uiScreens, "SharedSettingsSubScreens.kt").readText()
         assertTrue(licensesSrc.contains("SharedSectionDivider("))
+    }
+
+    @Test
+    fun desktopAndAndroidBubblesShareAsymmetricShapeReadBadgeReplyJumpAndSwipe() {
+        val root = resolveRepoRoot()
+        val uiComponents = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components")
+        val uiScreens = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens")
+        val appMessaging = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/messaging/presentation")
+
+        val sharedBubbleSrc = File(uiScreens, "SharedMessageBubble.kt").readText()
+        val androidBubbleSrc = File(appMessaging, "MessageBubble.kt").readText()
+        val sharedConvSrc = File(uiScreens, "SharedConversationPane.kt").readText()
+        val androidConvSrc = File(appMessaging, "ConversationScreen.kt").readText()
+        val swipeSrc = File(uiComponents, "SharedSwipeToReplyRow.kt").readText()
+
+        assertTrue(sharedBubbleSrc.contains("sharedMessageBubbleShape("))
+        assertTrue(androidBubbleSrc.contains("sharedMessageBubbleShape("))
+        assertTrue(sharedBubbleSrc.contains("resolveSharedOutgoingTick("))
+        assertTrue(sharedBubbleSrc.contains("SharedOutgoingStatusIcon("))
+        assertTrue(sharedConvSrc.contains("ReplyJumpPolicy.findTargetLazyIndex("))
+        assertTrue(androidConvSrc.contains("ReplyJumpPolicy.findTargetLazyIndex("))
+        assertTrue(sharedConvSrc.contains("animateScrollToItem("))
+        assertTrue(androidConvSrc.contains("animateScrollToItem("))
+        assertTrue(androidBubbleSrc.contains("SharedSwipeToReplyRow("))
+        assertTrue(androidConvSrc.contains("onSwipeReply = { replyTarget = it }"))
+        assertTrue(swipeSrc.contains("ReplySwipePolicy.shouldTriggerReply("))
+
+        val peerDest = "22".repeat(16)
+        val thread = buildList {
+            add(
+                SharedMessage(
+                    messageHash = "m0",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = "00".repeat(16),
+                    outgoing = true,
+                    body = "Original target body zero",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.FAILED,
+                    timestampMs = 1_734_100_000_000L,
+                    peerReadAtMs = 1_734_100_005_000L,
+                ),
+            )
+            for (i in 1..16) {
+                add(
+                    SharedMessage(
+                        messageHash = "m$i",
+                        conversationId = peerDest,
+                        isGroup = false,
+                        senderDestHash = peerDest,
+                        outgoing = false,
+                        body = "Filler message $i",
+                        kind = SharedMessageKind.TEXT,
+                        deliveryState = SharedDeliveryState.DELIVERED,
+                        timestampMs = 1_734_100_000_000L + i * 1_000L,
+                    ),
+                )
+            }
+            add(
+                SharedMessage(
+                    messageHash = "m17",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "Latest reply message",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    replyToHash = "m0",
+                    replyQuote = "Original target quote preview",
+                    timestampMs = 1_734_100_020_000L,
+                ),
+            )
+        }
+
+        DesktopComposeUiTest(width = 800, height = 460, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SharedConversationPane(
+                            conversationId = peerDest,
+                            title = "Alice",
+                            isGroup = false,
+                            isSelfNote = false,
+                            routeSummary = "Internet · 1 hop",
+                            isSharingLiveLocation = false,
+                            messages = thread,
+                            senderNameResolver = { "Alice" },
+                            typingSummary = null,
+                            playingMessageHash = null,
+                            isRecordingVoice = false,
+                            imageLoader = { null },
+                            onStartCall = null,
+                            onOpenInfo = {},
+                            onSendText = { _, _ -> },
+                            onTypingChanged = {},
+                            onAttachFile = {},
+                            onToggleVoiceRecord = {},
+                            onToggleVoicePlay = {},
+                            onOpenImage = {},
+                            onOpenAttachment = {},
+                            onSaveAttachment = {},
+                            onOpenLocation = {},
+                            onAddSharedContact = {},
+                            onReact = { _, _ -> },
+                            onCopyText = {},
+                            onDeleteMessage = {},
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+            onNodeWithText("Original target quote preview").performClick()
+            waitForIdle()
+            onNodeWithText("Original target body zero").assertExists()
+            onNodeWithContentDescription("Read").assertExists()
+        }
     }
 }

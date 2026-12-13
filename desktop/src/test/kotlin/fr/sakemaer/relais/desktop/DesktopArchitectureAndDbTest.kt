@@ -106,6 +106,45 @@ class DesktopArchitectureAndDbTest {
             assertTrue(storedSelf!!.peerReadAtMs > 0L)
             assertEquals(SharedDeliveryState.DELIVERED, storedSelf.deliveryState)
 
+            // Wire-hash reply_to_hash resolution & Read monotonic protection
+            msgsDao.linkWireHash("wire_target_1", "local_target_1", aliceDest)
+            msgsDao.upsertMessage(
+                SharedMessage(
+                    messageHash = "local_target_1",
+                    conversationId = aliceDest,
+                    isGroup = false,
+                    senderDestHash = aliceDest,
+                    outgoing = true,
+                    body = "Original",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.SENT,
+                    timestampMs = 1500L,
+                ),
+            )
+            msgsDao.markPeerReadByHashOrWire("wire_target_1", 4000L)
+            msgsDao.updateDeliveryState("local_target_1", SharedDeliveryState.FAILED, 0L)
+            val afterDowngradeAttempt = msgsDao.getMessage("local_target_1")
+            assertNotNull(afterDowngradeAttempt)
+            assertTrue(afterDowngradeAttempt!!.peerReadAtMs == 4000L)
+            assertEquals(SharedDeliveryState.DELIVERED, afterDowngradeAttempt.deliveryState)
+
+            msgsDao.upsertMessage(
+                SharedMessage(
+                    messageHash = "reply_wire_1",
+                    conversationId = aliceDest,
+                    isGroup = false,
+                    senderDestHash = aliceDest,
+                    outgoing = false,
+                    body = "Reply via wire hash",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    replyToHash = "wire_target_1",
+                    replyQuote = "Original",
+                    timestampMs = 2000L,
+                ),
+            )
+            assertEquals("local_target_1", msgsDao.getMessage("reply_wire_1")?.replyToHash)
+
             // Vault file stream round-trip
             val secretBytes = "Hello Desktop Reticulum".toByteArray()
             val vName = vault.saveAttachmentBytes(secretBytes)

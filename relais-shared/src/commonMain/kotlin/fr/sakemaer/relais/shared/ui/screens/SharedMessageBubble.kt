@@ -1,7 +1,11 @@
 package fr.sakemaer.relais.shared.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -48,16 +53,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedOutgoingStatusIcon
-import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.components.SharedQuickReactionBar
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
+import fr.sakemaer.relais.shared.ui.components.resolveSharedOutgoingTick
+import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,6 +75,8 @@ fun SharedMessageBubble(
     senderLabel: String?,
     isPlayingVoice: Boolean,
     imageLoader: (String) -> ImageBitmap?,
+    isHighlighted: Boolean = false,
+    onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onToggleVoicePlay: () -> Unit,
     onOpenImage: () -> Unit,
     onOpenAttachment: () -> Unit,
@@ -82,17 +89,25 @@ fun SharedMessageBubble(
     onDelete: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val bgColor = if (message.outgoing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    val fgColor = if (message.outgoing) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    val bgColor = if (message.outgoing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+    val fgColor = if (message.outgoing) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val highlightColor by animateColorAsState(
+        targetValue = if (isHighlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent,
+        animationSpec = tween(durationMillis = 250),
+        label = "replyHighlight",
+    )
     val timeLabel = remember(message.timestampMs) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestampMs))
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(highlightColor)
+            .padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start,
     ) {
-        val bubbleShape = RoundedCornerShape(18.dp)
+        val bubbleShape = sharedMessageBubbleShape(outgoing = message.outgoing)
         Box {
             Surface(
                 color = bgColor,
@@ -116,7 +131,10 @@ fun SharedMessageBubble(
                         Text(senderLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                     if (message.replyQuote.isNotBlank()) {
-                        SharedReplyQuoteBlock(quoteText = message.replyQuote)
+                        SharedReplyQuoteBlock(
+                            quoteText = message.replyQuote,
+                            onClick = { onJumpToReply(message.replyToHash, message.replyQuote) },
+                        )
                     }
 
                     when (message.kind) {
@@ -221,14 +239,10 @@ fun SharedMessageBubble(
                     ) {
                         Text(timeLabel, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.7f))
                         if (message.outgoing) {
-                            val tick = when {
-                                message.deliveryState == SharedDeliveryState.FAILED -> SharedOutgoingTick.FAILED
-                                message.peerReadAtMs > 0L -> SharedOutgoingTick.READ
-                                message.deliveryState == SharedDeliveryState.DELIVERED -> SharedOutgoingTick.DELIVERED
-                                message.deliveryState == SharedDeliveryState.SENT -> SharedOutgoingTick.SENT_RELAY
-                                else -> SharedOutgoingTick.SENDING
-                            }
-                            SharedOutgoingStatusIcon(tick = tick, contentColor = fgColor)
+                            SharedOutgoingStatusIcon(
+                                tick = resolveSharedOutgoingTick(message.deliveryState, message.peerReadAtMs),
+                                contentColor = fgColor,
+                            )
                         }
                     }
                 }
@@ -256,19 +270,25 @@ fun SharedMessageBubble(
             val grouped = message.reactions.groupBy { it.emoji }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier
+                    .offset(y = (-6).dp)
+                    .padding(horizontal = 8.dp),
             ) {
                 grouped.forEach { (emoji, list) ->
                     Surface(
                         onClick = { onReact(emoji) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.handCursor(),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .handCursor(),
                     ) {
                         Text(
                             text = if (list.size > 1) "$emoji ${list.size}" else emoji,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }

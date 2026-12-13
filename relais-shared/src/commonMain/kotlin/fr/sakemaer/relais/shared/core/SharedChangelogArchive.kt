@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.17",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Reliable Read Receipts Across All Media & Messages",
+            fr = "Accusés de lecture fiables sur tous les médias et messages",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Eliminated an opening race where messages could be marked read locally before contact read-receipt capability loaded, silently dropping receipts for photos, files, videos, voice notes, and text.",
+                fr = "Suppression d’une condition de course à l’ouverture qui marquait les messages lus localement avant le chargement du contact et faisait perdre les accusés de lecture (images, fichiers, vidéos, notes vocales et texte).",
+            ),
+            SharedLocalizedText(
+                en = "Added persistent retry queuing and opportunistic-sized read-receipt batches, plus monotonic delivery-state protection for large media transfers.",
+                fr = "Ajout d’une file de réessai persistante et d’envois opportunistes groupés pour les accusés de lecture, ainsi qu’une protection contre l’écrasement d’état sur les gros médias.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.16",
         date = "2026-12-12",
         title = SharedLocalizedText(

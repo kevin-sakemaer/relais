@@ -60,17 +60,25 @@ class DesktopMessagesDao(
     }
 
     fun updateDeliveryState(messageHash: String, state: SharedDeliveryState, deliveredAtMs: Long = 0L) = db.withDb { conn ->
-        conn.prepareStatement("UPDATE messages SET delivery_state = ?, delivered_at_ms = CASE WHEN ? > 0 THEN ? ELSE delivered_at_ms END WHERE message_hash = ?").use { ps ->
-            ps.setString(1, state.name); ps.setLong(2, deliveredAtMs); ps.setLong(3, deliveredAtMs); ps.setString(4, messageHash)
+        conn.prepareStatement(
+            "UPDATE messages SET delivery_state = ?, delivered_at_ms = CASE WHEN ? > 0 THEN ? ELSE delivered_at_ms END WHERE message_hash = ? AND (peer_read_at_ms = 0 OR ? = 'DELIVERED')",
+        ).use { ps ->
+            ps.setString(1, state.name); ps.setLong(2, deliveredAtMs); ps.setLong(3, deliveredAtMs); ps.setString(4, messageHash); ps.setString(5, state.name)
             ps.executeUpdate()
         }
     }
 
-    fun markPeerReadByHashOrWire(hashOrWire: String, readAtMs: Long) = db.withDb { conn ->
-        val target = conn.prepareStatement("SELECT message_hash FROM message_wire_hashes WHERE wire_hash = ?").use { ps ->
-            ps.setString(1, hashOrWire)
-            ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else hashOrWire }
+    fun resolveLocalMessageHash(hashOrWire: String): String = db.withDb { conn ->
+        val clean = hashOrWire.trim()
+        if (clean.isEmpty()) return@withDb ""
+        conn.prepareStatement("SELECT message_hash FROM message_wire_hashes WHERE wire_hash = ? LIMIT 1").use { ps ->
+            ps.setString(1, clean)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getString(1) else clean }
         }
+    }
+
+    fun markPeerReadByHashOrWire(hashOrWire: String, readAtMs: Long) = db.withDb { conn ->
+        val target = resolveLocalMessageHash(hashOrWire)
         conn.prepareStatement("UPDATE messages SET peer_read_at_ms = ?, delivery_state = 'DELIVERED' WHERE message_hash = ? AND peer_read_at_ms = 0").use { ps ->
             ps.setLong(1, readAtMs); ps.setString(2, target); ps.executeUpdate()
         }
@@ -103,7 +111,7 @@ class DesktopMessagesDao(
         val reactionsByMsg = loadReactionsMap(conn, clean)
         val out = ArrayList<SharedMessage>()
         conn.prepareStatement(
-            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, reply_to_hash, enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms ASC",
+            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms ASC",
         ).use { ps ->
             ps.setString(1, clean)
             ps.executeQuery().use { rs -> while (rs.next()) out += rowToMessage(rs, reactionsByMsg[rs.getString(1)].orEmpty()) }
@@ -113,7 +121,7 @@ class DesktopMessagesDao(
 
     fun getMessage(hash: String): SharedMessage? = db.withDb { conn ->
         conn.prepareStatement(
-            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, reply_to_hash, enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE message_hash = ?",
+            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms FROM messages WHERE message_hash = ?",
         ).use { ps ->
             ps.setString(1, hash)
             ps.executeQuery().use { rs -> if (rs.next()) rowToMessage(rs, emptyList()) else null }

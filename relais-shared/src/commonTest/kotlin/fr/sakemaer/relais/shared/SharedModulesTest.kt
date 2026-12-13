@@ -18,6 +18,9 @@ import fr.sakemaer.relais.shared.core.SharedOpenSourceNotices
 import fr.sakemaer.relais.shared.core.isDeliveredDirectly
 import fr.sakemaer.relais.shared.core.toSharedDeliveryStateOrNull
 import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
+import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
+import fr.sakemaer.relais.shared.ui.components.resolveSharedOutgoingTick
+import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
 import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
@@ -43,8 +46,8 @@ class SharedModulesTest {
 
     @Test
     fun versionChangelogAndOpenSourceNoticesShareSingleSourceOfTruth() {
-        assertEquals("0.3.5", RelaisBuildVersion.VERSION_NAME)
-        assertEquals(40, RelaisBuildVersion.VERSION_CODE)
+        assertEquals("0.3.6", RelaisBuildVersion.VERSION_NAME)
+        assertEquals(41, RelaisBuildVersion.VERSION_CODE)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedConstants.APP_VERSION)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedChangelog.latestVersion)
         assertTrue(SharedChangelog.releases.size >= 30, "Expected full changelog history (>= 30 entries), got ${SharedChangelog.releases.size}")
@@ -117,5 +120,22 @@ class SharedModulesTest {
         assertTrue(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT.isDeliveredDirectly())
         assertTrue(LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC.isDeliveredDirectly())
         assertFalse(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED.isDeliveredDirectly())
+    }
+
+    @Test
+    fun outgoingTickAndBubbleShapeMatchAndroidCanonicalRules() {
+        assertEquals(SharedOutgoingTick.READ, resolveSharedOutgoingTick(SharedDeliveryState.FAILED, 1_734_000_000_000L))
+        assertEquals(SharedOutgoingTick.READ, resolveSharedOutgoingTick(SharedDeliveryState.SENT, 1_734_000_000_000L))
+        assertEquals(SharedOutgoingTick.SENDING, resolveSharedOutgoingTick(SharedDeliveryState.SENDING, 0L))
+        assertEquals(SharedOutgoingTick.SENT_RELAY, resolveSharedOutgoingTick(SharedDeliveryState.SENT, 0L))
+        assertEquals(SharedOutgoingTick.DELIVERED, resolveSharedOutgoingTick(SharedDeliveryState.DELIVERED, 0L))
+        assertEquals(SharedOutgoingTick.FAILED, resolveSharedOutgoingTick(SharedDeliveryState.FAILED, 0L))
+
+        val outShape = sharedMessageBubbleShape(outgoing = true)
+        val inShape = sharedMessageBubbleShape(outgoing = false)
+        assertEquals(outShape.topStart, outShape.bottomStart)
+        assertFalse(outShape.bottomEnd == outShape.topEnd)
+        assertEquals(inShape.topEnd, inShape.bottomEnd)
+        assertFalse(inShape.bottomStart == inShape.topStart)
     }
 }

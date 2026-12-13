@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.6",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Unified Bubbles, Reply Jump Navigation & Android Swipe-to-Reply",
+                fr = "Bulles unifiées, saut vers message cité et swipe-to-reply",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Aligned Desktop message bubbles with Android's asymmetric tail shape, incoming surface tones, reaction pill styling, and circular Read status badge (always keeping Read dominant over delivery retries).",
+                    fr = "Alignement des bulles Bureau sur le style Android : forme asymétrique avec encoche, couleurs entrantes, pastilles de réactions et badge circulaire Lu prioritaire sur tout réessai.",
+                ),
+                SharedLocalizedText(
+                    en = "Added tap-to-jump navigation with brief message highlight when tapping any reply quote on both Android and Desktop, plus Android swipe gestures (swipe right on incoming messages to reply, swipe left on your own messages to self-reply).",
+                    fr = "Ajout de la navigation par appui sur le message cité avec surbrillance temporaire sur Android et Bureau, ainsi que du geste de réponse par glissement sur Android (droite pour répondre à un contact, gauche pour s’auto-répondre).",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.5",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -351,24 +369,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added a filled accent double-check circle badge under read messages and aligned Message Info status with Read state.",
                     fr = "Ajout d’une pastille pleine accentuée avec double coche sous les messages lus et alignement du statut dans Détails du message.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.17",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Reliable Read Receipts Across All Media & Messages",
-                fr = "Accusés de lecture fiables sur tous les médias et messages",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Eliminated an opening race where messages could be marked read locally before contact read-receipt capability loaded, silently dropping receipts for photos, files, videos, voice notes, and text.",
-                    fr = "Suppression d’une condition de course à l’ouverture qui marquait les messages lus localement avant le chargement du contact et faisait perdre les accusés de lecture (images, fichiers, vidéos, notes vocales et texte).",
-                ),
-                SharedLocalizedText(
-                    en = "Added persistent retry queuing and opportunistic-sized read-receipt batches, plus monotonic delivery-state protection for large media transfers.",
-                    fr = "Ajout d’une file de réessai persistante et d’envois opportunistes groupés pour les accusés de lecture, ainsi qu’une protection contre l’écrasement d’état sur les gros médias.",
                 ),
             ),
         ),

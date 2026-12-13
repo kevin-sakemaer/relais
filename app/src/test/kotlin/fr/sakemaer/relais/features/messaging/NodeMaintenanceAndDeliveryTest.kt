@@ -98,7 +98,7 @@ class NodeMaintenanceAndDeliveryTest {
         assertTrue(service.contains("onConnectivityLost()"))
 
         assertTrue(gradle.contains("version.properties"))
-        assertTrue(versionProps.contains("versionCode=40"))
-        assertTrue(versionProps.contains("versionName=0.3.5"))
+        assertTrue(versionProps.contains("versionCode=41"))
+        assertTrue(versionProps.contains("versionName=0.3.6"))
     }
 }
