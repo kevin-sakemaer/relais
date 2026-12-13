@@ -14,14 +14,17 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import fr.sakemaer.relais.shared.ui.theme.LocalSharedLanguageTag
 import fr.sakemaer.relais.shared.ui.theme.RelaisDarkColors
 import fr.sakemaer.relais.shared.ui.theme.RelaisLightColors
 import fr.sakemaer.relais.shared.ui.theme.RelaisSharedShapes
+import java.util.Locale
 
 enum class ThemeMode(val code: String) {
     SYSTEM("system"),
@@ -90,9 +93,15 @@ fun RelaisTheme(
         else -> LightColors
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        shapes = RelaisShapes,
-        content = content,
-    )
+    val languageTag = context.resources.configuration.locales.let { locales ->
+        if (!locales.isEmpty) locales[0]?.language else null
+    } ?: Locale.getDefault().language
+
+    CompositionLocalProvider(LocalSharedLanguageTag provides languageTag) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            shapes = RelaisShapes,
+            content = content,
+        )
+    }
 }

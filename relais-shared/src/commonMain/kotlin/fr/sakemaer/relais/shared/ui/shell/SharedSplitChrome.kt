@@ -17,6 +17,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -48,17 +49,19 @@ fun SharedSplitNavigationRail(
     isSettingsSelected: Boolean = false,
     isQrSelected: Boolean = false,
     modifier: Modifier = Modifier,
+    headerLogo: @Composable () -> Unit = {
+        SharedRelaisAnimatedBrandLogo(
+            inboundMessagePulseSeq = inboundMessageSeq,
+            modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
+        )
+    },
 ) {
     val hasOverlaySelected = isSettingsSelected || isQrSelected
     NavigationRail(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        header = {
-            SharedRelaisAnimatedBrandLogo(
-                inboundMessagePulseSeq = inboundMessageSeq,
-                modifier = Modifier.padding(top = 6.dp, bottom = 8.dp),
-            )
-        },
+        windowInsets = NavigationRailDefaults.windowInsets,
+        header = { headerLogo() },
     ) {
         NavigationRailItem(
             selected = !hasOverlaySelected && selectedTab == SharedMainTab.MESSAGES,
@@ -126,6 +129,7 @@ fun SharedSplitEmptyPlaceholder(
     selectedTab: SharedMainTab,
     inboundMessageSeq: Long,
     onPrimaryAction: () -> Unit,
+    brandLogo: @Composable () -> Unit = { SharedRelaisAnimatedBrandLogo(inboundMessagePulseSeq = inboundMessageSeq) },
 ) {
     Scaffold { innerPadding ->
         Column(
@@ -136,7 +140,7 @@ fun SharedSplitEmptyPlaceholder(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            SharedRelaisAnimatedBrandLogo(inboundMessagePulseSeq = inboundMessageSeq)
+            brandLogo()
             Spacer(Modifier.height(16.dp))
             Text(
                 text = tr(if (selectedTab == SharedMainTab.CALLS) "tab_calls" else "split_empty_title"),

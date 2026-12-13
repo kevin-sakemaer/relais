@@ -17,9 +17,13 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -85,14 +89,11 @@ fun SharedAdvancedWorkspace(
 ) {
     when (subRoute) {
         SharedAdvancedSubRoute.NONE,
-        SharedAdvancedSubRoute.HUB -> AdvScaffold(tr("settings_advanced"), onCloseToSettings) {
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
-            SharedActionRow(headlineContent = { Text(tr("adv_interfaces")) }, leadingContent = { Icon(Icons.Default.Hub, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.INTERFACES) }, modifier = rowMod)
-            SharedActionRow(headlineContent = { Text(tr("adv_propagation")) }, leadingContent = { Icon(Icons.Default.CloudSync, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.PROPAGATION) }, modifier = rowMod)
-            SharedActionRow(headlineContent = { Text(tr("adv_announces")) }, leadingContent = { Icon(Icons.Default.Campaign, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.ANNOUNCES) }, modifier = rowMod)
-            SharedActionRow(headlineContent = { Text(tr("adv_technical_id")) }, leadingContent = { Icon(Icons.Default.Tune, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.IDENTITY_AUDIO) }, modifier = rowMod)
-            SharedActionRow(headlineContent = { Text(tr("adv_nomadnet")) }, leadingContent = { Icon(Icons.Default.Language, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.NOMADNET) }, modifier = rowMod)
-        }
+        SharedAdvancedSubRoute.HUB -> SharedAdvancedHubScreen(
+            onNavigate = onNavigateSub,
+            onBack = onCloseToSettings,
+            splitIdentityAndAudio = false,
+        )
         SharedAdvancedSubRoute.INTERFACES -> InterfacesPane(
             interfaces = interfaces,
             onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
@@ -284,6 +285,69 @@ private fun NomadPane(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SharedAdvancedHubScreen(
+    onNavigate: (SharedAdvancedSubRoute) -> Unit,
+    onBack: () -> Unit,
+    splitIdentityAndAudio: Boolean = true,
+) {
+    AdvScaffold(tr("settings_advanced"), onBack) {
+        val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+        SharedActionRow(
+            headlineContent = { Text(tr("adv_interfaces")) },
+            supportingContent = { Text(tr("adv_interfaces_sub")) },
+            leadingContent = { Icon(Icons.Default.Router, null) },
+            onClick = { onNavigate(SharedAdvancedSubRoute.INTERFACES) },
+            modifier = rowMod,
+        )
+        SharedActionRow(
+            headlineContent = { Text(tr("adv_propagation")) },
+            supportingContent = { Text(tr("adv_propagation_sub")) },
+            leadingContent = { Icon(Icons.Default.CloudSync, null) },
+            onClick = { onNavigate(SharedAdvancedSubRoute.PROPAGATION) },
+            modifier = rowMod,
+        )
+        SharedActionRow(
+            headlineContent = { Text(tr("adv_announces")) },
+            supportingContent = { Text(tr("adv_announces_sub")) },
+            leadingContent = { Icon(Icons.Default.Sensors, null) },
+            onClick = { onNavigate(SharedAdvancedSubRoute.ANNOUNCES) },
+            modifier = rowMod,
+        )
+        if (splitIdentityAndAudio) {
+            SharedActionRow(
+                headlineContent = { Text(tr("adv_call_audio")) },
+                supportingContent = { Text(tr("adv_call_audio_sub")) },
+                leadingContent = { Icon(Icons.Default.GraphicEq, null) },
+                onClick = { onNavigate(SharedAdvancedSubRoute.CALL_AUDIO) },
+                modifier = rowMod,
+            )
+            SharedActionRow(
+                headlineContent = { Text(tr("adv_technical_id")) },
+                supportingContent = { Text(tr("adv_technical_id_sub")) },
+                leadingContent = { Icon(Icons.Default.Key, null) },
+                onClick = { onNavigate(SharedAdvancedSubRoute.TECHNICAL_ID) },
+                modifier = rowMod,
+            )
+        } else {
+            SharedActionRow(
+                headlineContent = { Text(tr("adv_technical_id")) },
+                supportingContent = { Text(tr("adv_technical_id_sub")) },
+                leadingContent = { Icon(Icons.Default.Tune, null) },
+                onClick = { onNavigate(SharedAdvancedSubRoute.IDENTITY_AUDIO) },
+                modifier = rowMod,
+            )
+        }
+        SharedActionRow(
+            headlineContent = { Text(tr("adv_nomadnet")) },
+            supportingContent = { Text(tr("adv_nomadnet_sub")) },
+            leadingContent = { Icon(Icons.Default.Public, null) },
+            onClick = { onNavigate(SharedAdvancedSubRoute.NOMADNET) },
+            modifier = rowMod,
+        )
     }
 }
 

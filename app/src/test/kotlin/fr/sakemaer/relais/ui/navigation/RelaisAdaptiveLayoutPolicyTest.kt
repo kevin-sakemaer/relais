@@ -152,9 +152,11 @@ class RelaisAdaptiveLayoutPolicyTest {
         assertTrue(splitShellSrc.contains("ActiveCallReturnBanner("))
         assertTrue(splitShellSrc.contains("showBackButton = false"))
 
-        assertTrue(splitRailSrc.contains("NavigationRail("))
-        assertTrue(splitRailSrc.contains("RelaisMainTab.MESSAGES"))
-        assertTrue(splitRailSrc.contains("RelaisMainTab.CALLS"))
+        val sharedChromeSrc = File(findRepoRoot(), "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/shell/SharedSplitChrome.kt").readText()
+        assertTrue(splitRailSrc.contains("SharedSplitNavigationRail("))
+        assertTrue(sharedChromeSrc.contains("NavigationRail("))
+        assertTrue(sharedChromeSrc.contains("SharedMainTab.MESSAGES"))
+        assertTrue(sharedChromeSrc.contains("SharedMainTab.CALLS"))
 
         assertTrue(callPaneSrc.contains("RelaisCallScreen("))
         assertTrue(callCoordSrc.contains("RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity"))
@@ -368,19 +370,26 @@ class RelaisAdaptiveLayoutPolicyTest {
         assertTrue(overlayHostSrc.contains("val useTrailingClose = isSplitLayout || isSideInspectorPanel"))
         assertTrue(overlayHostSrc.contains("useTrailingCloseButton = useTrailingClose"))
 
+        val sharedTopBarSrc = File(findRepoRoot(), "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components/RelaisSharedComponents.kt").readText()
+        assertTrue("Missing Icons.Default.Close in SharedOverlayTopBar", sharedTopBarSrc.contains("Icons.Default.Close"))
+
         val trailingScreens = listOf(
-            "features/contacts/presentation/ContactProfileScreen.kt",
-            "features/groups/presentation/GroupInfoScreen.kt",
-            "features/contacts/presentation/ContactsPickerSheet.kt",
-            "features/messaging/presentation/ChatsSearchScreen.kt",
-            "features/groups/presentation/CreateGroupScreen.kt",
-            "features/privacy/presentation/MessageRequestsScreen.kt",
-            "features/messaging/presentation/ArchivedChatsScreen.kt",
+            "features/contacts/presentation/ContactProfileScreen.kt" to true,
+            "features/groups/presentation/GroupInfoScreen.kt" to true,
+            "features/contacts/presentation/ContactsPickerSheet.kt" to false,
+            "features/messaging/presentation/ChatsSearchScreen.kt" to true,
+            "features/groups/presentation/CreateGroupScreen.kt" to false,
+            "features/privacy/presentation/MessageRequestsScreen.kt" to false,
+            "features/messaging/presentation/ArchivedChatsScreen.kt" to true,
         )
-        for (rel in trailingScreens) {
+        for ((rel, localCloseIcon) in trailingScreens) {
             val src = File(mainSrc, rel).readText()
             assertTrue("Missing useTrailingCloseButton in $rel", src.contains("useTrailingCloseButton: Boolean = false"))
-            assertTrue("Missing Icons.Default.Close in $rel", src.contains("Icons.Default.Close"))
+            if (localCloseIcon) {
+                assertTrue("Missing Icons.Default.Close in $rel", src.contains("Icons.Default.Close"))
+            } else {
+                assertTrue("Missing shared pane delegation in $rel", src.contains("Shared"))
+            }
         }
     }
 }

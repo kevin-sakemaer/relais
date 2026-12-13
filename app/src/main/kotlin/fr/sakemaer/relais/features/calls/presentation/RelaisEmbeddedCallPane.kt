@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
+import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
 import fr.sakemaer.relais.ui.RelaisActivityBridge
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
@@ -114,64 +115,14 @@ fun ActiveCallReturnBanner(
     onReturnToCall: () -> Unit,
     onHangup: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(callSnapshot.state, callSnapshot.startedAtMs) {
-        while (callSnapshot.state == LxstCallEngine.CallState.ACTIVE) {
-            nowMs = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
-
-    val statusSuffix = when (callSnapshot.state) {
-        LxstCallEngine.CallState.ACTIVE -> {
-            val sec = ((nowMs - callSnapshot.startedAtMs).coerceAtLeast(0L) / 1_000L).toInt()
-            " · %02d:%02d".format(sec / 60, sec % 60)
-        }
-        LxstCallEngine.CallState.INCOMING_RINGING -> " · ${stringResource(R.string.calls_incoming)}"
-        LxstCallEngine.CallState.OUTGOING_RINGING -> " · ${stringResource(R.string.calls_outgoing)}"
-        else -> ""
-    }
-
-    Surface(
-        color = Color(0xFF1F9D55),
-        contentColor = Color.White,
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onReturnToCall),
-    ) {
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(
-                text = stringResource(
-                    R.string.split_return_to_call_banner,
-                    callerLabel.ifBlank { stringResource(R.string.app_name) },
-                ) + statusSuffix,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onReturnToCall) {
-                Text(stringResource(R.string.split_return_to_call_action), color = Color.White)
-            }
-            IconButton(onClick = onHangup, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.Default.CallEnd,
-                    contentDescription = stringResource(R.string.calls_hangup),
-                    tint = Color(0xFFFFDAD6),
-                )
-            }
-        }
-    }
-}
+) = SharedActiveCallReturnBanner(
+    callerLabel = callerLabel,
+    callSnapshot = callSnapshot,
+    onReturnToCall = onReturnToCall,
+    onHangup = onHangup,
+    modifier = modifier,
+    applyStatusBarsPadding = true,
+)
 
 @Suppress("DEPRECATION")
 private fun applySplitAudioRouting(

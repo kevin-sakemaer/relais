@@ -43,12 +43,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.calls.domain.model.CallHistoryModel
 import fr.sakemaer.relais.features.onboarding.domain.repository.PermissionStatusReader
+import fr.sakemaer.relais.shared.core.SharedCallRecord
+import fr.sakemaer.relais.shared.ui.screens.SharedCallHistoryRow
 import fr.sakemaer.relais.ui.RelaisMediaPickerHelper
-import fr.sakemaer.relais.ui.components.RelaisAvatar
 import org.koin.compose.koinInject
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun CallsListScreen(
@@ -124,51 +122,23 @@ fun CallsListScreen(
             }
         }
         items(calls, key = { it.id }) { call ->
-            val isMissed = call.direction == "MISSED"
-            val icon = when (call.direction) {
-                "OUTGOING" -> Icons.AutoMirrored.Filled.CallMade
-                "MISSED" -> Icons.AutoMirrored.Filled.CallMissed
-                else -> Icons.AutoMirrored.Filled.CallReceived
+            val sharedCall = remember(call) {
+                SharedCallRecord(
+                    id = call.id,
+                    peerDestHash = call.peerDestHash,
+                    peerIdentityHash = call.peerIdentityHash,
+                    contactLabel = call.contactLabel,
+                    direction = call.direction,
+                    startedAtMs = call.startedAtMs,
+                    durationSec = call.durationSec,
+                    statusReason = call.statusReason,
+                    isRead = call.isRead,
+                )
             }
-            val dirLabel = when (call.direction) {
-                "OUTGOING" -> stringResource(R.string.calls_dir_outgoing)
-                "MISSED" -> stringResource(R.string.calls_dir_missed)
-                else -> stringResource(R.string.calls_dir_incoming)
-            }
-            val dateText = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(call.startedAtMs))
-            val durText = if (call.durationSec > 0) " · ${call.durationSec / 60}:${"%02d".format(call.durationSec % 60)}" else ""
-
-            ListItem(
-                headlineContent = {
-                    Text(
-                        text = call.contactLabel.ifBlank { call.peerDestHash.take(8) },
-                        color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    )
-                },
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text("$dirLabel · $dateText$durText")
-                    }
-                },
-                leadingContent = {
-                    RelaisAvatar(name = call.contactLabel.ifBlank { "R" }, idHint = call.peerDestHash)
-                },
-                trailingContent = {
-                    if (call.peerDestHash.length == 32) {
-                        IconButton(onClick = { onCallPeer(call.peerDestHash, call.contactLabel) }) {
-                            Icon(Icons.Default.Call, contentDescription = stringResource(R.string.contact_call))
-                        }
-                    }
-                },
-                modifier = Modifier.clickable(enabled = call.peerDestHash.length == 32) {
-                    onOpenChat(call.peerDestHash)
-                },
+            SharedCallHistoryRow(
+                call = sharedCall,
+                onCallPeer = onCallPeer,
+                onOpenChat = onOpenChat,
             )
         }
     }

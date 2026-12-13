@@ -270,12 +270,14 @@ class TypingIndicatorTest {
         val convScreenSrc = File(mainSrc, "features/messaging/presentation/ConversationScreen.kt").readText()
         val chatsListSrc = File(mainSrc, "features/messaging/presentation/ChatsListScreen.kt").readText()
         val privacySrc = File(mainSrc, "features/settings/presentation/PrivacySettingsScreen.kt").readText()
+        val sharedSettingsSubSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedSettingsSubScreens.kt").readText()
 
         val dbVer = Regex("""const\s+val\s+DB_VERSION\s*=\s*(\d+)""").find(schemaSrc)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         assertTrue("Expected DB_VERSION >= 8", dbVer >= 8)
         assertTrue(schemaSrc.contains("capabilities_mask"))
         assertTrue(convScreenSrc.contains("TypingIndicatorBubble(summary = typingSummary)"))
         assertTrue(chatsListSrc.contains("item.typingSummary"))
-        assertTrue(privacySrc.contains("R.string.privacy_typing_indicators"))
+        assertTrue(privacySrc.contains("SharedPrivacySettingsScreen("))
+        assertTrue(sharedSettingsSubSrc.contains("privacy_typing_indicators"))
     }
 }

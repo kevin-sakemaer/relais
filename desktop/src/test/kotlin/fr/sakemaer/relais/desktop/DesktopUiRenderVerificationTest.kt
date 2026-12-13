@@ -9,6 +9,9 @@ import fr.sakemaer.relais.desktop.engine.DesktopNodeEngine
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
 import fr.sakemaer.relais.desktop.platform.DesktopOsPaths
 import fr.sakemaer.relais.desktop.ui.DesktopRootContent
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryExtras
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryReading
 import fr.sakemaer.relais.shared.core.SharedAppSettings
 import fr.sakemaer.relais.shared.core.SharedCallRecord
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
@@ -19,8 +22,10 @@ import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
+import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
+import fr.sakemaer.relais.shared.ui.screens.SharedTelemetryDialog
 import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
@@ -129,6 +134,67 @@ class DesktopUiRenderVerificationTest {
                 navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.MAIN)),
             ),
         )
+        renderSnapshot(
+            File(outDir, "desktop_04b_changelog.png"),
+            DesktopUiState(
+                runtime = baseRuntime,
+                settings = settings,
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.CHANGELOG)),
+            ),
+        )
+        renderSnapshot(
+            File(outDir, "desktop_04c_licenses.png"),
+            DesktopUiState(
+                runtime = baseRuntime,
+                settings = settings,
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.LICENSES)),
+            ),
+        )
+        renderSnapshot(
+            File(outDir, "desktop_04d_privacy.png"),
+            DesktopUiState(
+                runtime = baseRuntime,
+                settings = settings,
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.PRIVACY)),
+            ),
+        )
+        renderSnapshot(
+            File(outDir, "desktop_04e_backup.png"),
+            DesktopUiState(
+                runtime = baseRuntime,
+                settings = settings,
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.BACKUP)),
+            ),
+        )
+        renderComposable(File(outDir, "desktop_04f_telemetry_sensors.png"), 1280, 800) {
+            RelaisSharedTheme {
+                SharedTelemetryDialog(
+                    overview = SharedTelemetryOverview(
+                        contactDestHash = peerDest,
+                        contactName = "Alice",
+                        overview = ContactTelemetryOverview(
+                            latestReading = ContactTelemetryReading(
+                                timestampMs = System.currentTimeMillis(),
+                                isLive = true,
+                                extras = ContactTelemetryExtras(
+                                    batteryPercent = 82,
+                                    batteryCharging = true,
+                                    temperatureC = 21.5,
+                                    humidityPct = 48.0,
+                                    rssiDbm = -68.0,
+                                    cpuLoadPct = 14.0,
+                                    information = "Sensor gateway online",
+                                ),
+                            ),
+                        ),
+                    ),
+                    tileLoader = { _, _, _ -> null },
+                    onRefreshTelemetry = {},
+                    onOpenExternalMap = { _, _ -> },
+                    onDismiss = {},
+                )
+            }
+        }
         renderSnapshot(
             File(outDir, "desktop_05_qr.png"),
             DesktopUiState(
