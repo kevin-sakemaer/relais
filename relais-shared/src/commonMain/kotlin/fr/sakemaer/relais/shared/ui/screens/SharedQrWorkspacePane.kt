@@ -51,7 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
-import fr.sakemaer.relais.shared.core.SharedQrCodec
+import fr.sakemaer.relais.reticulum.qr.QrMatrixCodec
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
@@ -91,7 +91,7 @@ fun SharedQrWorkspacePane(
             }
 
             if (selectedTab == 0) {
-                val qrMatrix = remember(myUri) { if (myUri.isNotEmpty()) SharedQrCodec.encodeMatrix(myUri, 260) else null }
+                val qrMatrix = remember(myUri) { if (myUri.isNotEmpty()) QrMatrixCodec.encodeMatrix(myUri, 260) else null }
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

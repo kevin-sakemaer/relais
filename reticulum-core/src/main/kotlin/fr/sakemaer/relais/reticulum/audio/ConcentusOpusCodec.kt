@@ -24,7 +24,7 @@ object ConcentusOpusCodec {
         private val encoder = OpusEncoder(sampleRateHz, ch, OpusApplication.OPUS_APPLICATION_VOIP).apply {
             bitrate = bitrateBps
         }
-        private val frameSamplesPerChannel = sampleRateHz / 50 // 20 ms
+        val frameSamplesPerChannel: Int = sampleRateHz / 50 // 20 ms
         private val outBuf = ByteArray(MAX_PACKET_BYTES)
 
         fun encodePcm16Frame(pcmBytes: ByteArray): ByteArray? {

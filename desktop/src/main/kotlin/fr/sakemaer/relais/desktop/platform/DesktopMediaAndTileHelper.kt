@@ -6,7 +6,8 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import fr.sakemaer.relais.shared.core.SharedQrCodec
+import fr.sakemaer.relais.reticulum.qr.QrMatrixCodec
+import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import org.jetbrains.skia.Image
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -44,7 +45,7 @@ class DesktopMediaAndTileHelper(
     }
 
     fun renderQrPngBytes(payload: String, sizePx: Int = 512): ByteArray? {
-        val m = SharedQrCodec.encodeMatrix(payload, sizePx) ?: return null
+        val m = QrMatrixCodec.encodeMatrix(payload, sizePx) ?: return null
         val bi = BufferedImage(m.width, m.height, BufferedImage.TYPE_INT_ARGB)
         for (y in 0 until m.height) {
             for (x in 0 until m.width) {
@@ -76,7 +77,7 @@ class DesktopMediaAndTileHelper(
                 val conn = URL("https://tile.openstreetmap.org/$zoom/$x/$y.png").openConnection() as HttpURLConnection
                 conn.connectTimeout = 4000
                 conn.readTimeout = 4000
-                conn.setRequestProperty("User-Agent", "Relais-Desktop/0.3.0")
+                conn.setRequestProperty("User-Agent", "Relais-Desktop/${RelaisBuildVersion.VERSION_NAME}")
                 if (conn.responseCode == 200) {
                     val data = conn.inputStream.readBytes()
                     diskFile.parentFile?.mkdirs()

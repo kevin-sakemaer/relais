@@ -2,7 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-VERSION="${1:-0.3.0}"
+DEFAULT_VERSION="$(awk -F= '/^versionName=/{print $2}' "$ROOT_DIR/version.properties" | tr -d '[:space:]')"
+VERSION="${1:-$DEFAULT_VERSION}"
 OUT_DIR="$ROOT_DIR/dist"
 APPDIR="$ROOT_DIR/desktop/build/Relais.AppDir"
 

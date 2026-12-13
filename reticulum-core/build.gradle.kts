@@ -19,6 +19,8 @@ dependencies {
     api(project(":relais-core"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.commons.compress)
+    implementation(libs.concentus)
+    implementation(libs.zxing.core)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
