@@ -4,11 +4,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,27 +17,22 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,20 +45,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.MessageReactionPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
-import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.components.SharedMenuActionItem
 import fr.sakemaer.relais.shared.ui.components.SharedOutgoingStatusIcon
 import fr.sakemaer.relais.shared.ui.components.SharedQuickReactionBar
 import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
 import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
 import fr.sakemaer.relais.shared.ui.components.SharedReplyVoicePlayButton
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.components.resolveSharedOutgoingTick
@@ -85,6 +81,8 @@ fun SharedMessageBubble(
     isPlayingQuotedVoice: Boolean = false,
     onToggleQuotedVoicePlay: () -> Unit = {},
     isHighlighted: Boolean = false,
+    myDestHash: String = "",
+    onShowInfo: () -> Unit = {},
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onToggleVoicePlay: () -> Unit,
     onOpenImage: () -> Unit,
@@ -98,6 +96,9 @@ fun SharedMessageBubble(
     onDelete: () -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val rowInteractionSource = remember { MutableInteractionSource() }
+    val isRowHovered by rowInteractionSource.collectIsHoveredAsState()
+    val showActionsButton = isRowHovered || showMenu
     val bgColor = if (message.outgoing) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val fgColor = if (message.outgoing) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     val highlightColor by animateColorAsState(
@@ -112,17 +113,38 @@ fun SharedMessageBubble(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .hoverable(rowInteractionSource)
             .background(highlightColor)
             .padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalAlignment = if (message.outgoing) Alignment.End else Alignment.Start,
     ) {
         val bubbleShape = sharedMessageBubbleShape(outgoing = message.outgoing)
-        Box {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (message.outgoing) {
+                MessageActionsTrigger(
+                    message = message,
+                    myDestHash = myDestHash,
+                    visible = showActionsButton,
+                    showMenu = showMenu,
+                    onOpenMenu = { showMenu = true },
+                    onDismissMenu = { showMenu = false },
+                    onReply = onReply,
+                    onReact = onReact,
+                    onCopyText = onCopyText,
+                    onSaveAttachment = onSaveAttachment,
+                    onShowInfo = onShowInfo,
+                    onDelete = onDelete,
+                )
+            }
             Surface(
                 color = bgColor,
                 contentColor = fgColor,
                 shape = bubbleShape,
-                modifier = Modifier.widthIn(max = 460.dp),
+                modifier = Modifier.weight(1f, fill = false).widthIn(max = 460.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -182,100 +204,18 @@ fun SharedMessageBubble(
                         }
                     }
 
-                    when (message.kind) {
-                        SharedMessageKind.IMAGE -> {
-                            val bmp = remember(message.attachmentPath) {
-                                if (message.attachmentPath.isNotBlank()) imageLoader(message.attachmentPath) else null
-                            }
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp,
-                                    contentDescription = message.attachmentName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 260.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .handCursor()
-                                        .clickable(onClick = onOpenImage),
-                                )
-                            }
-                            if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        SharedMessageKind.AUDIO -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                IconButton(onClick = onToggleVoicePlay, modifier = Modifier.size(36.dp).handCursor()) {
-                                    Icon(if (isPlayingVoice) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
-                                }
-                                Column {
-                                    val sec = (message.mediaDurationMs / 1000L).coerceAtLeast(1L)
-                                    Text("${tr("bubble_voice_note")} · ${sec / 60}:${"%02d".format(sec % 60)}", style = MaterialTheme.typography.labelLarge)
-                                    if (message.attachmentSizeBytes > 0L) {
-                                        Text(formatAttachmentSize(message.attachmentSizeBytes), style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.7f))
-                                    }
-                                }
-                            }
-                        }
-                        SharedMessageKind.VIDEO,
-                        SharedMessageKind.FILE,
-                        -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .handCursor()
-                                    .clickable(onClick = onOpenAttachment)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                            ) {
-                                Icon(
-                                    if (message.kind == SharedMessageKind.VIDEO) Icons.Default.Videocam else Icons.Default.AttachFile,
-                                    contentDescription = null,
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(message.attachmentName.ifBlank { "attachment" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val sizeLabel = formatAttachmentSize(message.attachmentSizeBytes)
-                                    if (sizeLabel.isNotEmpty()) Text(sizeLabel, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.75f))
-                                }
-                                IconButton(onClick = onSaveAttachment, modifier = Modifier.size(32.dp).handCursor()) {
-                                    Icon(Icons.Default.Download, contentDescription = tr("action_download"), modifier = Modifier.size(18.dp))
-                                }
-                            }
-                            if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        SharedMessageKind.LOCATION -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .handCursor()
-                                    .clickable(onClick = onOpenLocation)
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                            ) {
-                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF22A06B))
-                                Column {
-                                    Text(tr("bubble_location"), style = MaterialTheme.typography.titleSmall)
-                                    if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                        SharedMessageKind.CONTACT_CARD -> {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Default.PersonAdd, contentDescription = null)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(message.body.ifBlank { tr("bubble_contact_card") }, style = MaterialTheme.typography.titleSmall)
-                                }
-                                OutlinedButton(onClick = onAddSharedContact, modifier = Modifier.handCursor()) { Text(tr("action_add_contact")) }
-                            }
-                        }
-                        SharedMessageKind.TEXT -> {
-                            Text(message.body, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    SharedMessageBodyContent(
+                        message = message,
+                        fgColor = fgColor,
+                        isPlayingVoice = isPlayingVoice,
+                        imageLoader = imageLoader,
+                        onToggleVoicePlay = onToggleVoicePlay,
+                        onOpenImage = onOpenImage,
+                        onOpenAttachment = onOpenAttachment,
+                        onSaveAttachment = onSaveAttachment,
+                        onOpenLocation = onOpenLocation,
+                        onAddSharedContact = onAddSharedContact,
+                    )
 
                     Row(
                         modifier = Modifier.align(Alignment.End),
@@ -294,20 +234,21 @@ fun SharedMessageBubble(
                 }
             }
 
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                SharedQuickReactionBar(
-                    onSelectEmoji = { emoji -> showMenu = false; onReact(emoji) },
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            if (!message.outgoing) {
+                MessageActionsTrigger(
+                    message = message,
+                    myDestHash = myDestHash,
+                    visible = showActionsButton,
+                    showMenu = showMenu,
+                    onOpenMenu = { showMenu = true },
+                    onDismissMenu = { showMenu = false },
+                    onReply = onReply,
+                    onReact = onReact,
+                    onCopyText = onCopyText,
+                    onSaveAttachment = onSaveAttachment,
+                    onShowInfo = onShowInfo,
+                    onDelete = onDelete,
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
-                DropdownMenuItem(text = { Text(tr("action_reply")) }, onClick = { showMenu = false; onReply() }, modifier = Modifier.handCursor())
-                if (message.body.isNotBlank()) {
-                    DropdownMenuItem(text = { Text(tr("action_copy")) }, onClick = { showMenu = false; onCopyText() }, modifier = Modifier.handCursor())
-                }
-                if (message.attachmentPath.isNotBlank()) {
-                    DropdownMenuItem(text = { Text(tr("action_download")) }, onClick = { showMenu = false; onSaveAttachment() }, modifier = Modifier.handCursor())
-                }
-                DropdownMenuItem(text = { Text(tr("action_delete")) }, onClick = { showMenu = false; onDelete() }, modifier = Modifier.handCursor())
             }
         }
 
@@ -320,15 +261,18 @@ fun SharedMessageBubble(
                     .padding(horizontal = 8.dp),
             ) {
                 grouped.forEach { (emoji, list) ->
+                    val mine = list.any { it.senderHash.equals(myDestHash, ignoreCase = true) }
+                    val canToggle = MessageReactionPolicy.canToggleReactionPill(message.outgoing, mine)
                     Surface(
                         onClick = { onReact(emoji) },
+                        enabled = canToggle,
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
                         tonalElevation = 1.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .handCursor(),
+                            .handCursor(canToggle),
                     ) {
                         Text(
                             text = if (list.size > 1) "$emoji ${list.size}" else emoji,
@@ -338,6 +282,96 @@ fun SharedMessageBubble(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MessageActionsTrigger(
+    message: SharedMessage,
+    myDestHash: String,
+    visible: Boolean,
+    showMenu: Boolean,
+    onOpenMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onReply: () -> Unit,
+    onReact: (String) -> Unit,
+    onCopyText: () -> Unit,
+    onSaveAttachment: () -> Unit,
+    onShowInfo: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .size(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (visible) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .handCursor()
+                    .clickable(onClick = onOpenMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = tr("action_message_options"),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = onDismissMenu,
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            if (MessageReactionPolicy.canAddReactionToMessage(message.outgoing)) {
+                val mySelected = message.reactions
+                    .filter { it.senderHash.equals(myDestHash, ignoreCase = true) }
+                    .map { it.emoji }
+                    .toSet()
+                SharedQuickReactionBar(
+                    onSelectEmoji = { emoji -> onDismissMenu(); onReact(emoji) },
+                    selectedEmojis = mySelected,
+                    showUnselectedSurface = true,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+                SharedSectionDivider(verticalPadding = 4.dp)
+            }
+            SharedMenuActionItem(
+                text = tr("action_reply"),
+                leadingIcon = Icons.AutoMirrored.Filled.Reply,
+                onClick = { onDismissMenu(); onReply() },
+            )
+            if (message.body.isNotBlank()) {
+                SharedMenuActionItem(
+                    text = tr("action_copy"),
+                    leadingIcon = Icons.Default.ContentCopy,
+                    onClick = { onDismissMenu(); onCopyText() },
+                )
+            }
+            if (message.attachmentPath.isNotBlank() && message.kind != SharedMessageKind.AUDIO) {
+                SharedMenuActionItem(
+                    text = tr(if (message.kind == SharedMessageKind.FILE) "action_download" else "action_save"),
+                    leadingIcon = Icons.Default.Download,
+                    onClick = { onDismissMenu(); onSaveAttachment() },
+                )
+            }
+            SharedMenuActionItem(
+                text = tr("action_info"),
+                leadingIcon = Icons.Default.Info,
+                onClick = { onDismissMenu(); onShowInfo() },
+            )
+            SharedMenuActionItem(
+                text = tr("action_delete"),
+                leadingIcon = Icons.Default.Delete,
+                destructive = true,
+                onClick = { onDismissMenu(); onDelete() },
+            )
         }
     }
 }

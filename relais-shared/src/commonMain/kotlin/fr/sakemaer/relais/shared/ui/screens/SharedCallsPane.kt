@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -66,6 +65,7 @@ import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.shared.core.SharedCallRecord
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
+import fr.sakemaer.relais.shared.ui.components.SharedMenuActionItem
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -283,12 +283,15 @@ fun SharedCallDetailPane(
                         IconButton(onClick = { showQualityMenu = true }, modifier = Modifier.handCursor()) {
                             Icon(Icons.Default.MoreVert, contentDescription = tr("calls_audio_quality"))
                         }
-                        DropdownMenu(expanded = showQualityMenu, onDismissRequest = { showQualityMenu = false }) {
+                        DropdownMenu(
+                            expanded = showQualityMenu,
+                            onDismissRequest = { showQualityMenu = false },
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
                             LxstCallProfile.entries.forEach { profile ->
-                                DropdownMenuItem(
-                                    text = { Text("${profile.displayName} (${profile.bitrateBps / 1000} kbps)") },
+                                SharedMenuActionItem(
+                                    text = "${profile.displayName} (${profile.bitrateBps / 1000} kbps)",
                                     onClick = { showQualityMenu = false; onSelectProfile(profile) },
-                                    modifier = Modifier.handCursor(),
                                 )
                             }
                         }

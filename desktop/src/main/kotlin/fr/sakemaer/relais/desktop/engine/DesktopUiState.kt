@@ -31,6 +31,7 @@ data class DesktopUiState(
     val missedCallsCount: Int = 0,
     val trustedContacts: List<SharedContact> = emptyList(),
     val blockedContacts: List<SharedContact> = emptyList(),
+    val activeConversationId: String? = null,
     val activeMessages: List<SharedMessage> = emptyList(),
     val activeGroupMembers: List<SharedGroupMember> = emptyList(),
     val activeTypingSummary: SharedTypingSummary? = null,

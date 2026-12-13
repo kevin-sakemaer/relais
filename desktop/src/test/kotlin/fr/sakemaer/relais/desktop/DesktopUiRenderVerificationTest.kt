@@ -63,6 +63,7 @@ class DesktopUiRenderVerificationTest {
 
     @After
     fun tearDown() {
+        runCatching { controller.shutdown() }
         runCatching { engine.shutdown() }
         runCatching { db.close() }
         runCatching { stopKoin() }

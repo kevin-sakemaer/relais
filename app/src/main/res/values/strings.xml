@@ -104,6 +104,7 @@
     <string name="state_delivered">Delivered</string>
     <string name="state_failed">Not delivered</string>
     <string name="action_info">Info</string>
+    <string name="action_message_options">Message options</string>
     <string name="msg_info_title">Message info</string>
     <string name="msg_info_status">Status</string>
     <string name="msg_info_sent">Sent</string>

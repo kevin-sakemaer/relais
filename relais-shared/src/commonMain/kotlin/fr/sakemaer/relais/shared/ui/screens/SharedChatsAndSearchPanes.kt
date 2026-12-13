@@ -20,14 +20,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +67,7 @@ import fr.sakemaer.relais.shared.core.SharedTypingActivity
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
 import fr.sakemaer.relais.shared.ui.components.SharedConversationRowContent
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
+import fr.sakemaer.relais.shared.ui.components.SharedMenuActionItem
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -247,12 +252,33 @@ fun SharedConversationRow(
                 .onSecondaryClick { menuExpanded = true }
                 .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
         )
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(text = { Text(tr(if (item.isPinned) "conv_action_unpin" else "conv_action_pin")) }, onClick = { menuExpanded = false; onTogglePin() }, modifier = Modifier.handCursor())
-            DropdownMenuItem(text = { Text(tr(if (item.isMuted) "conv_action_unmute" else "conv_action_mute")) }, onClick = { menuExpanded = false; onToggleMute() }, modifier = Modifier.handCursor())
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            SharedMenuActionItem(
+                text = tr(if (item.isPinned) "conv_action_unpin" else "conv_action_pin"),
+                leadingIcon = Icons.Default.PushPin,
+                onClick = { menuExpanded = false; onTogglePin() },
+            )
+            SharedMenuActionItem(
+                text = tr(if (item.isMuted) "conv_action_unmute" else "conv_action_mute"),
+                leadingIcon = if (item.isMuted) Icons.Default.Notifications else Icons.Default.NotificationsOff,
+                onClick = { menuExpanded = false; onToggleMute() },
+            )
             if (!item.isSelfNote) {
-                DropdownMenuItem(text = { Text(tr(if (item.isArchived) "conv_action_unarchive" else "conv_action_archive")) }, onClick = { menuExpanded = false; onToggleArchive() }, modifier = Modifier.handCursor())
-                DropdownMenuItem(text = { Text(tr("action_delete")) }, onClick = { menuExpanded = false; onDelete() }, modifier = Modifier.handCursor())
+                SharedMenuActionItem(
+                    text = tr(if (item.isArchived) "conv_action_unarchive" else "conv_action_archive"),
+                    leadingIcon = if (item.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
+                    onClick = { menuExpanded = false; onToggleArchive() },
+                )
+                SharedMenuActionItem(
+                    text = tr("action_delete"),
+                    leadingIcon = Icons.Default.Delete,
+                    destructive = true,
+                    onClick = { menuExpanded = false; onDelete() },
+                )
             }
         }
     }

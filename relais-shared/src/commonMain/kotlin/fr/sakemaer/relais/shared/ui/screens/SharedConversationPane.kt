@@ -56,6 +56,7 @@ import fr.sakemaer.relais.features.messaging.domain.SentenceCapitalizationPolicy
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
+import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
@@ -79,6 +80,8 @@ fun SharedConversationPane(
     routeSummaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     isSharingLiveLocation: Boolean,
     messages: List<SharedMessage>,
+    myDestHash: String = "",
+    peerSupportsReadReceipts: Boolean = false,
     senderNameResolver: (String) -> String,
     typingSummary: SharedTypingSummary?,
     playingMessageHash: String?,
@@ -103,10 +106,13 @@ fun SharedConversationPane(
     var draft by remember(conversationId) { mutableStateOf("") }
     var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
     var replyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    var infoMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    var deleteConfirmMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val displayMessages = remember(messages) { messages.asReversed() }
     val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
 
     LaunchedEffect(highlightedMessageHash, highlightNonce) {
@@ -116,10 +122,18 @@ fun SharedConversationPane(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.scrollToItem(messages.lastIndex)
+    var lastNewestHash by remember(conversationId) { mutableStateOf(messages.lastOrNull()?.messageHash) }
+    val currentNewestHash = messages.lastOrNull()?.messageHash
+    LaunchedEffect(currentNewestHash) {
+        if (
+            currentNewestHash != null &&
+            lastNewestHash != null &&
+            currentNewestHash != lastNewestHash &&
+            listState.firstVisibleItemIndex <= 2
+        ) {
+            listState.animateScrollToItem(0)
         }
+        lastNewestHash = currentNewestHash
     }
 
     Scaffold(
@@ -247,10 +261,27 @@ fun SharedConversationPane(
             } else {
                 LazyColumn(
                     state = listState,
+                    reverseLayout = true,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 10.dp),
                 ) {
-                    items(messages, key = { it.messageHash }) { msg ->
+                    if (typingSummary != null) {
+                        item(key = "typing_indicator") {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            ) {
+                                val text = if (typingSummary.activeSenderNames.size > 1) {
+                                    tr("typing_group_many", typingSummary.activeSenderNames.size)
+                                } else {
+                                    "${typingSummary.activeSenderNames.firstOrNull().orEmpty()} …"
+                                }
+                                Text(text, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            }
+                        }
+                    }
+                    items(displayMessages, key = { it.messageHash }) { msg ->
                         val senderLabel = if (isGroup && !msg.outgoing) senderNameResolver(msg.senderDestHash) else null
                         val quotedMsg = msg.replyToHash.trim().lowercase().takeIf { it.isNotEmpty() }?.let { messagesByHash[it] }
                         val resolvedReplyQuote = when {
@@ -269,18 +300,22 @@ fun SharedConversationPane(
                             isPlayingQuotedVoice = quotedMsg != null && playingMessageHash == quotedMsg.messageHash,
                             onToggleQuotedVoicePlay = { quotedMsg?.let(onToggleVoicePlay) },
                             isHighlighted = highlightedMessageHash == msg.messageHash,
+                            myDestHash = myDestHash,
+                            onShowInfo = { infoMessage = msg },
                             onJumpToReply = { replyHash, replyQuote ->
+                                val hasLeading = typingSummary != null
                                 val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
-                                    messages = messages,
+                                    messages = displayMessages,
                                     replyToHash = replyHash,
                                     replyQuote = replyQuote,
                                     excludeHash = msg.messageHash,
-                                    hasLeadingItem = false,
+                                    hasLeadingItem = hasLeading,
                                     hashOf = { it.messageHash },
                                     bodyOf = { it.body },
                                     attachmentNameOf = { it.attachmentName },
                                 ) ?: return@SharedMessageBubble
-                                highlightedMessageHash = messages.getOrNull(targetIdx)?.messageHash
+                                val msgIdx = if (hasLeading) targetIdx - 1 else targetIdx
+                                highlightedMessageHash = displayMessages.getOrNull(msgIdx)?.messageHash
                                 highlightNonce++
                                 scope.launch { listState.animateScrollToItem(targetIdx) }
                             },
@@ -293,27 +328,36 @@ fun SharedConversationPane(
                             onReply = { replyTarget = msg },
                             onReact = { emoji -> onReact(msg, emoji) },
                             onCopyText = { onCopyText(msg.body) },
-                            onDelete = { onDeleteMessage(msg) },
+                            onDelete = { deleteConfirmMessage = msg },
                         )
-                    }
-                    if (typingSummary != null) {
-                        item(key = "typing_indicator") {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                val text = if (typingSummary.activeSenderNames.size > 1) {
-                                    tr("typing_group_many", typingSummary.activeSenderNames.size)
-                                } else {
-                                    "${typingSummary.activeSenderNames.firstOrNull().orEmpty()} …"
-                                }
-                                Text(text, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                            }
-                        }
                     }
                 }
             }
         }
+    }
+
+    infoMessage?.let { msg ->
+        SharedMessageInfoDialog(
+            message = msg,
+            peerLabel = title,
+            myDestHash = myDestHash,
+            senderNameResolver = senderNameResolver,
+            peerSupportsReadReceipts = peerSupportsReadReceipts,
+            onCopyHash = onCopyText,
+            onDismiss = { infoMessage = null },
+        )
+    }
+
+    deleteConfirmMessage?.let { msg ->
+        SharedDestructiveConfirmDialog(
+            title = tr("msg_delete_confirm_title"),
+            body = tr("msg_delete_confirm_body"),
+            confirmLabel = tr("action_delete"),
+            onConfirm = {
+                deleteConfirmMessage = null
+                onDeleteMessage(msg)
+            },
+            onDismiss = { deleteConfirmMessage = null },
+        )
     }
 }
