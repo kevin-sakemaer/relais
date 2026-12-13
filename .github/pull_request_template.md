@@ -1,0 +1,30 @@
+## Summary
+
+- Describe what changed, why, and the scope of this PR.
+
+## Verification Evidence
+
+Paste concrete results observed locally **after the final edit** (never write generic claims like "tested locally"):
+
+- **Full local CI & checks executed**:
+  - `python3 scripts/extract-release-info.py --check` ->
+  - `python3 scripts/build-and-verify-site.py --verify` ->
+  - `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh` ->
+  - `./gradlew :relais-core:test :reticulum-core:test :relais-shared:desktopTest :relais-shared:testDebugUnitTest :android-reticulum-runtime:testDebugUnitTest :app:testDebugUnitTest :app:koverVerify :desktop:test --no-daemon --console=plain` ->
+- **Bugfix / Concurrency proof** *(if applicable)*:
+  - Anti-regression test(s) added:
+  - Stress run (`--rerun-tasks`) result:
+- **UI / Web / Release proof** *(if applicable)*:
+  - Anonymized screenshots (light/dark, mobile/desktop), SEO/layout audit output, or APK smoke verification (`aapt2`, `apksigner`, live launch):
+
+## Existing Tests (Iron Rule)
+
+- [ ] No existing test was modified or weakened.
+- *(If any existing test was modified, explain explicitly why: intentional contract change vs proven test bug.)*
+
+## Checklist
+
+- [ ] Complete local CI verification passed **before** pushing.
+- [ ] All main `.kt` files stay `<= 400` lines and `domain/` stays pure Kotlin (`:app:koverVerify` at 100%).
+- [ ] All modified/added `*.md` files are written in English.
+- [ ] All code, logs, outputs, and screenshots are scrubbed of secrets, personal hashes, real IPs, GPS coordinates, and local filesystem paths.
