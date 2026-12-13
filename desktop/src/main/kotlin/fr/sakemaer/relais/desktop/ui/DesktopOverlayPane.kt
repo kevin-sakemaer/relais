@@ -15,7 +15,7 @@ import fr.sakemaer.relais.shared.ui.screens.SharedMediaGalleryPane
 import fr.sakemaer.relais.shared.ui.screens.SharedMessageRequestsPane
 import fr.sakemaer.relais.shared.ui.screens.SharedQrWorkspacePane
 import fr.sakemaer.relais.shared.ui.screens.SharedSettingsWorkspace
-import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
+import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 
 @Composable
 internal fun DesktopOverlayPane(
@@ -24,10 +24,10 @@ internal fun DesktopOverlayPane(
     isSideInspector: Boolean,
 ) {
     val navState = state.navState
-    val closeOverlay = { controller.updateNavState(navState.copy(overlay = SharedOverlay.None)) }
+    val closeOverlay = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.None)) }
     when (val ov = navState.overlay) {
-        SharedOverlay.None -> Unit
-        is SharedOverlay.Qr -> SharedQrWorkspacePane(
+        RelaisOverlayDestination.None -> Unit
+        is RelaisOverlayDestination.Qr -> SharedQrWorkspacePane(
             displayName = state.runtime.displayName.ifBlank { "Relais" },
             lxmfDestHex = state.runtime.lxmfDestHex,
             publicKeyHex = state.runtime.publicKeyHex,
@@ -47,24 +47,24 @@ internal fun DesktopOverlayPane(
             },
             onInvalidQr = { controller.showToast("Invalid QR / lxma:// URI") },
         )
-        is SharedOverlay.ContactsPicker -> SharedContactsPickerPane(
+        is RelaisOverlayDestination.ContactsPicker -> SharedContactsPickerPane(
             contacts = state.trustedContacts,
             forCallOnly = ov.forCall,
             useTrailingCloseButton = true,
             onSelectSelfNote = if (!ov.forCall) { { controller.openConversation(SharedConstants.SELF_NOTE_ID, false) } } else null,
             onSelectContact = { c -> if (ov.forCall) controller.startCall(c.destHash) else controller.openConversation(c.destHash, false) },
-            onNewGroup = { controller.updateNavState(navState.copy(overlay = SharedOverlay.CreateGroup)) },
-            onScanQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(1))) },
-            onShowMyQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(0))) },
+            onNewGroup = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.CreateGroup)) },
+            onScanQr = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Qr(1))) },
+            onShowMyQr = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Qr(0))) },
             onClose = closeOverlay,
         )
-        SharedOverlay.CreateGroup -> SharedCreateGroupPane(
+        RelaisOverlayDestination.CreateGroup -> SharedCreateGroupPane(
             trustedContacts = state.trustedContacts,
             useTrailingCloseButton = true,
             onCreateGroup = controller::createGroup,
             onClose = closeOverlay,
         )
-        SharedOverlay.Requests -> SharedMessageRequestsPane(
+        RelaisOverlayDestination.Requests -> SharedMessageRequestsPane(
             requests = state.pendingRequests,
             useTrailingCloseButton = true,
             onAccept = controller::acceptRequest,
@@ -72,14 +72,14 @@ internal fun DesktopOverlayPane(
             onBlock = controller::blockContact,
             onClose = closeOverlay,
         )
-        SharedOverlay.ArchivedChats -> SharedArchivedChatsPane(
+        RelaisOverlayDestination.ArchivedChats -> SharedArchivedChatsPane(
             items = state.archivedChats,
             useTrailingCloseButton = true,
             onOpenConversation = controller::openConversation,
             onUnarchive = { controller.togglePref(it.id, "archived", false) },
             onClose = closeOverlay,
         )
-        is SharedOverlay.ContactProfile -> {
+        is RelaisOverlayDestination.ContactProfile -> {
             val c = state.trustedContacts.plus(state.blockedContacts).firstOrNull { it.destHash.equals(ov.destHash, true) }
                 ?: return
             SharedContactProfilePane(
@@ -90,14 +90,14 @@ internal fun DesktopOverlayPane(
                 onCopyHash = { controller.platform.copyToClipboard(c.destHash); controller.showToast("Copied") },
                 onStartCall = { controller.startCall(c.destHash) },
                 onSeeTelemetry = { controller.openTelemetry(c.destHash) },
-                onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = SharedOverlay.SharedMedia(c.destHash, false))) },
+                onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.SharedMedia(c.destHash, false))) },
                 onIntroducePeer = { peer -> controller.introduce(c.destHash, peer); controller.showToast("Contact card sent") },
                 onBlockContact = { controller.blockContact(c.destHash) },
                 onDeleteContact = { controller.deleteRequest(c.destHash) },
                 onClose = closeOverlay,
             )
         }
-        is SharedOverlay.GroupInfo -> {
+        is RelaisOverlayDestination.GroupInfo -> {
             val conv = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(ov.groupId, true) } ?: return
             SharedGroupInfoPane(
                 group = SharedGroup(ov.groupId, conv.title),
@@ -112,7 +112,7 @@ internal fun DesktopOverlayPane(
                 onClose = closeOverlay,
             )
         }
-        is SharedOverlay.SharedMedia -> {
+        is RelaisOverlayDestination.SharedMedia -> {
             val c = state.trustedContacts.firstOrNull { it.destHash.equals(ov.targetId, true) }
             SharedMediaGalleryPane(
                 contactName = if (ov.isSelfNote) "Notes" else c?.displayName ?: ov.targetId.take(8),
@@ -122,20 +122,20 @@ internal fun DesktopOverlayPane(
                 onOpenImage = { controller.setLightbox(it) },
                 onSaveAttachment = { m -> controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) } },
                 onBackToProfile = {
-                    controller.updateNavState(navState.copy(overlay = if (ov.isSelfNote) SharedOverlay.None else SharedOverlay.ContactProfile(ov.targetId)))
+                    controller.updateNavState(navState.copy(overlay = if (ov.isSelfNote) RelaisOverlayDestination.None else RelaisOverlayDestination.ContactProfile(ov.targetId)))
                 },
                 onClosePanel = if (isSideInspector) closeOverlay else null,
             )
         }
-        is SharedOverlay.Settings -> SharedSettingsWorkspace(
+        is RelaisOverlayDestination.Settings -> SharedSettingsWorkspace(
             subRoute = ov.sub,
             settings = state.settings,
             lxmfDestHex = state.runtime.lxmfDestHex,
             blockedContacts = state.blockedContacts,
-            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings(sub))) },
+            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings(sub))) },
             onSaveDisplayName = controller::saveDisplayName,
             onCopyAddress = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
-            onOpenMyQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(0))) },
+            onOpenMyQr = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Qr(0))) },
             onChangeTheme = controller::setTheme,
             onToggleUnknownMessages = { controller.setPrivacy("allow_unknown_messages", it) },
             onToggleUnknownCalls = { controller.setPrivacy("allow_unknown_calls", it) },
@@ -147,9 +147,9 @@ internal fun DesktopOverlayPane(
             onImportBackup = { pass ->
                 controller.platform.pickOpenFile("Import Backup")?.let { controller.importBackup(pass, it) }
             },
-            onOpenAdvanced = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Advanced())) },
+            onOpenAdvanced = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Advanced())) },
         )
-        is SharedOverlay.Advanced -> SharedAdvancedWorkspace(
+        is RelaisOverlayDestination.Advanced -> SharedAdvancedWorkspace(
             subRoute = ov.sub,
             runtime = state.runtime,
             interfaces = state.interfaces,
@@ -157,8 +157,8 @@ internal fun DesktopOverlayPane(
             defaultProfile = state.settings.defaultCallProfile,
             nomadBookmarks = state.nomadBookmarks,
             nomadMarkup = state.nomadMarkup,
-            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = SharedOverlay.Advanced(sub))) },
-            onCloseToSettings = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings())) },
+            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Advanced(sub))) },
+            onCloseToSettings = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings())) },
             onToggleInterface = controller::toggleInterface,
             onSaveTcpInterface = controller::saveTcpInterface,
             onDeleteInterface = controller::deleteInterface,

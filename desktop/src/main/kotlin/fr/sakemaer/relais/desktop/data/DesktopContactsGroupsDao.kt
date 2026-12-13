@@ -135,6 +135,15 @@ class DesktopContactsGroupsDao(
         }
     }
 
+    fun deactivateGroupMember(groupId: String, memberDest: String) = db.withDb { conn ->
+        conn.prepareStatement(
+            "UPDATE group_members SET active = 0 WHERE group_id = ? AND member_dest_hash = ?",
+        ).use { ps ->
+            ps.setString(1, groupId.trim().lowercase()); ps.setString(2, memberDest.trim().lowercase())
+            ps.executeUpdate()
+        }
+    }
+
     fun listGroups(state: String = "ACTIVE"): List<SharedGroup> = db.withDb { conn ->
         val out = ArrayList<SharedGroup>()
         conn.prepareStatement("SELECT group_id, name, membership_state, invited_by_hash FROM groups WHERE membership_state = ? ORDER BY updated_at_ms DESC").use { ps ->

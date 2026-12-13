@@ -87,6 +87,7 @@ fun SharedSettingsWorkspace(
     onOpenAdvanced: () -> Unit,
 ) {
     when (subRoute) {
+        SharedSettingsSubRoute.BACKGROUND,
         SharedSettingsSubRoute.MAIN -> SettingsMainPane(
             settings = settings,
             lxmfDestHex = lxmfDestHex,

@@ -7,17 +7,6 @@ enum class MessageConversationType {
     GROUP,
 }
 
-enum class MessageContentKind {
-    TEXT,
-    IMAGE,
-    VIDEO,
-    AUDIO,
-    FILE,
-    LOCATION,
-    CONTACT_CARD,
-    GROUP_EVENT,
-}
-
 enum class MessageDeliveryStatus {
     SENDING,
     QUEUED_WAITING_ONLINE,

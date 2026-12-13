@@ -38,21 +38,25 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 @Composable
-fun formatTypingIndicatorText(summary: ConversationTypingSummary): String = when {
-    summary.primaryName != null && summary.secondaryName != null -> stringResource(
-        if (summary.allVoice) R.string.typing_voice_group_two else R.string.typing_group_two,
-        summary.primaryName,
-        summary.secondaryName,
-    )
-    summary.primaryName != null -> stringResource(
-        if (summary.allVoice) R.string.typing_voice_group_one else R.string.typing_group_one,
-        summary.primaryName,
-    )
-    summary.activeCount >= 3 -> stringResource(
-        if (summary.allVoice) R.string.typing_voice_group_many else R.string.typing_group_many,
-        summary.activeCount,
-    )
-    else -> stringResource(if (summary.allVoice) R.string.typing_voice_direct else R.string.typing_single_direct)
+fun formatTypingIndicatorText(summary: ConversationTypingSummary): String {
+    val primaryName = summary.primaryName
+    val secondaryName = summary.secondaryName
+    return when {
+        primaryName != null && secondaryName != null -> stringResource(
+            if (summary.allVoice) R.string.typing_voice_group_two else R.string.typing_group_two,
+            primaryName,
+            secondaryName,
+        )
+        primaryName != null -> stringResource(
+            if (summary.allVoice) R.string.typing_voice_group_one else R.string.typing_group_one,
+            primaryName,
+        )
+        summary.activeCount >= 3 -> stringResource(
+            if (summary.allVoice) R.string.typing_voice_group_many else R.string.typing_group_many,
+            summary.activeCount,
+        )
+        else -> stringResource(if (summary.allVoice) R.string.typing_voice_direct else R.string.typing_single_direct)
+    }
 }
 
 @Composable

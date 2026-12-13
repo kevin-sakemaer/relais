@@ -84,6 +84,7 @@ fun SharedAdvancedWorkspace(
     onFetchNomadPage: (nodeHash: String, path: String) -> Unit,
 ) {
     when (subRoute) {
+        SharedAdvancedSubRoute.NONE,
         SharedAdvancedSubRoute.HUB -> AdvScaffold(tr("settings_advanced"), onCloseToSettings) {
             val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
             SharedActionRow(headlineContent = { Text(tr("adv_interfaces")) }, leadingContent = { Icon(Icons.Default.Hub, null) }, onClick = { onNavigateSub(SharedAdvancedSubRoute.INTERFACES) }, modifier = rowMod)
@@ -143,6 +144,8 @@ fun SharedAdvancedWorkspace(
                 }
             }
         }
+        SharedAdvancedSubRoute.CALL_AUDIO,
+        SharedAdvancedSubRoute.TECHNICAL_ID,
         SharedAdvancedSubRoute.IDENTITY_AUDIO -> AdvScaffold(tr("adv_technical_id"), { onNavigateSub(SharedAdvancedSubRoute.HUB) }) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val uri = remember(runtime.lxmfDestHex, runtime.displayName, runtime.publicKeyHex) {

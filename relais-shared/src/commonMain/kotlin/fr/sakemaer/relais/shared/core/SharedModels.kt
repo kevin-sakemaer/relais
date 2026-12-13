@@ -1,12 +1,15 @@
 package fr.sakemaer.relais.shared.core
 
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
+import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
+import fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import java.io.File
 
 object SharedConstants {
-    const val SELF_NOTE_ID = "relais_self_notes"
+    const val SELF_NOTE_ID = SelfNoteConversation.CONVERSATION_ID
     const val APP_VERSION = RelaisBuildVersion.VERSION_NAME
 }
 
@@ -159,31 +162,13 @@ data class SharedAnnounce(
     val lastSeenMs: Long,
 )
 
-data class SharedTelemetryPoint(
-    val timestampSec: Long,
-    val latitude: Double?,
-    val longitude: Double?,
-    val altitudeM: Double? = null,
-    val speedMps: Double? = null,
-    val bearingDeg: Double? = null,
-    val accuracyM: Double? = null,
-    val batteryPercent: Int? = null,
-    val batteryCharging: Boolean? = null,
-    val batteryTempC: Double? = null,
-    val extraSensors: Map<String, String> = emptyMap(),
-)
-
 data class SharedTelemetryOverview(
     val contactDestHash: String,
     val contactName: String,
-    val points: List<SharedTelemetryPoint>,
+    val overview: ContactTelemetryOverview,
 )
 
-data class SharedPrivacySettings(
-    val allowUnknownMessages: Boolean = false,
-    val allowUnknownCalls: Boolean = false,
-    val typingIndicatorsEnabled: Boolean = true,
-)
+typealias SharedPrivacySettings = PrivacySettings
 
 data class SharedAppSettings(
     val displayName: String = "",

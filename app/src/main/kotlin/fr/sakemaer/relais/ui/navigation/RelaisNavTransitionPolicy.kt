@@ -33,14 +33,17 @@ data class PredictiveBackVisuals(
  */
 object RelaisNavTransitionPolicy {
 
-    fun routeOf(state: RelaisNavState): RelaisScreenRoute = when {
-        state.overlay != RelaisOverlayDestination.None -> RelaisScreenRoute.Overlay(state.overlay)
-        state.activeConversation != null -> RelaisScreenRoute.Conversation(
-            id = state.activeConversation.id,
-            isGroup = state.activeConversation.isGroup,
-        )
-        state.showSearch -> RelaisScreenRoute.Search
-        else -> RelaisScreenRoute.Home
+    fun routeOf(state: RelaisNavState): RelaisScreenRoute {
+        val activeConv = state.activeConversation
+        return when {
+            state.overlay != RelaisOverlayDestination.None -> RelaisScreenRoute.Overlay(state.overlay)
+            activeConv != null -> RelaisScreenRoute.Conversation(
+                id = activeConv.id,
+                isGroup = activeConv.isGroup,
+            )
+            state.showSearch -> RelaisScreenRoute.Search
+            else -> RelaisScreenRoute.Home
+        }
     }
 
     fun isModalOverlay(overlay: RelaisOverlayDestination): Boolean = when (overlay) {

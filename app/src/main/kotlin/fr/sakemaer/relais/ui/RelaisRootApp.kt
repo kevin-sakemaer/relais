@@ -209,6 +209,7 @@ fun RelaisRootApp(
                 onOverrideBack = onDismissSharedPayload,
                 onCommitNavBack = { navState = navState.navigateBack() },
             ) { screenNav ->
+            val openConv = screenNav.activeConversation
             when {
                 screenNav.overlay != RelaisOverlayDestination.None -> {
                     RelaisOverlayHost(
@@ -237,8 +238,7 @@ fun RelaisRootApp(
                         onStartCall = onStartCall,
                     )
                 }
-                screenNav.activeConversation != null -> {
-                    val openConv = screenNav.activeConversation
+                openConv != null -> {
                     key(openConv.id, openConv.isGroup) {
                         RelaisConversationHost(
                             conversationId = openConv.id,

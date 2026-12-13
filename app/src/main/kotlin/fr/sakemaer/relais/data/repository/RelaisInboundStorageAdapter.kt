@@ -145,14 +145,15 @@ class RelaisInboundStorageAdapter(
         var attName = ""
         var attSize = 0L
         var durMs = 0L
-        if (!msg.maskMediaForRequest && msg.attachment != null) {
-            attPath = db.vault.attachments.storeBytes(msg.attachment.extension, msg.attachment.bytes).orEmpty()
-            attMime = msg.attachment.mimeType
-            attName = msg.attachment.fileName
-            attSize = msg.attachment.bytes.size.toLong()
-            durMs = msg.attachment.durationMs
-            if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(msg.attachment.bytes)) {
-                durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, msg.attachment.bytes)
+        val attachment = msg.attachment
+        if (!msg.maskMediaForRequest && attachment != null) {
+            attPath = db.vault.attachments.storeBytes(attachment.extension, attachment.bytes).orEmpty()
+            attMime = attachment.mimeType
+            attName = attachment.fileName
+            attSize = attachment.bytes.size.toLong()
+            durMs = attachment.durationMs
+            if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(attachment.bytes)) {
+                durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, attachment.bytes)
             }
         }
         messagesDao.upsertMessage(

@@ -52,6 +52,7 @@ fun RelaisAdvancedOverlayHost(
 
     when (advSub) {
         AdvancedSubRoute.NONE,
+        AdvancedSubRoute.IDENTITY_AUDIO,
         AdvancedSubRoute.HUB -> AdvancedHubScreen(
             onNavigate = onSetAdvSub,
             onBack = onCloseAdvanced,
