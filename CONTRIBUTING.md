@@ -85,7 +85,7 @@ All architectural rules are enforced automatically by tests and documented in [A
 3. **Iron Rule on tests**:
    - Every bugfix must include an anti-regression test written to fail before the fix.
    - Never silently modify or weaken an existing test to make a build pass.
-4. **Documentation language**: all repository Markdown files (`*.md`) must be written in English.
+4. **Documentation & release language**: all repository Markdown files (`*.md`), Pull Requests, and GitHub Releases (titles & notes) must be written in English only.
 5. **Public-repo privacy**: never commit `.signing/`, `local.properties`, backups (`*.relaisbackup`), real IPs/hostnames, personal Reticulum hashes, real GPS coordinates, or local filesystem paths.
 
 ---
@@ -133,7 +133,7 @@ For every user-facing release, keep these files synchronized before opening the 
 2. `appVersion` in [desktop/build.gradle.kts](desktop/build.gradle.kts)
 3. `SharedConstants.APP_VERSION` in [SharedModels.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedModels.kt)
 4. Fallback version in `OpenSourceNotices.kt`
-5. Prepended bilingual (EN/FR) entry in [AppChangelog.kt](app/src/main/kotlin/fr/sakemaer/relais/features/settings/domain/model/AppChangelog.kt)
+5. Prepended bilingual (EN/FR) entry for the in-app changelog in [AppChangelog.kt](app/src/main/kotlin/fr/sakemaer/relais/features/settings/domain/model/AppChangelog.kt) and `SharedChangelogAndNotices.kt`
 6. Current-version assertions in `NodeMaintenanceAndDeliveryTest.kt`, `OpenSourceNoticesAndVersionTest.kt`, and `AppChangelogTest.kt`
 
-Once merged into `main`, [.github/workflows/release.yml](.github/workflows/release.yml) re-runs the full CI verification, builds signed Android APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`), generates `SHA256SUMS.txt`, creates an immutable `v<version>` tag, and publishes the GitHub Release (which automatically triggers [.github/workflows/pages.yml](.github/workflows/pages.yml) to refresh the landing page).
+Once merged into `main`, [.github/workflows/release.yml](.github/workflows/release.yml) re-runs the full CI verification, builds signed Android APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`), generates `SHA256SUMS.txt` + **English-only** release notes via [scripts/extract-release-info.py](scripts/extract-release-info.py), creates an immutable `v<version>` tag, and publishes the GitHub Release (which automatically triggers [.github/workflows/pages.yml](.github/workflows/pages.yml) to refresh the landing page).

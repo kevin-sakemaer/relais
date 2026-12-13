@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract Relais version metadata and bilingual release notes from project sources."""
+"""Extract Relais version metadata and English-only GitHub release notes from project sources."""
 
 from __future__ import annotations
 
@@ -131,11 +131,7 @@ def format_release_notes(version: str, version_code: int, entry: dict | None) ->
     if entry:
         lines.append(f"## Relais v{version} (`versionCode {version_code}` — {entry['date']})")
         lines.append("")
-        lines.append(f"### Français — {entry['title_fr']}")
-        for _, fr_txt in entry["items"]:
-            lines.append(f"- {fr_txt}")
-        lines.append("")
-        lines.append(f"### English — {entry['title_en']}")
+        lines.append(f"### {entry['title_en']}")
         for en_txt, _ in entry["items"]:
             lines.append(f"- {en_txt}")
     else:
@@ -147,8 +143,8 @@ def format_release_notes(version: str, version_code: int, entry: dict | None) ->
         [
             "",
             "---",
-            "### Artefacts & Vérification / Downloads & Verification",
-            f"- **Android**: `Relais-{version}-android.apk` (signé Release / Release-signed)",
+            "### Downloads & Verification",
+            f"- **Android**: `Relais-{version}-android.apk` (Release-signed)",
             f"- **Linux**: `Relais-{version}-x86_64.AppImage` & `relais-{version}-linux-x86_64.tar.gz`",
             f"- **macOS**: `Relais-{version}-macos-arm64.dmg`",
             f"- **Windows**: `Relais-{version}-windows-x64.msi`",
@@ -158,15 +154,38 @@ def format_release_notes(version: str, version_code: int, entry: dict | None) ->
     return "\n".join(lines) + "\n"
 
 
+def validate_english_notes(entry: dict, notes: str) -> list[str]:
+    errors: list[str] = []
+    title_en = entry["title_en"].strip()
+    title_fr = entry["title_fr"].strip()
+    if not title_en:
+        errors.append("AppChangelog.kt entry missing English title")
+    if any(not en_txt.strip() for en_txt, _ in entry["items"]):
+        errors.append("AppChangelog.kt entry contains an item with empty English text")
+    if "### Downloads & Verification" not in notes:
+        errors.append("Generated release notes missing English Downloads & Verification section")
+    for forbidden in ("### Français", "Artefacts & Vérification", "signé Release"):
+        if forbidden in notes:
+            errors.append(f"Generated release notes contain non-English boilerplate: '{forbidden}'")
+    if title_fr and title_fr != title_en and title_fr in notes:
+        errors.append("Generated release notes leaked French changelog title")
+    return errors
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Relais version and release note helper")
+    parser = argparse.ArgumentParser(description="Relais version and English-only release note helper")
     parser.add_argument("--check", action="store_true", help="Fail if versions or changelog are out of sync")
     parser.add_argument("--github-output", help="Write key=value outputs to GITHUB_OUTPUT file")
-    parser.add_argument("--notes-out", help="Write formatted Markdown release notes to path")
+    parser.add_argument("--notes-out", help="Write formatted English-only Markdown release notes to path")
+    parser.add_argument("--version", help="Override target version for release note extraction")
+    parser.add_argument("--version-code", type=int, help="Override versionCode for release note extraction")
     args = parser.parse_args()
 
     app_ver, ver_code, desktop_ver, shared_ver = read_versions()
-    entry = find_changelog_entry(app_ver)
+    target_ver = args.version.strip() if args.version else app_ver
+    target_code = args.version_code if args.version_code is not None else ver_code
+    entry = find_changelog_entry(target_ver)
+    notes = format_release_notes(target_ver, target_code, entry)
 
     if args.check:
         errors: list[str] = []
@@ -175,9 +194,11 @@ def main() -> int:
         if shared_ver != app_ver:
             errors.append(f"SharedModels.APP_VERSION ({shared_ver}) != app/build.gradle.kts ({app_ver})")
         if entry is None:
-            errors.append(f"AppChangelog.kt has no ChangelogRelease entry for version '{app_ver}'")
+            errors.append(f"AppChangelog.kt has no ChangelogRelease entry for version '{target_ver}'")
         elif not entry["items"]:
-            errors.append(f"AppChangelog.kt entry '{app_ver}' has empty items list")
+            errors.append(f"AppChangelog.kt entry '{target_ver}' has empty items list")
+        else:
+            errors.extend(validate_english_notes(entry, notes))
         if errors:
             for err in errors:
                 print(f"ERROR: {err}", file=sys.stderr)
@@ -186,16 +207,16 @@ def main() -> int:
     if args.github_output:
         out_p = pathlib.Path(args.github_output)
         with out_p.open("a", encoding="utf-8") as fh:
-            fh.write(f"version={app_ver}\n")
-            fh.write(f"version_code={ver_code}\n")
-            fh.write(f"tag=v{app_ver}\n")
+            fh.write(f"version={target_ver}\n")
+            fh.write(f"version_code={target_code}\n")
+            fh.write(f"tag=v{target_ver}\n")
 
     if args.notes_out:
         notes_p = pathlib.Path(args.notes_out)
         notes_p.parent.mkdir(parents=True, exist_ok=True)
-        notes_p.write_text(format_release_notes(app_ver, ver_code, entry), encoding="utf-8")
+        notes_p.write_text(notes, encoding="utf-8")
 
-    print(f"version={app_ver} version_code={ver_code} tag=v{app_ver} changelog={'ok' if entry else 'missing'}")
+    print(f"version={target_ver} version_code={target_code} tag=v{target_ver} changelog={'ok' if entry else 'missing'}")
     return 0
 
 

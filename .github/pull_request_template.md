@@ -26,5 +26,5 @@ Paste concrete results observed locally **after the final edit** (never write ge
 
 - [ ] Complete local CI verification passed **before** pushing.
 - [ ] All main `.kt` files stay `<= 400` lines and `domain/` stays pure Kotlin (`:app:koverVerify` at 100%).
-- [ ] All modified/added `*.md` files are written in English.
+- [ ] All modified/added `*.md` files, PR descriptions, and GitHub Release notes (`scripts/extract-release-info.py`) are written in English only.
 - [ ] All code, logs, outputs, and screenshots are scrubbed of secrets, personal hashes, real IPs, GPS coordinates, and local filesystem paths.
