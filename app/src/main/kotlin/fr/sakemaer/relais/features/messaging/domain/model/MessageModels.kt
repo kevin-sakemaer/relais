@@ -7,16 +7,6 @@ enum class MessageConversationType {
     GROUP,
 }
 
-enum class MessageDeliveryStatus {
-    SENDING,
-    QUEUED_WAITING_ONLINE,
-    SENT_DIRECT,
-    SENT_RELAY,
-    DELIVERED,
-    RECEIVED,
-    FAILED,
-}
-
 data class MessageModel(
     val messageHash: String,
     val conversationId: String,

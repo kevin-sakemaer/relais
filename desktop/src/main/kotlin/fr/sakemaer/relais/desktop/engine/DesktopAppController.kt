@@ -11,6 +11,7 @@ import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryParser
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
@@ -41,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
@@ -57,6 +59,7 @@ class DesktopAppController(
     private val engine: DesktopNodeEngine,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refreshLock = Any()
     private var inboundSeq = 0L
     private var isCallMuted = false
     @Volatile
@@ -85,7 +88,7 @@ class DesktopAppController(
         }
     }
 
-    fun refresh() {
+    fun refresh() = synchronized(refreshLock) {
         val local = identityDao.getLocalIdentityRow()
         val settings = identityDao.loadAppSettings()
         val ifaces: List<SharedInterfaceConfig> = engine.onlineInterfaceSummaries()
@@ -105,6 +108,7 @@ class DesktopAppController(
         val msgs = openConv?.let { messagesDao.listMessages(it.id) }.orEmpty()
         val groupMembers = if (openConv?.isGroup == true) contactsDao.listGroupMembers(openConv.id) else emptyList()
         val typing = openConv?.let { engine.inboundHandler.getTypingSummary(it.id, it.isGroup) { sender -> resolveSenderName(sender) } }
+        val activeRoute: PeerRouteInfo? = if (openConv != null && !openConv.isGroup && openConv.id != SharedConstants.SELF_NOTE_ID) engine.resolvePeerRoute(openConv.id) else null
         val callerDest = callSnap.peerIdentityHex.takeIf { it.isNotBlank() }?.let { contactsDao.findDestByIdentity(it) }
         val callerContact = callerDest?.let { contactsDao.getContact(it) }
 
@@ -112,42 +116,46 @@ class DesktopAppController(
             c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id, c.isGroup) { resolveSenderName(it) })
         }
 
-        _state.value = _state.value.copy(
-            runtime = SharedRuntimeSnapshot(
-                nodeRunning = engine.transport != null,
-                onboardingDone = local?.onboardingDone == true,
-                displayName = local?.displayName.orEmpty(),
-                identityHashHex = local?.identityHashHex.orEmpty(),
-                lxmfDestHex = local?.lxmfDestHex.orEmpty(),
-                publicKeyHex = local?.publicKeyHex.orEmpty(),
-                connectivityBadge = badge,
-                onlineInterfaces = online.map { cfg -> cfg.name },
-                pendingQueueCount = messagesDao.countPendingQueue(),
-                inboundMessageSeq = inboundSeq,
-                activePropagationNodeHex = settings.selectedPropagationNodeHex,
-                isSyncingPropagation = engine.isSyncingPropagation,
-                lastSyncSummary = engine.lastSyncSummary,
-                callSnapshot = callSnap,
-                activeCallLabel = callerContact?.displayName ?: callSnap.peerIdentityHex.take(10),
-                activeCallIsUnknown = callSnap.peerIdentityHex.isNotBlank() && callerContact?.isTrusted != true,
-                isCallMuted = isCallMuted,
-            ),
-            settings = settings,
-            chats = enrichedChats,
-            archivedChats = allConvs.filter { it.isArchived },
-            pendingRequests = messagesDao.listPendingRequests(),
-            pendingGroupInvites = contactsDao.listGroups("PENDING_INVITE"),
-            calls = identityDao.listCalls(),
-            missedCallsCount = identityDao.countUnreadMissedCalls(),
-            trustedContacts = contactsDao.listContactsByTrust("TRUSTED"),
-            blockedContacts = contactsDao.listContactsByTrust("BLOCKED"),
-            activeMessages = msgs,
-            activeGroupMembers = groupMembers,
-            activeTypingSummary = typing,
-            interfaces = ifaces,
-            announces = identityDao.listAnnounces(),
-            nomadBookmarks = identityDao.listNomadBookmarks(),
-        )
+        _state.update { latest ->
+            val navChanged = latest.navState != activeNav
+            latest.copy(
+                runtime = SharedRuntimeSnapshot(
+                    nodeRunning = engine.transport != null,
+                    onboardingDone = local?.onboardingDone == true,
+                    displayName = local?.displayName.orEmpty(),
+                    identityHashHex = local?.identityHashHex.orEmpty(),
+                    lxmfDestHex = local?.lxmfDestHex.orEmpty(),
+                    publicKeyHex = local?.publicKeyHex.orEmpty(),
+                    connectivityBadge = badge,
+                    onlineInterfaces = online.map { cfg -> cfg.name },
+                    pendingQueueCount = messagesDao.countPendingQueue(),
+                    inboundMessageSeq = inboundSeq,
+                    activePropagationNodeHex = settings.selectedPropagationNodeHex,
+                    isSyncingPropagation = engine.isSyncingPropagation,
+                    lastSyncSummary = engine.lastSyncSummary,
+                    callSnapshot = callSnap,
+                    activeCallLabel = callerContact?.displayName ?: callSnap.peerIdentityHex.take(10),
+                    activeCallIsUnknown = callSnap.peerIdentityHex.isNotBlank() && callerContact?.isTrusted != true,
+                    isCallMuted = isCallMuted,
+                ),
+                settings = settings,
+                chats = enrichedChats,
+                archivedChats = allConvs.filter { it.isArchived },
+                pendingRequests = messagesDao.listPendingRequests(),
+                pendingGroupInvites = contactsDao.listGroups("PENDING_INVITE"),
+                calls = identityDao.listCalls(),
+                missedCallsCount = identityDao.countUnreadMissedCalls(),
+                trustedContacts = contactsDao.listContactsByTrust("TRUSTED"),
+                blockedContacts = contactsDao.listContactsByTrust("BLOCKED"),
+                activeMessages = if (navChanged) latest.activeMessages else msgs,
+                activeGroupMembers = if (navChanged) latest.activeGroupMembers else groupMembers,
+                activeTypingSummary = if (navChanged) latest.activeTypingSummary else typing,
+                activePeerRoute = if (navChanged) latest.activePeerRoute else activeRoute,
+                interfaces = ifaces,
+                announces = identityDao.listAnnounces(),
+                nomadBookmarks = identityDao.listNomadBookmarks(),
+            )
+        }
     }
 
     fun completeOnboarding(name: String) {
@@ -174,6 +182,7 @@ class DesktopAppController(
     fun openConversation(id: String, isGroup: Boolean) {
         val next = _state.value.navState.openConversation(id, isGroup)
         _state.value = _state.value.copy(navState = next, showCallInDetail = false)
+        if (!isGroup && id != SharedConstants.SELF_NOTE_ID) engine.requestPeerRouteIfMissing(id)
         scope.launch { refresh() }
     }
 
@@ -182,6 +191,7 @@ class DesktopAppController(
         _state.value = cur.copy(navState = next)
         val becameVisible = visibleConversationFor(next, cur.showCallInDetail)
         if (becameVisible != null) {
+            if (!becameVisible.isGroup && becameVisible.id != SharedConstants.SELF_NOTE_ID) engine.requestPeerRouteIfMissing(becameVisible.id)
             scope.launch { refresh() }
         }
     }

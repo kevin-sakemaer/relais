@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.22",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Unified Contact Telemetry & Non-GPS Sensors",
+            fr = "Télémétrie complète et capteurs sans GPS",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Accepted non-GPS LXMF telemetry packets (battery-only laptops/servers, CPU, RAM, storage, temperature, humidity, pressure, light, and radio RSSI/SNR).",
+                fr = "Prise en charge de la télémétrie LXMF sans GPS (batterie seule pour ordinateurs/serveurs, CPU, RAM, stockage, température, humidité, pression, luminosité et signal radio RSSI/SNR).",
+            ),
+            SharedLocalizedText(
+                en = "Replaced the location action on Contact Details with a dedicated Telemetry screen, adding a vertical details menu in the map toolbar when extra sensor telemetry is present.",
+                fr = "Remplacement du bouton position sur la fiche contact par un écran Télémétrie unifié, avec un menu détails vertical sur la carte lorsque d’autres capteurs sont disponibles.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.21",
         date = "2026-12-12",
         title = SharedLocalizedText(

@@ -16,6 +16,8 @@ import fr.sakemaer.relais.desktop.data.DesktopDatabase
 import fr.sakemaer.relais.desktop.di.desktopModule
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopNodeEngine
+import fr.sakemaer.relais.desktop.platform.DesktopOsPaths
+import fr.sakemaer.relais.desktop.platform.DesktopSingleInstanceLock
 import fr.sakemaer.relais.desktop.ui.DesktopRootApp
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import org.jetbrains.skia.Image
@@ -30,6 +32,14 @@ import java.io.File
 import javax.imageio.ImageIO
 
 fun main() {
+    val dirs = DesktopOsPaths.resolveAppDirs()
+    val instanceLock = DesktopSingleInstanceLock.tryAcquire(dirs.dataDir)
+    if (instanceLock == null) {
+        System.err.println("Relais is already running.")
+        return
+    }
+    Runtime.getRuntime().addShutdownHook(Thread { instanceLock.close() })
+
     val koinApp = startKoin { modules(desktopModule()) }
     val controller: DesktopAppController = koinApp.koin.get()
     val engine: DesktopNodeEngine = koinApp.koin.get()
@@ -52,6 +62,7 @@ fun main() {
             onCloseRequest = {
                 engine.shutdown()
                 database.close()
+                instanceLock.close()
                 exitApplication()
             },
             title = "Relais",

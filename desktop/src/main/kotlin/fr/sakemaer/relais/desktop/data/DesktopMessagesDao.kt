@@ -15,7 +15,9 @@ data class PendingOutboundEntry(
     val messageHash: String,
     val targetDestHash: String,
     val groupId: String,
+    val reason: String,
     val attempts: Int,
+    val createdAtMs: Long,
 )
 
 class DesktopMessagesDao(
@@ -159,20 +161,32 @@ class DesktopMessagesDao(
         }
     }
 
-    fun enqueueOutbound(queueId: String, messageHash: String, targetDest: String, groupId: String = "", reason: String = "RETRY") = db.withDb { conn ->
-        val now = System.currentTimeMillis()
-        conn.prepareStatement("INSERT OR REPLACE INTO pending_outbound_queue(queue_id, message_hash, target_dest_hash, group_id, reason, attempts, next_retry_ms, created_at_ms) VALUES(?,?,?,?,?,0,?,?)").use { ps ->
+    fun enqueueOutbound(
+        queueId: String,
+        messageHash: String,
+        targetDest: String,
+        groupId: String = "",
+        reason: String = "RETRY",
+        attempts: Int = 0,
+        nextRetryMs: Long = System.currentTimeMillis() + 5_000L,
+        createdAtMs: Long = System.currentTimeMillis(),
+    ) = db.withDb { conn ->
+        conn.prepareStatement("INSERT OR REPLACE INTO pending_outbound_queue(queue_id, message_hash, target_dest_hash, group_id, reason, attempts, next_retry_ms, created_at_ms) VALUES(?,?,?,?,?,?,?,?)").use { ps ->
             ps.setString(1, queueId); ps.setString(2, messageHash); ps.setString(3, targetDest.lowercase())
-            ps.setString(4, groupId.lowercase()); ps.setString(5, reason); ps.setLong(6, now + 5_000L); ps.setLong(7, now)
+            ps.setString(4, groupId.lowercase()); ps.setString(5, reason); ps.setInt(6, attempts); ps.setLong(7, nextRetryMs); ps.setLong(8, createdAtMs)
             ps.executeUpdate()
         }
     }
 
     fun listDueQueueEntries(nowMs: Long = System.currentTimeMillis()): List<PendingOutboundEntry> = db.withDb { conn ->
         val out = ArrayList<PendingOutboundEntry>()
-        conn.prepareStatement("SELECT queue_id, message_hash, target_dest_hash, group_id, attempts FROM pending_outbound_queue WHERE next_retry_ms <= ? ORDER BY created_at_ms ASC LIMIT 40").use { ps ->
+        conn.prepareStatement("SELECT queue_id, message_hash, target_dest_hash, group_id, reason, attempts, created_at_ms FROM pending_outbound_queue WHERE next_retry_ms <= ? ORDER BY created_at_ms ASC LIMIT 40").use { ps ->
             ps.setLong(1, nowMs)
-            ps.executeQuery().use { rs -> while (rs.next()) out += PendingOutboundEntry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)) }
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    out += PendingOutboundEntry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getLong(7))
+                }
+            }
         }
         out
     }

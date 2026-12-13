@@ -35,6 +35,7 @@ import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -259,6 +260,41 @@ class DesktopUiRenderVerificationTest {
         outDir.listFiles().orEmpty().forEach { f ->
             assertTrue("Rendered screenshot missing or empty: ${f.name}", f.isFile && f.length() > 10_000L)
         }
+    }
+
+    @Test
+    fun controllerRefreshPopulatesActivePeerRouteForDirectConversationAndSkipsGroupsOrSelf() {
+        val idDao: fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao = org.koin.java.KoinJavaComponent.getKoin().get()
+        val peerHex = "33".repeat(16)
+        idDao.upsertAnnounce(
+            fr.sakemaer.relais.shared.core.SharedAnnounce(
+                destHash = peerHex,
+                identityHash = "44".repeat(16),
+                publicKeyHex = "55".repeat(64),
+                displayName = "Peer",
+                aspect = "lxmf.delivery",
+                hops = 2,
+                viaInterface = "tcp_hub",
+                lastSeenMs = System.currentTimeMillis(),
+            ),
+        )
+        controller.openConversation(peerHex, isGroup = false)
+        controller.refresh()
+        assertEquals(
+            fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo(
+                fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind.INTERNET,
+                2,
+            ),
+            controller.state.value.activePeerRoute,
+        )
+
+        controller.openConversation(fr.sakemaer.relais.shared.core.SharedConstants.SELF_NOTE_ID, isGroup = false)
+        controller.refresh()
+        assertEquals(null, controller.state.value.activePeerRoute)
+
+        controller.openConversation(peerHex, isGroup = true)
+        controller.refresh()
+        assertEquals(null, controller.state.value.activePeerRoute)
     }
 
     private fun renderSnapshot(outFile: File, state: DesktopUiState) =
