@@ -11,6 +11,7 @@ import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -252,5 +253,71 @@ class RnsSplitResourceTransferTest {
         link.close()
         tA.shutdown()
         tB.shutdown()
+    }
+
+    @Test
+    fun sendAllProgressRemainsStrictlyMonotonicAcrossRepeatedFastTransfers() = runBlocking {
+        val a = InMemoryCableInterface("mono_a")
+        val b = InMemoryCableInterface("mono_b")
+        a.peer = b
+        b.peer = a
+
+        val tA = RnsTransport()
+        val tB = RnsTransport()
+        tA.registerInterface(a)
+        tB.registerInterface(b)
+
+        val idB = RnsIdentity.generate()
+        val destB = RnsDestination.destinationHash(idB, "lxmf", "delivery")
+        val deliveries = Channel<ByteArray>(Channel.UNLIMITED)
+        tB.registerLocalDestination(
+            RnsTransport.LocalDestinationHandler(
+                destHash = destB,
+                identity = idB,
+                onData = {},
+                onLinkRequest = { reqPkt, ifaceId ->
+                    val inboundLink = RnsLink.acceptInbound(tB, reqPkt, idB, ifaceId)
+                    val receiver = RnsResourceReceiver(inboundLink) { _, data ->
+                        deliveries.trySend(data)
+                    }
+                    inboundLink.onResourcePacket = { ctx, plain -> receiver.handlePacket(ctx, plain) }
+                },
+            ),
+        )
+
+        val waitAnn = async(start = CoroutineStart.UNDISPATCHED) { tA.announces.first() }
+        tB.sendPacket(RnsDestination.buildAnnouncePacket(idB, "lxmf", "delivery"))
+        withTimeout(3_000L) { waitAnn.await() }
+
+        val link = RnsLink.createOutbound(tA, destB, idB)
+        assertTrue(link.establish(timeoutMs = 5_000L))
+
+        try {
+            repeat(6) { round ->
+                val updates = ArrayList<Float>()
+                val payload = ByteArray(1_400 + round * 450) { ((it * 11 + round) % 251).toByte() }
+                assertTrue(
+                    RnsResourceSender.sendAll(
+                        link = link,
+                        payload = payload,
+                        partSize = 150,
+                        maxSegmentBytes = 900,
+                        timeoutMs = 10_000L,
+                        onProgress = { synchronized(updates) { updates.add(it) } },
+                    ),
+                )
+                assertArrayEquals(payload, withTimeout(5_000L) { deliveries.receive() })
+                assertTrue("Expected >= 2 progress updates on round $round, got $updates", updates.size >= 2)
+                assertEquals("First progress must be 0f on round $round: $updates", 0f, updates.first())
+                assertEquals("Last progress must be 1f on round $round: $updates", 1f, updates.last())
+                for (i in 1 until updates.size) {
+                    assertTrue("Progress regressed on round $round: $updates", updates[i] >= updates[i - 1])
+                }
+            }
+        } finally {
+            link.close()
+            tA.shutdown()
+            tB.shutdown()
+        }
     }
 }
