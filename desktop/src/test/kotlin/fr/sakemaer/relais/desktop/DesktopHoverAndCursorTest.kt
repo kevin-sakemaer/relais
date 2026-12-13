@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.unit.Density
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.core.SharedContact
@@ -538,6 +540,59 @@ class DesktopHoverAndCursorTest {
             waitForIdle()
             onNodeWithText("Filler message 4").assertExists()
             onNodeWithContentDescription("Read").assertExists()
+        }
+    }
+
+    @Test
+    fun desktopComposerAutoCapitalizesSentenceStartsAndPreservesDomains() {
+        val sentMessages = mutableListOf<String>()
+        DesktopComposeUiTest(width = 800, height = 600, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SharedConversationPane(
+                            conversationId = "peer_cap",
+                            title = "Alice",
+                            isGroup = false,
+                            isSelfNote = false,
+                            routeSummary = null,
+                            isSharingLiveLocation = false,
+                            messages = emptyList(),
+                            senderNameResolver = { "Alice" },
+                            typingSummary = null,
+                            playingMessageHash = null,
+                            isRecordingVoice = false,
+                            imageLoader = { null },
+                            onStartCall = null,
+                            onOpenInfo = {},
+                            onSendText = { body, _ -> sentMessages += body },
+                            onTypingChanged = {},
+                            onAttachFile = {},
+                            onToggleVoiceRecord = {},
+                            onToggleVoicePlay = {},
+                            onOpenImage = {},
+                            onOpenAttachment = {},
+                            onSaveAttachment = {},
+                            onOpenLocation = {},
+                            onAddSharedContact = {},
+                            onReact = { _, _ -> },
+                            onCopyText = {},
+                            onDeleteMessage = {},
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+            val field = onNode(hasSetTextAction())
+            field.performClick()
+            for (ch in "bonjour. ça va ? oui ! visite relais.sakemaer.fr") {
+                field.performTextInput(ch.toString())
+            }
+            waitForIdle()
+            onNodeWithText("Bonjour. Ça va ? Oui ! Visite relais.sakemaer.fr").assertExists()
+            onNodeWithContentDescription("Send").performClick()
+            waitForIdle()
+            assertEquals(listOf("Bonjour. Ça va ? Oui ! Visite relais.sakemaer.fr"), sentMessages)
         }
     }
 }

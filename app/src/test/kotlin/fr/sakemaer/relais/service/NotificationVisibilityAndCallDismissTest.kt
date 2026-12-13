@@ -4,6 +4,7 @@ import fr.sakemaer.relais.features.privacy.domain.policy.CallNotificationAction
 import fr.sakemaer.relais.features.privacy.domain.policy.NotificationVisibilityPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -34,9 +35,15 @@ class NotificationVisibilityAndCallDismissTest {
         val appSrc = File(mainSrc, "RelaisApplication.kt").readText()
 
         assertTrue(
-            "RelaisNodeEngineCoordinator must gate postMessageNotification with shouldShowMessageNotification(",
-            engineSrc.contains("shouldShowMessageNotification("),
+            "RelaisNodeEngineCoordinator must gate postMessageNotification with visibleConversationId",
+            engineSrc.contains("shouldShowMessageNotification(") && engineSrc.contains("foregroundTracker.visibleConversationId"),
         )
+        val rootAppSrc = File(mainSrc, "ui/RelaisRootApp.kt").readText()
+        val splitShellSrc = File(mainSrc, "ui/RelaisSplitShell.kt").readText()
+        val composerSrc = File(mainSrc, "features/messaging/presentation/ComposerBar.kt").readText()
+        assertTrue("RelaisRootApp must sync visible conversation to foregroundTracker", rootAppSrc.contains("setActiveConversation("))
+        assertTrue("RelaisSplitShell must sync visible conversation to foregroundTracker", splitShellSrc.contains("setActiveConversation("))
+        assertTrue("ComposerBar must enable sentence capitalization", composerSrc.contains("KeyboardCapitalization.Sentences"))
         assertTrue(
             "RelaisCallCoordinator must gate postIncomingCallNotification with shouldShowIncomingCallNotification(",
             callCoordSrc.contains("shouldShowIncomingCallNotification("),
@@ -71,7 +78,47 @@ class NotificationVisibilityAndCallDismissTest {
 
     @Test
     fun visibilityPolicyTruthTableCoversAllForegroundAndCallStates() {
-        assertFalse(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = true))
+        assertTrue(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = true))
+        assertFalse(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = "alice",
+                incomingConversationId = "ALICE",
+            ),
+        )
+        assertTrue(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = "alice",
+                incomingConversationId = "bob",
+            ),
+        )
+        assertTrue(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = null,
+                incomingConversationId = "alice",
+            ),
+        )
+        assertTrue(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = "alice",
+                incomingConversationId = "   ",
+            ),
+        )
+        assertTrue(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = false,
+                isConversationMuted = false,
+                activeConversationId = "alice",
+                incomingConversationId = "alice",
+            ),
+        )
         assertTrue(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = false))
 
         assertFalse(NotificationVisibilityPolicy.shouldShowIncomingCallNotification(appInForeground = true))
@@ -189,5 +236,20 @@ class NotificationVisibilityAndCallDismissTest {
         tracker.onActivityStarted(mainRotatedId, isCallActivity = false)
         assertTrue(tracker.isAppInForeground)
         assertEquals(listOf(true, false, true), events)
+
+        // Track visible conversation only when main UI is foreground and call activity is not covering it
+        assertNull(tracker.activeConversationId)
+        assertNull(tracker.visibleConversationId)
+        tracker.setActiveConversation("  Alice123  ")
+        assertEquals("alice123", tracker.activeConversationId)
+        assertEquals("alice123", tracker.visibleConversationId)
+
+        tracker.onActivityStarted(callId, isCallActivity = true)
+        assertNull("Visible conversation must be null while call activity is in foreground", tracker.visibleConversationId)
+        tracker.onActivityStopped(callId, isChangingConfigurations = false)
+        assertEquals("alice123", tracker.visibleConversationId)
+
+        tracker.setActiveConversation("   ")
+        assertNull(tracker.activeConversationId)
     }
 }

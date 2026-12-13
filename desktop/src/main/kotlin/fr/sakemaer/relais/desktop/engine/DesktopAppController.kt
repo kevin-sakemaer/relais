@@ -20,24 +20,19 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.shared.core.SharedAnnounce
-import fr.sakemaer.relais.shared.core.SharedAppSettings
-import fr.sakemaer.relais.shared.core.SharedCallRecord
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
+import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedContact
-import fr.sakemaer.relais.shared.core.SharedConversationItem
-import fr.sakemaer.relais.shared.core.SharedGroup
-import fr.sakemaer.relais.shared.core.SharedGroupMember
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
-import fr.sakemaer.relais.shared.core.SharedMessageRequest
-import fr.sakemaer.relais.shared.core.SharedNomadBookmark
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
+import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import kotlinx.coroutines.CoroutineScope
@@ -49,33 +44,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
-
-data class DesktopUiState(
-    val runtime: SharedRuntimeSnapshot = SharedRuntimeSnapshot(),
-    val settings: SharedAppSettings = SharedAppSettings(),
-    val navState: SharedNavState = SharedNavState(),
-    val showCallInDetail: Boolean = false,
-    val chats: List<SharedConversationItem> = emptyList(),
-    val archivedChats: List<SharedConversationItem> = emptyList(),
-    val pendingRequests: List<SharedMessageRequest> = emptyList(),
-    val pendingGroupInvites: List<SharedGroup> = emptyList(),
-    val calls: List<SharedCallRecord> = emptyList(),
-    val missedCallsCount: Int = 0,
-    val trustedContacts: List<SharedContact> = emptyList(),
-    val blockedContacts: List<SharedContact> = emptyList(),
-    val activeMessages: List<SharedMessage> = emptyList(),
-    val activeGroupMembers: List<SharedGroupMember> = emptyList(),
-    val activeTypingSummary: SharedTypingSummary? = null,
-    val interfaces: List<SharedInterfaceConfig> = emptyList(),
-    val announces: List<SharedAnnounce> = emptyList(),
-    val nomadBookmarks: List<SharedNomadBookmark> = emptyList(),
-    val nomadMarkup: String = "",
-    val telemetryDialog: SharedTelemetryOverview? = null,
-    val lightboxMessage: SharedMessage? = null,
-    val playingMessageHash: String? = null,
-    val isRecordingVoice: Boolean = false,
-    val toastMessage: String? = null,
-)
 
 class DesktopAppController(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -91,6 +59,8 @@ class DesktopAppController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var inboundSeq = 0L
     private var isCallMuted = false
+    @Volatile
+    private var currentWindowMode: SharedWindowMode = SharedWindowMode.EXPANDED_SPLIT
 
     private val _state = MutableStateFlow(DesktopUiState())
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
@@ -126,13 +96,15 @@ class DesktopAppController(
             engine.transport != null && ifaces.any { cfg -> cfg.enabled } -> SharedConnectivityBadge.CONNECTING
             else -> SharedConnectivityBadge.OFFLINE
         }
+        val callSnap = engine.callEngine?.snapshot?.value ?: LxstCallEngine.CallSnapshot()
+        val curState = _state.value
+        val activeNav = curState.navState
+        markVisibleConversationRead(activeNav, curState.showCallInDetail, callSnap.state)
         val allConvs = messagesDao.listConversations()
-        val activeNav = _state.value.navState
         val openConv = activeNav.activeConversation
         val msgs = openConv?.let { messagesDao.listMessages(it.id) }.orEmpty()
         val groupMembers = if (openConv?.isGroup == true) contactsDao.listGroupMembers(openConv.id) else emptyList()
         val typing = openConv?.let { engine.inboundHandler.getTypingSummary(it.id, it.isGroup) { sender -> resolveSenderName(sender) } }
-        val callSnap = engine.callEngine?.snapshot?.value ?: LxstCallEngine.CallSnapshot()
         val callerDest = callSnap.peerIdentityHex.takeIf { it.isNotBlank() }?.let { contactsDao.findDestByIdentity(it) }
         val callerContact = callerDest?.let { contactsDao.getContact(it) }
 
@@ -202,15 +174,54 @@ class DesktopAppController(
     fun openConversation(id: String, isGroup: Boolean) {
         val next = _state.value.navState.openConversation(id, isGroup)
         _state.value = _state.value.copy(navState = next, showCallInDetail = false)
-        scope.launch {
-            val newlyRead = messagesDao.markConversationRead(id)
-            if (newlyRead.isNotEmpty() && !isGroup) engine.sendReadReceipts(id, newlyRead)
-            refresh()
+        scope.launch { refresh() }
+    }
+
+    fun updateNavState(next: SharedNavState) {
+        val cur = _state.value
+        _state.value = cur.copy(navState = next)
+        val becameVisible = visibleConversationFor(next, cur.showCallInDetail)
+        if (becameVisible != null) {
+            scope.launch { refresh() }
         }
     }
 
-    fun updateNavState(next: SharedNavState) { _state.value = _state.value.copy(navState = next) }
-    fun setShowCallInDetail(show: Boolean) { _state.value = _state.value.copy(showCallInDetail = show) }
+    fun setShowCallInDetail(show: Boolean) {
+        val cur = _state.value
+        _state.value = cur.copy(showCallInDetail = show)
+        if (!show && visibleConversationFor(cur.navState, false) != null) {
+            scope.launch { refresh() }
+        }
+    }
+
+    fun setWindowMode(mode: SharedWindowMode) {
+        if (currentWindowMode == mode) return
+        currentWindowMode = mode
+        val cur = _state.value
+        if (visibleConversationFor(cur.navState, cur.showCallInDetail) != null) {
+            scope.launch { refresh() }
+        }
+    }
+
+    private fun visibleConversationFor(
+        nav: SharedNavState,
+        showCall: Boolean,
+        callState: LxstCallEngine.CallState = _state.value.runtime.callSnapshot.state,
+    ) = SharedLayoutPolicy.resolveVisibleConversation(currentWindowMode, nav, callState, showCall)
+
+    private fun markVisibleConversationRead(
+        nav: SharedNavState,
+        showCall: Boolean,
+        callState: LxstCallEngine.CallState,
+    ) {
+        val visible = visibleConversationFor(nav, showCall, callState) ?: return
+        val newlyRead = messagesDao.markConversationRead(visible.id)
+        val isSelfNote = visible.id == SharedConstants.SELF_NOTE_ID
+        val peerSupports = !visible.isGroup && !isSelfNote && (contactsDao.getContact(visible.id)?.supportsReadReceipts == true)
+        if (newlyRead.isNotEmpty() && peerSupports) {
+            engine.sendReadReceipts(visible.id, newlyRead)
+        }
+    }
     fun clearToast() { _state.value = _state.value.copy(toastMessage = null) }
     fun showToast(msg: String) { _state.value = _state.value.copy(toastMessage = msg) }
 

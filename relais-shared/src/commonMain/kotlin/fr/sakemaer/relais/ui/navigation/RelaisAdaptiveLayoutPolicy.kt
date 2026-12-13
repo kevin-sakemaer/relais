@@ -167,4 +167,21 @@ object RelaisAdaptiveLayoutPolicy {
             overlay = keptOverlay,
         )
     }
+
+    fun resolveVisibleConversation(
+        mode: RelaisWindowMode,
+        navState: RelaisNavState,
+        callState: LxstCallEngine.CallState,
+        showCallInDetail: Boolean,
+    ): ActiveConversation? = when (mode) {
+        RelaisWindowMode.COMPACT ->
+            if (navState.overlay == RelaisOverlayDestination.None) navState.activeConversation else null
+        RelaisWindowMode.MEDIUM_SPLIT,
+        RelaisWindowMode.EXPANDED_SPLIT,
+        -> if (resolveSplitDetailContent(mode, navState, callState, showCallInDetail) == SplitDetailContent.CONVERSATION) {
+            navState.activeConversation
+        } else {
+            null
+        }
+    }
 }

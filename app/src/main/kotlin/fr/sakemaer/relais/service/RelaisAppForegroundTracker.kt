@@ -26,6 +26,17 @@ class RelaisAppForegroundTracker {
     var isCallActivityInForeground: Boolean = false
         private set
 
+    @Volatile
+    var activeConversationId: String? = null
+        private set
+
+    val visibleConversationId: String?
+        get() = if (isAppInForeground && !isCallActivityInForeground) activeConversationId else null
+
+    fun setActiveConversation(conversationId: String?) {
+        activeConversationId = conversationId?.trim()?.lowercase()?.ifBlank { null }
+    }
+
     fun addListener(listener: (Boolean) -> Unit) {
         listeners.add(listener)
     }

@@ -171,7 +171,7 @@ class RelaisNodeEngineCoordinator(
                     processInboundLxmf.execute(msg)?.let { notif ->
                         RelaisRuntimeState.recordInboundMessagePulse()
                         val muted = prefsDao.isMuted(notif.conversationId)
-                        if (NotificationVisibilityPolicy.shouldShowMessageNotification(foregroundTracker.isAppInForeground, muted)) {
+                        if (NotificationVisibilityPolicy.shouldShowMessageNotification(foregroundTracker.isAppInForeground, muted, foregroundTracker.visibleConversationId, notif.conversationId)) {
                             notificationPresenter.postMessageNotification(notif.title, notif.conversationId, notif.preview)
                         }
                     }

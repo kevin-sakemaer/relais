@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
@@ -46,9 +47,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
+import fr.sakemaer.relais.features.messaging.domain.SentenceCapitalizationPolicy
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
@@ -96,6 +99,7 @@ fun SharedConversationPane(
     onDeleteMessage: (SharedMessage) -> Unit,
 ) {
     var draft by remember(conversationId) { mutableStateOf("") }
+    var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
     var replyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
@@ -187,10 +191,16 @@ fun SharedConversationPane(
                     }
                     OutlinedTextField(
                         value = draft,
-                        onValueChange = {
-                            draft = it
-                            onTypingChanged(it.isNotBlank())
+                        onValueChange = { raw ->
+                            val cap = SentenceCapitalizationPolicy.applyInputChange(draft, raw, suppressAutoCapAt)
+                            draft = cap.text
+                            suppressAutoCapAt = cap.suppressIndex
+                            onTypingChanged(cap.text.isNotBlank())
                         },
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            autoCorrectEnabled = true,
+                        ),
                         placeholder = { Text(tr("composer_hint")) },
                         maxLines = 5,
                         modifier = Modifier
@@ -199,6 +209,7 @@ fun SharedConversationPane(
                                 if (evt.type == KeyEventType.KeyDown && evt.key == Key.Enter && !evt.isShiftPressed && draft.isNotBlank()) {
                                     onSendText(draft.trim(), replyTarget)
                                     draft = ""
+                                    suppressAutoCapAt = null
                                     replyTarget = null
                                     onTypingChanged(false)
                                     true
@@ -210,6 +221,7 @@ fun SharedConversationPane(
                             onClick = {
                                 onSendText(draft.trim(), replyTarget)
                                 draft = ""
+                                suppressAutoCapAt = null
                                 replyTarget = null
                                 onTypingChanged(false)
                             },
