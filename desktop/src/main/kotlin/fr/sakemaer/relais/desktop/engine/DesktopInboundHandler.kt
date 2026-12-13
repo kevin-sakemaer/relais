@@ -74,6 +74,7 @@ class DesktopInboundHandler(
             else -> LxmaUriCodec.decodeAnnounceAppData(ann.appData).displayName
         }
         val annPubHex = RelaisCryptoPrimitives.toHexLower(ann.identity.publicKey)
+        val activePath = transport?.pathTable?.getPath(ann.destinationHash)
         identityDao.upsertAnnounce(
             SharedAnnounce(
                 destHash = ann.destHashHex,
@@ -81,8 +82,8 @@ class DesktopInboundHandler(
                 publicKeyHex = annPubHex,
                 displayName = name,
                 aspect = aspect,
-                hops = ann.hops,
-                viaInterface = evt.interfaceId,
+                hops = activePath?.hops ?: ann.hops,
+                viaInterface = activePath?.interfaceId ?: evt.interfaceId,
                 lastSeenMs = System.currentTimeMillis(),
             ),
         )

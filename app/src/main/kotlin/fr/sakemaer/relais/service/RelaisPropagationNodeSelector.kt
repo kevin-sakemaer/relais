@@ -55,6 +55,7 @@ internal class RelaisPropagationNodeSelector(
                         hops = entry.hops,
                     ),
                 )
+                runCatching { networkDao.updateAnnounceRoute(destHex, entry.hops, entry.interfaceId, entry.timestampMs) }
             } else {
                 RelaisRuntimeState.clearPeerRoute(destHex)
             }

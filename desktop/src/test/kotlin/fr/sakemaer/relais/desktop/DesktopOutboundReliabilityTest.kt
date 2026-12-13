@@ -22,6 +22,7 @@ import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import fr.sakemaer.relais.reticulum.rns.RnsPacket
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
+import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -319,6 +320,120 @@ class DesktopOutboundReliabilityTest {
             assertEquals(8, transport.pathTable.recallLxmfStampCost(delivInfo.destinationHash))
             transport.shutdown()
         } finally {
+            node.db.close()
+        }
+    }
+
+    @Test
+    fun desktopPersistsDestinationStampAndReloadsWithoutRemining() = runBlocking {
+        val dirs = DesktopOsPaths.resolveAppDirs(overrideDir = File(rootTemp, "stamp-persist").path, osName = "Linux")
+        val secrets = DesktopSecretStore(dirs, useOsBackend = false)
+        val vault = DesktopVault(dirs, secrets)
+        val db = DesktopDatabase(dirs)
+        val platform = DesktopPlatformActions(dirs)
+        val idDao = DesktopIdentityNetworkDao(db, vault)
+        val contactsDao = DesktopContactsGroupsDao(db, vault)
+        val msgsDao = DesktopMessagesDao(db, vault, contactsDao)
+        val audio = DesktopAudioPipeline()
+        val inbound = DesktopInboundHandler(idDao, contactsDao, msgsDao, vault, platform)
+        idDao.resolveOrCreateIdentity("StampAlice", onboardingDone = true)
+        val engine1 = DesktopNodeEngine(idDao, contactsDao, msgsDao, vault, audio, inbound, enableNetworkSockets = false)
+        var engine2: DesktopNodeEngine? = null
+        try {
+            engine1.startIfReady()
+            val wire1 = InMemoryWireInterface("wire-stamp-1", "Wire1")
+            val sink1 = InMemoryWireInterface("sink-stamp-1", "Sink1")
+            wire1.peer = sink1; sink1.peer = wire1
+            wire1.start(); sink1.start()
+            engine1.transport!!.registerInterface(wire1)
+
+            engine1.announceNow()
+            val destHex = engine1.router!!.deliveryDestHex.lowercase()
+            val storedHex = idDao.getSetting("rns_dst_stamp_$destHex").orEmpty()
+            assertEquals("Desktop must persist 14-byte destination stamp", 28, storedHex.length)
+            assertTrue(wire1.txPackets.any { it.packetType == RnsConstants.PKT_ANNOUNCE })
+            engine1.shutdown()
+
+            val inbound2 = DesktopInboundHandler(idDao, contactsDao, msgsDao, vault, platform)
+            engine2 = DesktopNodeEngine(idDao, contactsDao, msgsDao, vault, DesktopAudioPipeline(), inbound2, enableNetworkSockets = false)
+            engine2.startIfReady()
+            val wire2 = InMemoryWireInterface("wire-stamp-2", "Wire2")
+            val sink2 = InMemoryWireInterface("sink-stamp-2", "Sink2")
+            wire2.peer = sink2; sink2.peer = wire2
+            wire2.start(); sink2.start()
+            engine2.transport!!.registerInterface(wire2)
+
+            val startMs = System.currentTimeMillis()
+            engine2.announceNow()
+            val elapsedMs = System.currentTimeMillis() - startMs
+            assertTrue("Reloaded node should reuse cached stamp quickly (${elapsedMs}ms)", elapsedMs < 2_500L)
+            assertEquals(storedHex, idDao.getSetting("rns_dst_stamp_$destHex"))
+            assertTrue(wire2.txPackets.any { it.packetType == RnsConstants.PKT_ANNOUNCE })
+        } finally {
+            engine2?.shutdown()
+            engine1.shutdown()
+            db.close()
+        }
+    }
+
+    @Test
+    fun desktopSelectsBackupPropagationNodesAndPersistsUpgradedRouteInSqlite() = runBlocking {
+        val node = createNode("backup-route", "RouteAlice")
+        try {
+            node.engine.startIfReady()
+            val t = node.engine.transport!!
+            val router = node.engine.router!!
+
+            val p1 = RnsIdentity.generate()
+            val p2 = RnsIdentity.generate()
+            val p3 = RnsIdentity.generate()
+            val pn1 = RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(p1, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION))
+            val pn2 = RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(p2, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION))
+            val pn3 = RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(p3, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION))
+            val now = System.currentTimeMillis()
+            node.idDao.upsertAnnounce(SharedAnnounce(pn1, p1.hexHash, RelaisCryptoPrimitives.toHexLower(p1.publicKey), "PN1", "lxmf.propagation", hops = 1, viaInterface = "tcp_1", lastSeenMs = now))
+            node.idDao.upsertAnnounce(SharedAnnounce(pn3, p3.hexHash, RelaisCryptoPrimitives.toHexLower(p3.publicKey), "PN3", "lxmf.propagation", hops = 4, viaInterface = "tcp_1", lastSeenMs = now))
+            node.idDao.upsertAnnounce(SharedAnnounce(pn2, p2.hexHash, RelaisCryptoPrimitives.toHexLower(p2.publicKey), "PN2", "lxmf.propagation", hops = 2, viaInterface = "tcp_1", lastSeenMs = now))
+            router.propagationNodeDestHash = RelaisCryptoPrimitives.hexToBytes(pn1)
+
+            val backups = router.backupPropagationNodesProvider?.invoke().orEmpty().map(RelaisCryptoPrimitives::toHexLower)
+            assertEquals(listOf(pn2, pn3), backups)
+
+            val tcpIface = InMemoryWireInterface("tcp_hub", "TCP Hub", kind = RnsInterface.Kind.TCP_CLIENT)
+            val lanIface = InMemoryWireInterface("auto_lan", "Auto LAN", kind = RnsInterface.Kind.AUTO_LAN)
+            t.registerInterface(tcpIface)
+            t.registerInterface(lanIface)
+
+            val peerId = RnsIdentity.generate()
+            val hubId = RelaisCryptoPrimitives.randomBytes(16)
+            val rawAnn = RnsDestination.buildAnnouncePacket(peerId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY, appData = LxmaUriCodec.encodeAnnounceAppData("Sara"))
+            val relayed9Hops = rawAnn.copy(
+                headerType = RnsConstants.HEADER_2,
+                propagationType = RnsConstants.PROPAGATION_TRANSPORT,
+                transportId = hubId,
+                hops = 8,
+            ).pack()
+            t.handleRawInbound(relayed9Hops, "tcp_hub")
+
+            val peerHex = RelaisCryptoPrimitives.toHexLower(rawAnn.destinationHash)
+            val deadlineInitial = System.currentTimeMillis() + 2_000L
+            while (System.currentTimeMillis() < deadlineInitial) {
+                if (node.idDao.listAnnounces().any { it.destHash == peerHex && it.hops == 9 }) break
+                delay(25L)
+            }
+            val storedRelayed = node.idDao.listAnnounces().firstOrNull { it.destHash == peerHex }
+            assertNotNull(storedRelayed)
+            assertEquals(9, storedRelayed!!.hops)
+            assertEquals("tcp_hub", storedRelayed.viaInterface)
+
+            // Same announce over direct auto_lan upgrades PathTable AND persists to SQLite even without duplicate announce event
+            t.handleRawInbound(rawAnn.pack(), "auto_lan")
+            val storedUpgraded = node.idDao.listAnnounces().firstOrNull { it.destHash == peerHex }
+            assertNotNull(storedUpgraded)
+            assertEquals(1, storedUpgraded!!.hops)
+            assertEquals("auto_lan", storedUpgraded.viaInterface)
+        } finally {
+            node.engine.shutdown()
             node.db.close()
         }
     }

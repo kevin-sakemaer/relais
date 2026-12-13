@@ -180,6 +180,13 @@ class DesktopIdentityNetworkDao(
         }
     }
 
+    fun updateAnnounceRoute(destHash: String, hops: Int, viaInterface: String, lastSeenMs: Long) = db.withDb { conn ->
+        conn.prepareStatement("UPDATE announces SET hops = ?, via_interface = ?, last_seen_ms = ? WHERE dest_hash = ?").use { ps ->
+            ps.setInt(1, hops); ps.setString(2, viaInterface); ps.setLong(3, lastSeenMs); ps.setString(4, destHash.trim().lowercase())
+            ps.executeUpdate()
+        }
+    }
+
     fun listAnnounces(limit: Int = 200): List<SharedAnnounce> = db.withDb { conn ->
         val out = ArrayList<SharedAnnounce>()
         conn.prepareStatement("SELECT dest_hash, identity_hash, public_key_hex, display_name, aspect, hops, via_interface, last_seen_ms FROM announces ORDER BY last_seen_ms DESC LIMIT ?").use { ps ->

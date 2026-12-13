@@ -74,6 +74,16 @@ class NetworkAndCallsDao(private val db: RelaisDatabase) {
         db.notifyChanged("announces")
     }
 
+    fun updateAnnounceRoute(destHash: String, hops: Int, viaInterface: String, lastSeenMs: Long) {
+        val cv = ContentValues().apply {
+            put("hops", hops)
+            put("via_interface", viaInterface)
+            put("last_seen_ms", lastSeenMs)
+        }
+        val updated = db.writableDatabase.update("announces", cv, "dest_hash = ?", arrayOf(destHash.trim().lowercase()))
+        if (updated > 0) db.notifyChanged("announces")
+    }
+
     fun findAnnounce(destHash: String): AnnounceRow? {
         db.readableDatabase.rawQuery(
             "SELECT dest_hash, identity_hash, public_key_hex, display_name, aspect, hops, via_interface, last_seen_ms FROM announces WHERE dest_hash = ?",

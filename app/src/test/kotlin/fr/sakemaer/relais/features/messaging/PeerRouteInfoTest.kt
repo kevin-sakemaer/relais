@@ -110,6 +110,7 @@ class PeerRouteInfoTest {
         val screenSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/messaging/presentation/ConversationScreen.kt").readText()
         val engineSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisNodeEngineCoordinator.kt").readText()
         val selectorSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisPropagationNodeSelector.kt").readText()
+        val networkDaoSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/data/db/NetworkAndCallsDao.kt").readText()
         val enStrings = File(root, "app/src/main/res/values/strings.xml").readText()
         val frStrings = File(root, "app/src/main/res/values-fr/strings.xml").readText()
 
@@ -120,6 +121,8 @@ class PeerRouteInfoTest {
         assertTrue(engineSrc.contains("propagationSelector.attachPeerRouteTracking(t)"))
         assertTrue(engineSrc.contains("RelaisRuntimeState.clearAllPeerRoutes()"))
         assertTrue(selectorSrc.contains("transport.pathTable.onPathUpdated ="))
+        assertTrue(selectorSrc.contains("networkDao.updateAnnounceRoute("))
+        assertTrue(networkDaoSrc.contains("fun updateAnnounceRoute("))
         assertFalse(screenSrc.contains("RelaisRuntimeState"))
 
         for (key in listOf(
