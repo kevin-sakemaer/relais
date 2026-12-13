@@ -1,0 +1,283 @@
+package fr.sakemaer.relais.desktop.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.desktop.engine.DesktopAppController
+import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
+import fr.sakemaer.relais.shared.ui.screens.SharedCallDetailPane
+import fr.sakemaer.relais.shared.ui.screens.SharedCallsListPane
+import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
+import fr.sakemaer.relais.shared.ui.screens.SharedChatsSearchPane
+import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
+import fr.sakemaer.relais.shared.ui.screens.SharedImageLightboxDialog
+import fr.sakemaer.relais.shared.ui.screens.SharedOnboardingPane
+import fr.sakemaer.relais.shared.ui.screens.SharedTelemetryDialog
+import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
+import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
+import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
+import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
+import fr.sakemaer.relais.shared.ui.shell.SharedSplitDetailContent
+import fr.sakemaer.relais.shared.ui.shell.SharedSplitEmptyPlaceholder
+import fr.sakemaer.relais.shared.ui.shell.SharedSplitNavigationRail
+import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
+import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
+import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
+
+@Composable
+fun DesktopRootApp(controller: DesktopAppController) {
+    val state by controller.state.collectAsState()
+    DesktopRootContent(state = state, controller = controller)
+}
+
+@Composable
+fun DesktopRootContent(
+    state: DesktopUiState,
+    controller: DesktopAppController,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.toastMessage) {
+        val m = state.toastMessage ?: return@LaunchedEffect
+        snackbar.showSnackbar(m)
+        controller.clearToast()
+    }
+
+    RelaisSharedTheme(themeMode = SharedThemeMode.fromCode(state.settings.themeModeCode)) {
+        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
+            Box(modifier = Modifier.fillMaxSize().padding(pad)) {
+                if (!state.runtime.onboardingDone) {
+                    SharedOnboardingPane(
+                        initialName = state.runtime.displayName,
+                        onContinue = controller::completeOnboarding,
+                    )
+                } else {
+                    DesktopSplitShell(state = state, controller = controller)
+                }
+            }
+        }
+
+        state.telemetryDialog?.let { overview ->
+            SharedTelemetryDialog(
+                overview = overview,
+                tileLoader = { z, x, y -> controller.media.fetchOsmTile(z, x, y) },
+                onRefreshTelemetry = { controller.requestTelemetry(overview.contactDestHash) },
+                onOpenExternalMap = { la, lo -> controller.platform.openUrl("https://www.openstreetmap.org/?mlat=$la&mlon=$lo#map=15/$la/$lo") },
+                onDismiss = controller::dismissTelemetry,
+            )
+        }
+
+        state.lightboxMessage?.let { msg ->
+            SharedImageLightboxDialog(
+                message = msg,
+                imageLoader = controller.media::loadVaultImageBitmap,
+                onSave = { m ->
+                    val target = controller.platform.pickSaveFile(m.attachmentName.ifBlank { "image.jpg" }) ?: return@SharedImageLightboxDialog
+                    controller.saveVaultFileTo(m, target)
+                },
+                onDismiss = { controller.setLightbox(null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesktopSplitShell(
+    state: DesktopUiState,
+    controller: DesktopAppController,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val windowMode = SharedLayoutPolicy.resolveWindowMode(maxWidth.value.toInt()).let {
+            if (it == SharedWindowMode.COMPACT) SharedWindowMode.MEDIUM_SPLIT else it
+        }
+        val navState = state.navState
+        val callOngoing = SharedLayoutPolicy.isCallOngoing(state.runtime.callSnapshot.state)
+        val detailContent = SharedLayoutPolicy.resolveSplitDetailContent(
+            windowMode, navState, state.runtime.callSnapshot.state, state.showCallInDetail,
+        )
+        val hasActiveConv = navState.selectedTab == SharedMainTab.MESSAGES && navState.activeConversation != null
+        val showSideInspector = SharedLayoutPolicy.showInspectorBesideConversation(windowMode, navState.overlay, hasActiveConv)
+        val showFullWorkspace = SharedLayoutPolicy.isFullWorkspaceOverlay(navState.overlay) && detailContent != SharedSplitDetailContent.ACTIVE_CALL
+        val isSettingsWs = showFullWorkspace && SharedLayoutPolicy.isSettingsOverlay(navState.overlay)
+        val isQrWs = showFullWorkspace && SharedLayoutPolicy.isQrOverlay(navState.overlay)
+        val totalUnread = remember(state.chats) { state.chats.sumOf { if (it.isMuted) 0 else it.unreadCount } }
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            SharedSplitNavigationRail(
+                selectedTab = navState.selectedTab,
+                totalUnread = totalUnread,
+                missedCallsCount = state.missedCallsCount,
+                hasOngoingCall = callOngoing,
+                userDisplayName = state.runtime.displayName,
+                userDestHex = state.runtime.lxmfDestHex,
+                inboundMessageSeq = state.runtime.inboundMessageSeq,
+                isSettingsSelected = isSettingsWs,
+                isQrSelected = isQrWs,
+                onSelectTab = controller::selectRailTab,
+                onOpenQr = {
+                    controller.setShowCallInDetail(false)
+                    controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(1)))
+                },
+                onOpenSettings = {
+                    controller.setShowCallInDetail(false)
+                    controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings(SharedSettingsSubRoute.MAIN)))
+                },
+            )
+            VerticalDivider()
+            if (!showFullWorkspace) {
+                Box(modifier = Modifier.width(if (windowMode == SharedWindowMode.EXPANDED_SPLIT) 360.dp else 320.dp).fillMaxHeight()) {
+                    if (navState.showSearch) {
+                        SharedChatsSearchPane(
+                            items = state.chats + state.archivedChats,
+                            onSelectConversation = controller::openConversation,
+                            onClose = { controller.updateNavState(navState.copy(showSearch = false)) },
+                        )
+                    } else when (navState.selectedTab) {
+                        SharedMainTab.MESSAGES -> SharedChatsListPane(
+                            items = state.chats,
+                            connectivityBadge = state.runtime.connectivityBadge,
+                            pendingRequestsCount = state.pendingRequests.size,
+                            pendingGroupInvites = state.pendingGroupInvites,
+                            archivedCount = state.archivedChats.size,
+                            archivedUnreadCount = state.archivedChats.sumOf { it.unreadCount },
+                            selectedConversationId = navState.activeConversation?.id,
+                            onOpenSearch = { controller.updateNavState(navState.copy(showSearch = true)) },
+                            onNewChat = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(forCall = false))) },
+                            onOpenConversation = controller::openConversation,
+                            onTogglePin = { controller.togglePref(it.id, "pinned", !it.isPinned) },
+                            onToggleMute = { controller.togglePref(it.id, "muted", !it.isMuted) },
+                            onToggleArchive = { controller.togglePref(it.id, "archived", !it.isArchived) },
+                            onDeleteConversation = { controller.deleteConv(it.id) },
+                            onOpenArchived = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ArchivedChats)) },
+                            onOpenRequests = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Requests)) },
+                            onAcceptGroupInvite = controller::acceptGroup,
+                            onDeclineGroupInvite = controller::declineGroup,
+                        )
+                        SharedMainTab.CALLS -> SharedCallsListPane(
+                            calls = state.calls,
+                            connectivityBadge = state.runtime.connectivityBadge,
+                            onOpenSearch = { controller.updateNavState(navState.copy(showSearch = true)) },
+                            onNewCall = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(forCall = true))) },
+                            onCallPeer = { dest, _ -> controller.startCall(dest) },
+                            onOpenChat = { dest -> controller.openConversation(dest, false) },
+                        )
+                    }
+                }
+                VerticalDivider()
+            }
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                if (callOngoing && detailContent != SharedSplitDetailContent.ACTIVE_CALL) {
+                    SharedActiveCallReturnBanner(
+                        callerLabel = state.runtime.activeCallLabel,
+                        callSnapshot = state.runtime.callSnapshot,
+                        onReturnToCall = {
+                            controller.updateNavState(navState.copy(overlay = SharedOverlay.None))
+                            controller.setShowCallInDetail(true)
+                        },
+                        onHangup = controller::hangupCall,
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (detailContent) {
+                        SharedSplitDetailContent.ACTIVE_CALL -> SharedCallDetailPane(
+                            callerLabel = state.runtime.activeCallLabel,
+                            isUnknownCaller = state.runtime.activeCallIsUnknown,
+                            callSnapshot = state.runtime.callSnapshot,
+                            isMuted = state.runtime.isCallMuted,
+                            onAnswer = controller::answerCall,
+                            onDecline = controller::hangupCall,
+                            onHangup = controller::hangupCall,
+                            onToggleMute = controller::toggleMute,
+                            onTogglePttMode = controller::togglePtt,
+                            onPttPressedChanged = controller::setPttTalking,
+                            onSelectProfile = controller::selectCallProfile,
+                        )
+                        SharedSplitDetailContent.GLOBAL_OVERLAY,
+                        SharedSplitDetailContent.INSPECTOR_ONLY,
+                        -> DesktopOverlayPane(state = state, controller = controller, isSideInspector = false)
+                        SharedSplitDetailContent.CONVERSATION -> {
+                            val conv = navState.activeConversation!!
+                            val convItem = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(conv.id, true) }
+                            val isSelf = conv.id == SharedConstants.SELF_NOTE_ID
+                            key(conv.id, conv.isGroup) {
+                                SharedConversationPane(
+                                    conversationId = conv.id,
+                                    title = convItem?.title ?: conv.id.take(8),
+                                    isGroup = conv.isGroup,
+                                    isSelfNote = isSelf,
+                                    routeSummary = null,
+                                    isSharingLiveLocation = false,
+                                    messages = state.activeMessages,
+                                    senderNameResolver = controller::resolveSenderName,
+                                    typingSummary = state.activeTypingSummary,
+                                    playingMessageHash = state.playingMessageHash,
+                                    isRecordingVoice = state.isRecordingVoice,
+                                    imageLoader = controller.media::loadVaultImageBitmap,
+                                    onStartCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id) } } else null,
+                                    onOpenInfo = {
+                                        controller.updateNavState(SharedLayoutPolicy.toggleHeaderInfo(navState, conv.id, conv.isGroup, isSelf, windowMode))
+                                    },
+                                    onSendText = { txt, rep -> controller.sendText(conv.id, conv.isGroup, txt, rep) },
+                                    onTypingChanged = { active -> if (!isSelf && !conv.isGroup) controller.sendTyping(conv.id, active) },
+                                    onAttachFile = {
+                                        val file = controller.platform.pickOpenFile("Attach file or image") ?: return@SharedConversationPane
+                                        controller.sendFile(conv.id, conv.isGroup, file)
+                                    },
+                                    onToggleVoiceRecord = { controller.toggleVoiceRecord(conv.id, conv.isGroup) },
+                                    onToggleVoicePlay = controller::toggleVoicePlay,
+                                    onOpenImage = { controller.setLightbox(it) },
+                                    onOpenAttachment = controller::openVaultFileExternally,
+                                    onSaveAttachment = { m ->
+                                        controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) }
+                                    },
+                                    onOpenLocation = { controller.openTelemetry(conv.id) },
+                                    onAddSharedContact = { m ->
+                                        val hash = Regex("\"destHash\":\"([0-9a-fA-F]{32})\"").find(m.metadataJson)?.groupValues?.get(1) ?: return@SharedConversationPane
+                                        val name = Regex("\"displayName\":\"([^\"]*)\"").find(m.metadataJson)?.groupValues?.get(1) ?: hash.take(8)
+                                        val pk = Regex("\"publicKeyHex\":\"([0-9a-fA-F]*)\"").find(m.metadataJson)?.groupValues?.get(1).orEmpty()
+                                        controller.addContact(hash, name, pk = pk)
+                                    },
+                                    onReact = controller::toggleReaction,
+                                    onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
+                                    onDeleteMessage = controller::deleteMessage,
+                                )
+                            }
+                        }
+                        SharedSplitDetailContent.EMPTY_PLACEHOLDER -> SharedSplitEmptyPlaceholder(
+                            selectedTab = navState.selectedTab,
+                            inboundMessageSeq = state.runtime.inboundMessageSeq,
+                            onPrimaryAction = {
+                                controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(navState.selectedTab == SharedMainTab.CALLS)))
+                            },
+                        )
+                    }
+                }
+            }
+            if (showSideInspector) {
+                VerticalDivider()
+                Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
+                    DesktopOverlayPane(state = state, controller = controller, isSideInspector = true)
+                }
+            }
+        }
+    }
+}

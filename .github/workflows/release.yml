@@ -1,0 +1,292 @@
+name: Release on Version Change
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Force rebuilding and updating the release even if the v<version> tag already exists"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  detect-version:
+    name: Detect Version & Tag Status
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      version_code: ${{ steps.info.outputs.version_code }}
+      tag: ${{ steps.info.outputs.tag }}
+      should_release: ${{ steps.check.outputs.should_release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate version alignment and extract metadata
+        id: info
+        run: python3 scripts/extract-release-info.py --check --github-output "$GITHUB_OUTPUT"
+
+      - name: Check whether tag already exists on origin
+        id: check
+        run: |
+          TAG="${{ steps.info.outputs.tag }}"
+          FORCE="${{ inputs.force_release }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists on origin."
+            if [ "$FORCE" = "true" ]; then
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "Tag ${TAG} does not exist yet — triggering release build."
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify:
+    name: Verify before Release
+    needs: detect-version
+    if: needs.detect-version.outputs.should_release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build-android:
+    name: Build Signed Android APK
+    needs: [detect-version, verify]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate release keystore secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.RELAIS_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.RELAIS_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::Missing RELAIS_KEYSTORE_BASE64 or RELAIS_KEYSTORE_PASSWORD GitHub Secret."
+            exit 1
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.RELAIS_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "${{ runner.temp }}/relais-release.keystore"
+          chmod 600 "${{ runner.temp }}/relais-release.keystore"
+
+      - name: Assemble signed Android Release APK
+        env:
+          RELAIS_KEYSTORE_FILE: ${{ runner.temp }}/relais-release.keystore
+          RELAIS_KEYSTORE_PASSWORD: ${{ secrets.RELAIS_KEYSTORE_PASSWORD }}
+          RELAIS_KEY_ALIAS: ${{ secrets.RELAIS_KEY_ALIAS }}
+          RELAIS_KEY_PASSWORD: ${{ secrets.RELAIS_KEY_PASSWORD }}
+        run: |
+          export RELAIS_KEY_ALIAS="${RELAIS_KEY_ALIAS:-relais-release}"
+          export RELAIS_KEY_PASSWORD="${RELAIS_KEY_PASSWORD:-$RELAIS_KEYSTORE_PASSWORD}"
+          ./gradlew :app:assembleRelease --no-daemon --console=plain
+
+      - name: Clean temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/relais-release.keystore"
+
+      - name: Verify APK signature & stage release asset
+        run: |
+          VERSION="${{ needs.detect-version.outputs.version }}"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          BUILD_TOOLS="$(find "${ANDROID_HOME}/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n1)"
+          "${BUILD_TOOLS}/aapt2" dump badging "$APK" | head -n 5
+          "${BUILD_TOOLS}/apksigner" verify --print-certs "$APK"
+          mkdir -p release-out
+          cp "$APK" "release-out/Relais-${VERSION}-android.apk"
+
+      - name: Upload Android asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-out/Relais-*.apk
+
+  build-linux:
+    name: Build Linux (.tar.gz + AppImage)
+    needs: [detect-version, verify]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Download appimagetool
+        run: |
+          curl -fsSL -o "${{ runner.temp }}/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x "${{ runner.temp }}/appimagetool"
+
+      - name: Package Linux tarball and AppImage
+        run: |
+          VERSION="${{ needs.detect-version.outputs.version }}"
+          ./packaging/linux/build-tarball.sh "$VERSION"
+          APPIMAGE_EXTRACT_AND_RUN=1 APPIMAGETOOL="${{ runner.temp }}/appimagetool" \
+            ./packaging/linux/build-appimage.sh "$VERSION"
+
+      - name: Upload Linux assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            dist/relais-*.tar.gz
+            dist/Relais-*.AppImage
+
+  build-macos:
+    name: Build macOS (.dmg)
+    needs: [detect-version, verify]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Package macOS DMG
+        run: ./gradlew :desktop:packageDmg --no-daemon --console=plain
+
+      - name: Stage macOS asset
+        run: |
+          VERSION="${{ needs.detect-version.outputs.version }}"
+          ARCH="$(uname -m)"
+          DMG_SRC="$(find desktop/build/compose/binaries/main/dmg -name '*.dmg' | head -n1)"
+          test -n "$DMG_SRC"
+          mkdir -p release-out
+          cp "$DMG_SRC" "release-out/Relais-${VERSION}-macos-${ARCH}.dmg"
+
+      - name: Upload macOS asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: release-out/Relais-*.dmg
+
+  build-windows:
+    name: Build Windows (.msi)
+    needs: [detect-version, verify]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure WiX Toolset is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command light.exe -ErrorAction SilentlyContinue)) {
+            $wix = "C:\Program Files (x86)\WiX Toolset v3.11\bin"
+            if (-not (Test-Path "$wix\light.exe")) {
+              choco install wixtoolset --no-progress -y
+            }
+            Add-Content -Path $env:GITHUB_PATH -Value $wix
+          }
+
+      - name: Package Windows MSI
+        run: .\gradlew.bat :desktop:packageMsi --no-daemon --console=plain
+
+      - name: Stage Windows asset
+        shell: pwsh
+        run: |
+          $version = "${{ needs.detect-version.outputs.version }}"
+          $msi = Get-ChildItem -Path "desktop\build\compose\binaries\main\msi" -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "No MSI file produced" }
+          New-Item -ItemType Directory -Force -Path "release-out" | Out-Null
+          Copy-Item $msi.FullName -Destination "release-out\Relais-${version}-windows-x64.msi"
+
+      - name: Upload Windows asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-out/Relais-*.msi
+
+  publish-release:
+    name: Create Tag & Publish GitHub Release
+    needs: [detect-version, build-android, build-linux, build-macos, build-windows]
+    if: needs.detect-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download all platform assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate checksums & release notes
+        run: |
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
+          ls -lh release-assets
+          python3 scripts/extract-release-info.py --notes-out release-notes.md
+
+      - name: Create git tag & GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.detect-version.outputs.tag }}
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        run: |
+          if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" "$GITHUB_SHA" -m "Relais $TAG"
+            git push origin "refs/tags/${TAG}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Relais $TAG" --notes-file release-notes.md
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md
+          fi

@@ -1,0 +1,299 @@
+package fr.sakemaer.relais.shared.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.reticulum.interfaces.KnownReticulumTcpServers
+import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
+import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
+import fr.sakemaer.relais.shared.core.SharedAnnounce
+import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
+import fr.sakemaer.relais.shared.core.SharedNomadBookmark
+import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
+import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.shell.SharedAdvancedSubRoute
+import fr.sakemaer.relais.shared.ui.theme.tr
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SharedAdvancedWorkspace(
+    subRoute: SharedAdvancedSubRoute,
+    runtime: SharedRuntimeSnapshot,
+    interfaces: List<SharedInterfaceConfig>,
+    announces: List<SharedAnnounce>,
+    defaultProfile: LxstCallProfile,
+    nomadBookmarks: List<SharedNomadBookmark>,
+    nomadMarkup: String,
+    onNavigateSub: (SharedAdvancedSubRoute) -> Unit,
+    onCloseToSettings: () -> Unit,
+    onToggleInterface: (String, Boolean) -> Unit,
+    onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
+    onDeleteInterface: (String) -> Unit,
+    onSelectPropagationNode: (String) -> Unit,
+    onSyncPropagationNow: () -> Unit,
+    onAnnounceNow: () -> Unit,
+    onAddAnnounceAsContact: (SharedAnnounce) -> Unit,
+    onSelectCallProfile: (LxstCallProfile) -> Unit,
+    onCopyText: (String) -> Unit,
+    onFetchNomadPage: (nodeHash: String, path: String) -> Unit,
+) {
+    when (subRoute) {
+        SharedAdvancedSubRoute.HUB -> AdvScaffold(tr("settings_advanced"), onCloseToSettings) {
+            ListItem(headlineContent = { Text(tr("adv_interfaces")) }, leadingContent = { Icon(Icons.Default.Hub, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.INTERFACES) })
+            ListItem(headlineContent = { Text(tr("adv_propagation")) }, leadingContent = { Icon(Icons.Default.CloudSync, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.PROPAGATION) })
+            ListItem(headlineContent = { Text(tr("adv_announces")) }, leadingContent = { Icon(Icons.Default.Campaign, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.ANNOUNCES) })
+            ListItem(headlineContent = { Text(tr("adv_technical_id")) }, leadingContent = { Icon(Icons.Default.Tune, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.IDENTITY_AUDIO) })
+            ListItem(headlineContent = { Text(tr("adv_nomadnet")) }, leadingContent = { Icon(Icons.Default.Language, null) }, modifier = Modifier.clickable { onNavigateSub(SharedAdvancedSubRoute.NOMADNET) })
+        }
+        SharedAdvancedSubRoute.INTERFACES -> InterfacesPane(
+            interfaces = interfaces,
+            onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
+            onToggleInterface = onToggleInterface,
+            onSaveTcpInterface = onSaveTcpInterface,
+            onDeleteInterface = onDeleteInterface,
+        )
+        SharedAdvancedSubRoute.PROPAGATION -> AdvScaffold(tr("adv_propagation"), { onNavigateSub(SharedAdvancedSubRoute.HUB) }) {
+            Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("adv_prop_active"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(runtime.activePropagationNodeHex.ifBlank { tr("adv_prop_mode_auto") }, fontFamily = FontFamily.Monospace)
+                    if (runtime.lastSyncSummary.isNotBlank()) Text(runtime.lastSyncSummary, style = MaterialTheme.typography.bodySmall)
+                    Button(enabled = !runtime.isSyncingPropagation, onClick = onSyncPropagationNow) {
+                        Text(tr(if (runtime.isSyncingPropagation) "adv_prop_syncing" else "adv_sync_now"))
+                    }
+                }
+            }
+            val propNodes = announces.filter { it.aspect == "lxmf.propagation" }
+            propNodes.forEach { node ->
+                ListItem(
+                    headlineContent = { Text(node.displayName.ifBlank { node.destHash.take(12) }) },
+                    supportingContent = { Text("${node.hops} hops · ${node.viaInterface}") },
+                    modifier = Modifier.clickable { onSelectPropagationNode(node.destHash) },
+                )
+            }
+        }
+        SharedAdvancedSubRoute.ANNOUNCES -> Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(tr("adv_announces")) },
+                    navigationIcon = { IconButton(onClick = { onNavigateSub(SharedAdvancedSubRoute.HUB) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                    actions = { IconButton(onClick = onAnnounceNow) { Icon(Icons.Default.Campaign, contentDescription = "Announce") } },
+                )
+            },
+        ) { pad ->
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(pad)) {
+                items(announces, key = { it.destHash }) { ann ->
+                    ListItem(
+                        headlineContent = { Text(ann.displayName.ifBlank { ann.destHash.take(12) }) },
+                        supportingContent = { Text("${ann.aspect} · ${ann.hops} hops · ${ann.viaInterface}") },
+                        trailingContent = {
+                            if (ann.aspect == "lxmf.delivery") {
+                                IconButton(onClick = { onAddAnnounceAsContact(ann) }) { Icon(Icons.Default.PersonAdd, tr("action_add_contact")) }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        SharedAdvancedSubRoute.IDENTITY_AUDIO -> AdvScaffold(tr("adv_technical_id"), { onNavigateSub(SharedAdvancedSubRoute.HUB) }) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val uri = remember(runtime.lxmfDestHex, runtime.displayName, runtime.publicKeyHex) {
+                    if (runtime.lxmfDestHex.length == 32) LxmaUriCodec.formatUri(runtime.lxmfDestHex, runtime.displayName, runtime.publicKeyHex.takeIf { it.length == 128 }) else ""
+                }
+                ListItem(
+                    headlineContent = { Text("Identity Hash") },
+                    supportingContent = { Text(runtime.identityHashHex, fontFamily = FontFamily.Monospace) },
+                    trailingContent = { IconButton(onClick = { onCopyText(runtime.identityHashHex) }) { Icon(Icons.Default.ContentCopy, null) } },
+                )
+                ListItem(
+                    headlineContent = { Text("LXMF Destination") },
+                    supportingContent = { Text(runtime.lxmfDestHex, fontFamily = FontFamily.Monospace) },
+                    trailingContent = { IconButton(onClick = { onCopyText(runtime.lxmfDestHex) }) { Icon(Icons.Default.ContentCopy, null) } },
+                )
+                if (uri.isNotEmpty()) {
+                    OutlinedButton(onClick = { onCopyText(uri) }, modifier = Modifier.fillMaxWidth()) { Text(tr("qr_copy_link")) }
+                }
+                Text(tr("calls_audio_quality"), style = MaterialTheme.typography.titleSmall)
+                LxstCallProfile.entries.forEach { p ->
+                    FilterChip(
+                        selected = p == defaultProfile,
+                        onClick = { onSelectCallProfile(p) },
+                        label = { Text("${p.displayName} (${p.bitrateBps / 1000} kbps)") },
+                    )
+                }
+            }
+        }
+        SharedAdvancedSubRoute.NOMADNET -> NomadPane(
+            bookmarks = nomadBookmarks,
+            markup = nomadMarkup,
+            onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
+            onFetch = onFetchNomadPage,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InterfacesPane(
+    interfaces: List<SharedInterfaceConfig>,
+    onBack: () -> Unit,
+    onToggleInterface: (String, Boolean) -> Unit,
+    onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
+    onDeleteInterface: (String) -> Unit,
+) {
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(tr("adv_interfaces")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                actions = { IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Add TCP") } },
+            )
+        },
+    ) { pad ->
+        LazyColumn(modifier = Modifier.fillMaxSize().padding(pad)) {
+            items(interfaces, key = { it.id }) { iface ->
+                ListItem(
+                    headlineContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(iface.name)
+                            if (iface.isOnline) Text("●", color = Color(0xFF22A06B))
+                        }
+                    },
+                    supportingContent = {
+                        val endpoint = if (iface.type == "AUTO_LAN") "LAN Multicast" else "${iface.host}:${iface.port}${if (iface.ifacNetName.isNotBlank()) " · IFAC" else ""}"
+                        Text("$endpoint · RX ${formatAttachmentSize(iface.rxBytes).ifEmpty { "0 B" }} / TX ${formatAttachmentSize(iface.txBytes).ifEmpty { "0 B" }}")
+                    },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Switch(checked = iface.enabled, onCheckedChange = { onToggleInterface(iface.id, it) })
+                            if (iface.type == "TCP_CLIENT") {
+                                IconButton(onClick = { onDeleteInterface(iface.id) }) { Icon(Icons.Default.Delete, tr("action_delete")) }
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        var name by remember { mutableStateOf("") }
+        var host by remember { mutableStateOf("") }
+        var port by remember { mutableStateOf("4242") }
+        var ifacNet by remember { mutableStateOf("") }
+        var ifacPass by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text(tr("adv_add_tcp")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("adv_iface_name")) }, singleLine = true)
+                    OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text(tr("adv_iface_host")) }, singleLine = true)
+                    OutlinedTextField(value = port, onValueChange = { port = it.filter(Char::isDigit) }, label = { Text(tr("adv_iface_port")) }, singleLine = true)
+                    OutlinedTextField(value = ifacNet, onValueChange = { ifacNet = it }, label = { Text("IFAC Netname (optional)") }, singleLine = true)
+                    OutlinedTextField(value = ifacPass, onValueChange = { ifacPass = it }, label = { Text("IFAC Passphrase (optional)") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        KnownReticulumTcpServers.all.take(2).forEach { preset ->
+                            FilterChip(selected = host == preset.host, onClick = { name = preset.name; host = preset.host; port = preset.port.toString() }, label = { Text(preset.name) })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = host.isNotBlank(), onClick = { showAddDialog = false; onSaveTcpInterface(null, name.ifBlank { host }, host.trim(), port.toIntOrNull() ?: 4242, ifacNet.trim(), ifacPass) }) {
+                    Text(tr("action_save"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text(tr("action_cancel")) } },
+        )
+    }
+}
+
+@Composable
+private fun NomadPane(
+    bookmarks: List<SharedNomadBookmark>,
+    markup: String,
+    onBack: () -> Unit,
+    onFetch: (String, String) -> Unit,
+) {
+    var nodeHash by remember { mutableStateOf(bookmarks.firstOrNull()?.nodeHash.orEmpty()) }
+    var path by remember { mutableStateOf(bookmarks.firstOrNull()?.path ?: "/page/index.mu") }
+    AdvScaffold(tr("adv_nomadnet"), onBack) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(value = nodeHash, onValueChange = { nodeHash = it }, label = { Text("Node hash") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(value = path, onValueChange = { path = it }, label = { Text("Path") }, singleLine = true, modifier = Modifier.weight(1f))
+                Button(enabled = nodeHash.isNotBlank(), onClick = { onFetch(nodeHash.trim(), path.trim()) }) { Text("Fetch") }
+            }
+            if (markup.isNotBlank()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Text(markup, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdvScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+            )
+        },
+    ) { pad ->
+        Column(modifier = Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState())) {
+            content()
+        }
+    }
+}

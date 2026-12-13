@@ -1,0 +1,392 @@
+package fr.sakemaer.relais.features.messaging.presentation
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
+import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
+import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
+import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
+import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
+import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
+import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
+import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
+import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
+import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
+import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.ui.components.RelaisAvatar
+import fr.sakemaer.relais.ui.components.SelfNoteAvatar
+import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
+import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConversationScreen(
+    conversationId: String,
+    title: String,
+    isGroup: Boolean,
+    myDestHash: String,
+    messages: List<MessageModel>,
+    reactionsByMessage: Map<String, List<MessageReactionModel>>,
+    uploadProgressByMessage: Map<String, Float?> = emptyMap(),
+    senderNames: Map<String, String>,
+    trustedDests: Set<String>,
+    isSharingLiveLocation: Boolean = false,
+    isPreparingMedia: Boolean,
+    isRecordingVoice: Boolean,
+    peerSupportsReadReceipts: Boolean = false,
+    isSelfNote: Boolean = false,
+    peerRoute: PeerRouteInfo? = null,
+    typingSummary: ConversationTypingSummary? = null,
+    attachmentReader: AttachmentContentReader,
+    onLocalTypingActivity: (TypingKind?) -> Unit = {},
+    onSendText: (body: String, replyToHash: String, replyQuote: String) -> Unit,
+    onToggleReaction: (targetHash: String, emoji: String, currentlyMine: Boolean) -> Unit,
+    onStartVoiceRecord: () -> Unit,
+    onStopVoiceRecord: (cancelled: Boolean) -> Unit,
+    onPickPhotoOrVideo: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onPickFile: () -> Unit,
+    onOpenLocationPicker: () -> Unit,
+    onOpenShareContactPicker: () -> Unit,
+    onOpenLocationViewer: (lat: Double, lon: Double, isLive: Boolean) -> Unit,
+    onAddSharedContact: (destHash: String, name: String, pk: String) -> Unit,
+    onSaveMediaToDevice: (MessageModel) -> Unit,
+    onOpenFile: (MessageModel) -> Unit = onSaveMediaToDevice,
+    onDeleteMessage: (MessageModel) -> Unit,
+    onCopyText: (String) -> Unit,
+    onOpenUrl: (String) -> Unit = {},
+    onStartCall: (() -> Unit)?,
+    onOpenHeaderInfo: () -> Unit,
+    onBack: () -> Unit,
+    showBackButton: Boolean = true,
+) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    val voicePlayer = remember(attachmentReader, context) { VoiceNotePlayerController(context, attachmentReader, scope) }
+
+    var draft by remember(conversationId) { mutableStateOf("") }
+    var replyTarget by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var selectedMessage by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var showAttachSheet by remember(conversationId) { mutableStateOf(false) }
+    var lightboxMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var videoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var infoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+    var pendingDeleteMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
+
+    LaunchedEffect(isRecordingVoice) {
+        while (isRecordingVoice) {
+            delay(TypingIndicatorPolicy.SEND_THROTTLE_MS)
+            if (isRecordingVoice) {
+                onLocalTypingActivity(TypingKind.VOICE)
+            }
+        }
+    }
+
+    var lastTopMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
+    val topMessageHash = messages.firstOrNull()?.messageHash
+    LaunchedEffect(topMessageHash) {
+        val prev = lastTopMessageHash
+        lastTopMessageHash = topMessageHash
+        if (prev != null && topMessageHash != null && topMessageHash != prev && listState.firstVisibleItemIndex <= 2) {
+            listState.animateScrollToItem(0)
+        }
+    }
+
+    RelaisImageLightboxHost(
+        activeMessage = lightboxMsg,
+        attachmentReader = attachmentReader,
+        onSaveToDevice = onSaveMediaToDevice,
+        onDismiss = { lightboxMsg = null },
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.clickable(onClick = onOpenHeaderInfo),
+                        ) {
+                            if (isSelfNote) {
+                                SelfNoteAvatar(size = 36.dp, modifier = Modifier.relaisSharedAvatar(conversationId))
+                            } else {
+                                RelaisAvatar(name = title, idHint = conversationId, size = 36.dp, modifier = Modifier.relaisSharedAvatar(conversationId))
+                            }
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .relaisSharedTitle(conversationId),
+                                    )
+                                    if (isSharingLiveLocation) {
+                                        Icon(
+                                            imageVector = Icons.Default.MyLocation,
+                                            contentDescription = stringResource(R.string.location_sharing_badge_cd),
+                                            tint = Color(0xFF22A06B),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            if (!isGroup && !isSelfNote && peerRoute != null) {
+                                val transportLabel = stringResource(
+                                    when (peerRoute.transportKind) {
+                                        PeerTransportKind.LOCAL -> R.string.route_transport_local
+                                        PeerTransportKind.INTERNET -> R.string.route_transport_internet
+                                        PeerTransportKind.BLE -> R.string.route_transport_ble
+                                        PeerTransportKind.LORA -> R.string.route_transport_lora
+                                        PeerTransportKind.OTHER -> R.string.route_transport_other
+                                    },
+                                )
+                                val routeText = if (peerRoute.hops <= 1) {
+                                    stringResource(R.string.conv_route_single_hop, transportLabel)
+                                } else {
+                                    stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
+                                }
+                                Text(
+                                    text = routeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (peerRoute.transportKind == PeerTransportKind.LOCAL) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                },
+                navigationIcon = {
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_close))
+                        }
+                    }
+                },
+                actions = {
+                    if (onStartCall != null && !isGroup) {
+                        IconButton(onClick = onStartCall) {
+                            Icon(Icons.Default.Call, contentDescription = stringResource(R.string.contact_call))
+                        }
+                    }
+                    IconButton(onClick = onOpenHeaderInfo) {
+                        Icon(if (isSelfNote) Icons.Default.PhotoLibrary else Icons.Default.Info, contentDescription = null)
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            ComposerBar(
+                draft = draft,
+                replyTarget = replyTarget,
+                isPreparingMedia = isPreparingMedia,
+                isRecordingVoice = isRecordingVoice,
+                onDraftChange = { newText ->
+                    draft = newText
+                    onLocalTypingActivity(if (newText.isNotBlank()) TypingKind.TEXT else null)
+                },
+                onCancelReply = { replyTarget = null },
+                onOpenAttachPicker = { showAttachSheet = true },
+                onSendText = {
+                    val txt = draft.trim()
+                    if (txt.isNotEmpty()) {
+                        val rt = replyTarget
+                        onSendText(
+                            txt,
+                            rt?.messageHash.orEmpty(),
+                            rt?.let { it.body.ifBlank { it.attachmentName } }?.take(180).orEmpty(),
+                        )
+                        draft = ""
+                        replyTarget = null
+                    }
+                },
+                onStartVoiceRecord = onStartVoiceRecord,
+                onStopVoiceRecord = onStopVoiceRecord,
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    state = listState,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (typingSummary != null) {
+                        item(key = "typing_indicator") {
+                            TypingIndicatorBubble(summary = typingSummary)
+                        }
+                    }
+                    items(messages, key = { it.messageHash }) { msg ->
+                        val senderKey = msg.senderDestHash.lowercase()
+                        val senderName = if (isGroup && !msg.outgoing) {
+                            senderNames[senderKey] ?: senderKey.take(8)
+                        } else null
+                        val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
+                        MessageBubble(
+                            message = msg,
+                            peerLabel = title,
+                            senderDisplayName = senderName,
+                            isUnknownGroupMember = isUnknownMember,
+                            myDestHash = myDestHash,
+                            reactions = reactionsByMessage[msg.messageHash].orEmpty(),
+                            isUploading = msg.messageHash in uploadProgressByMessage,
+                            uploadProgress = uploadProgressByMessage[msg.messageHash],
+                            attachmentReader = attachmentReader,
+                            isPlayingAudio = voicePlayer.playingMessageHash == msg.messageHash,
+                            isContactAlreadyAdded = { dest -> dest.lowercase() in trustedDests },
+                            onLongPress = { selectedMessage = it },
+                            onToggleReaction = onToggleReaction,
+                            onOpenImage = { lightboxMsg = it },
+                            onOpenVideo = { videoMsg = it },
+                            onToggleVoicePlay = { m ->
+                                if (m.attachmentPath.isNotBlank()) {
+                                    voicePlayer.togglePlay(m.messageHash, m.attachmentPath, m.attachmentMime, m.attachmentName)
+                                }
+                            },
+                            onSaveOrOpenFile = { onOpenFile(it) },
+                            onOpenLocation = onOpenLocationViewer,
+                            onAddSharedContact = onAddSharedContact,
+                            onOpenUrl = onOpenUrl,
+                        )
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    if (showAttachSheet) {
+        AttachmentPickerSheet(
+            onPickPhotoOrVideo = onPickPhotoOrVideo,
+            onTakePhoto = onTakePhoto,
+            onPickFile = onPickFile,
+            onShareLocation = onOpenLocationPicker,
+            onShareContact = onOpenShareContactPicker,
+            onDismiss = { showAttachSheet = false },
+        )
+    }
+
+    selectedMessage?.let { msg ->
+        MessageActionsSheet(
+            message = msg,
+            myDestHash = myDestHash,
+            reactions = reactionsByMessage[msg.messageHash].orEmpty(),
+            onToggleReaction = { emoji, mine -> onToggleReaction(msg.messageHash, emoji, mine) },
+            onReply = { replyTarget = msg },
+            onCopy = { onCopyText(msg.body) },
+            onSave = if (msg.attachmentPath.isNotBlank() && msg.messageKind != MessageContentKind.AUDIO) {
+                { onSaveMediaToDevice(msg) }
+            } else null,
+            onInfo = { infoMsg = msg },
+            onDelete = { pendingDeleteMsg = msg },
+            onDismiss = { selectedMessage = null },
+        )
+    }
+
+    pendingDeleteMsg?.let { toDelete ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteMsg = null },
+            title = { Text(stringResource(R.string.msg_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.msg_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteMsg = null
+                        onDeleteMessage(toDelete)
+                    },
+                ) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteMsg = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    infoMsg?.let { snapshot ->
+        val liveMsg = messages.firstOrNull { it.messageHash == snapshot.messageHash } ?: snapshot
+        MessageInfoDialog(
+            message = liveMsg,
+            peerLabel = title,
+            myDestHash = myDestHash,
+            reactions = reactionsByMessage[liveMsg.messageHash].orEmpty(),
+            senderNames = senderNames,
+            peerSupportsReadReceipts = peerSupportsReadReceipts,
+            onCopyHash = onCopyText,
+            onDismiss = { infoMsg = null },
+        )
+    }
+
+    videoMsg?.let { vidMsg ->
+        VideoPlayerDialog(
+            attachmentPath = vidMsg.attachmentPath,
+            attachmentReader = attachmentReader,
+            fileName = vidMsg.attachmentName,
+            onSaveToDevice = { onSaveMediaToDevice(vidMsg) },
+            onDismiss = { videoMsg = null },
+        )
+    }
+}

@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Compact centered location pin -->
+    <path
+        android:pathData="M54,67 C54,67 66,54 66,45 A12,12 0 1,0 42,45 C42,54 54,67 54,67 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.2" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50.8,44.5 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    <!-- Continuous orbital tracking arcs in cyan -->
+    <path
+        android:pathData="M31,38 A27,27 0 0,1 78,41"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.6" />
+    <path
+        android:pathData="M78,66 A27,27 0 0,1 30,66"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.6" />
+    <!-- Arrow tip on top arc -->
+    <path
+        android:pathData="M71,41 L79,42 L77,34"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.2" />
+    <!-- 3 floating mesh dots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24.0,53.0 a1.9,1.9 0 1,0 3.8,0 a1.9,1.9 0 1,0 -3.8,0" />
+    <path
+        android:fillColor="#72F2EB"
+        android:pathData="M80.5,53.0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52.0,81.5 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+</vector>

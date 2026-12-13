@@ -1,0 +1,98 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
+
+plugins {
+    alias(libs.plugins.kotlinJvm)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(project(":relais-shared"))
+    implementation(project(":reticulum-core"))
+    implementation(project(":relais-core"))
+
+    implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
+    implementation(compose.materialIconsExtended)
+
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.koin.core)
+    implementation(libs.sqlite.jdbc)
+    implementation(libs.zxing.core)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit)
+    testImplementation(libs.koin.test)
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation(compose.desktop.uiTestJUnit4)
+}
+
+compose.desktop {
+    application {
+        mainClass = "fr.sakemaer.relais.desktop.MainKt"
+
+        nativeDistributions {
+            val appVersion = "0.3.0"
+            val macSafeVersion = if (appVersion.startsWith("0.")) "1." + appVersion.removePrefix("0.") else appVersion
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
+            packageName = "Relais"
+            packageVersion = appVersion
+            vendor = "Sakemaer"
+            description = "Relais — Encrypted Reticulum, LXMF & LXST Messenger"
+            modules(
+                "java.sql",
+                "java.desktop",
+                "java.net.http",
+                "java.logging",
+                "jdk.crypto.ec",
+                "java.naming",
+            )
+            linux {
+                iconFile.set(rootProject.file("packaging/icons/relais.png"))
+                shortcut = true
+                menuGroup = "Network;InstantMessaging"
+                appCategory = "Network"
+            }
+            macOS {
+                bundleID = "fr.sakemaer.relais.desktop"
+                packageVersion = macSafeVersion
+                dmgPackageVersion = macSafeVersion
+                packageBuildVersion = macSafeVersion
+                iconFile.set(rootProject.file("packaging/icons/relais.icns"))
+            }
+            windows {
+                iconFile.set(rootProject.file("packaging/icons/relais.ico"))
+                upgradeUuid = "7e4f8c2a-91d4-4b65-a3f0-5c18d9e2b401"
+                menuGroup = "Relais"
+                shortcut = true
+                perUserInstall = true
+            }
+        }
+    }
+}
+
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask>().configureEach {
+    val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
+    val hasObjcopy = !isLinux || System.getenv("PATH").orEmpty()
+        .split(File.pathSeparator)
+        .any { dir -> dir.isNotBlank() && File(dir, "objcopy").let { it.isFile && it.canExecute() } }
+    if (!hasObjcopy) {
+        @Suppress("UNCHECKED_CAST")
+        val prop = javaClass.methods.firstOrNull { it.name.startsWith("getStripDebug") }
+            ?.invoke(this) as? org.gradle.api.provider.Property<Boolean>
+        prop?.set(false)
+    }
+}

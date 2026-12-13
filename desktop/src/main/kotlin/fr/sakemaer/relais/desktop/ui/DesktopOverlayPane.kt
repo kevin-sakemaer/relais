@@ -1,0 +1,177 @@
+package fr.sakemaer.relais.desktop.ui
+
+import androidx.compose.runtime.Composable
+import fr.sakemaer.relais.desktop.engine.DesktopAppController
+import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.core.SharedGroup
+import fr.sakemaer.relais.shared.ui.screens.SharedAdvancedWorkspace
+import fr.sakemaer.relais.shared.ui.screens.SharedArchivedChatsPane
+import fr.sakemaer.relais.shared.ui.screens.SharedContactProfilePane
+import fr.sakemaer.relais.shared.ui.screens.SharedContactsPickerPane
+import fr.sakemaer.relais.shared.ui.screens.SharedCreateGroupPane
+import fr.sakemaer.relais.shared.ui.screens.SharedGroupInfoPane
+import fr.sakemaer.relais.shared.ui.screens.SharedMediaGalleryPane
+import fr.sakemaer.relais.shared.ui.screens.SharedMessageRequestsPane
+import fr.sakemaer.relais.shared.ui.screens.SharedQrWorkspacePane
+import fr.sakemaer.relais.shared.ui.screens.SharedSettingsWorkspace
+import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
+
+@Composable
+internal fun DesktopOverlayPane(
+    state: DesktopUiState,
+    controller: DesktopAppController,
+    isSideInspector: Boolean,
+) {
+    val navState = state.navState
+    val closeOverlay = { controller.updateNavState(navState.copy(overlay = SharedOverlay.None)) }
+    when (val ov = navState.overlay) {
+        SharedOverlay.None -> Unit
+        is SharedOverlay.Qr -> SharedQrWorkspacePane(
+            displayName = state.runtime.displayName.ifBlank { "Relais" },
+            lxmfDestHex = state.runtime.lxmfDestHex,
+            publicKeyHex = state.runtime.publicKeyHex,
+            initialTab = ov.initialTab,
+            onCopyUri = { controller.platform.copyToClipboard(it); controller.showToast("Link copied") },
+            onSaveQrPng = { uri ->
+                val target = controller.platform.pickSaveFile("relais-qr.png", "Save QR PNG") ?: return@SharedQrWorkspacePane
+                controller.media.renderQrPngBytes(uri)?.let { target.writeBytes(it); controller.showToast("QR PNG saved") }
+            },
+            onPickQrImage = {
+                val file = controller.platform.pickOpenFile("Open QR PNG/JPG") ?: return@SharedQrWorkspacePane null
+                controller.media.decodeQrFromImageFile(file)
+            },
+            onConfirmAddScanned = { parsed ->
+                val dest = controller.addScannedContact(parsed)
+                controller.openConversation(dest, false)
+            },
+            onInvalidQr = { controller.showToast("Invalid QR / lxma:// URI") },
+        )
+        is SharedOverlay.ContactsPicker -> SharedContactsPickerPane(
+            contacts = state.trustedContacts,
+            forCallOnly = ov.forCall,
+            useTrailingCloseButton = true,
+            onSelectSelfNote = if (!ov.forCall) { { controller.openConversation(SharedConstants.SELF_NOTE_ID, false) } } else null,
+            onSelectContact = { c -> if (ov.forCall) controller.startCall(c.destHash) else controller.openConversation(c.destHash, false) },
+            onNewGroup = { controller.updateNavState(navState.copy(overlay = SharedOverlay.CreateGroup)) },
+            onScanQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(1))) },
+            onShowMyQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(0))) },
+            onClose = closeOverlay,
+        )
+        SharedOverlay.CreateGroup -> SharedCreateGroupPane(
+            trustedContacts = state.trustedContacts,
+            useTrailingCloseButton = true,
+            onCreateGroup = controller::createGroup,
+            onClose = closeOverlay,
+        )
+        SharedOverlay.Requests -> SharedMessageRequestsPane(
+            requests = state.pendingRequests,
+            useTrailingCloseButton = true,
+            onAccept = controller::acceptRequest,
+            onDelete = controller::deleteRequest,
+            onBlock = controller::blockContact,
+            onClose = closeOverlay,
+        )
+        SharedOverlay.ArchivedChats -> SharedArchivedChatsPane(
+            items = state.archivedChats,
+            useTrailingCloseButton = true,
+            onOpenConversation = controller::openConversation,
+            onUnarchive = { controller.togglePref(it.id, "archived", false) },
+            onClose = closeOverlay,
+        )
+        is SharedOverlay.ContactProfile -> {
+            val c = state.trustedContacts.plus(state.blockedContacts).firstOrNull { it.destHash.equals(ov.destHash, true) }
+                ?: return
+            SharedContactProfilePane(
+                contact = c,
+                trustedContacts = state.trustedContacts,
+                useTrailingCloseButton = true,
+                onRename = { controller.renameContact(c.destHash, it) },
+                onCopyHash = { controller.platform.copyToClipboard(c.destHash); controller.showToast("Copied") },
+                onStartCall = { controller.startCall(c.destHash) },
+                onSeeTelemetry = { controller.openTelemetry(c.destHash) },
+                onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = SharedOverlay.SharedMedia(c.destHash, false))) },
+                onIntroducePeer = { peer -> controller.introduce(c.destHash, peer); controller.showToast("Contact card sent") },
+                onBlockContact = { controller.blockContact(c.destHash) },
+                onDeleteContact = { controller.deleteRequest(c.destHash) },
+                onClose = closeOverlay,
+            )
+        }
+        is SharedOverlay.GroupInfo -> {
+            val conv = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(ov.groupId, true) } ?: return
+            SharedGroupInfoPane(
+                group = SharedGroup(ov.groupId, conv.title),
+                members = state.activeGroupMembers,
+                myDestHex = state.runtime.lxmfDestHex,
+                trustedContacts = state.trustedContacts,
+                useTrailingCloseButton = true,
+                onRenameGroup = { controller.renameGroup(ov.groupId, it) },
+                onAddContactToGroup = { controller.addMemberToGroup(ov.groupId, it) },
+                onAddMemberToContacts = { m -> controller.addContact(m.memberDestHash, m.displayName, pk = m.publicKeyHex) },
+                onLeaveGroup = { controller.leaveGroup(ov.groupId) },
+                onClose = closeOverlay,
+            )
+        }
+        is SharedOverlay.SharedMedia -> {
+            val c = state.trustedContacts.firstOrNull { it.destHash.equals(ov.targetId, true) }
+            SharedMediaGalleryPane(
+                contactName = if (ov.isSelfNote) "Notes" else c?.displayName ?: ov.targetId.take(8),
+                messages = state.activeMessages,
+                isSelfNote = ov.isSelfNote,
+                imageLoader = controller.media::loadVaultImageBitmap,
+                onOpenImage = { controller.setLightbox(it) },
+                onSaveAttachment = { m -> controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) } },
+                onBackToProfile = {
+                    controller.updateNavState(navState.copy(overlay = if (ov.isSelfNote) SharedOverlay.None else SharedOverlay.ContactProfile(ov.targetId)))
+                },
+                onClosePanel = if (isSideInspector) closeOverlay else null,
+            )
+        }
+        is SharedOverlay.Settings -> SharedSettingsWorkspace(
+            subRoute = ov.sub,
+            settings = state.settings,
+            lxmfDestHex = state.runtime.lxmfDestHex,
+            blockedContacts = state.blockedContacts,
+            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings(sub))) },
+            onSaveDisplayName = controller::saveDisplayName,
+            onCopyAddress = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
+            onOpenMyQr = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(0))) },
+            onChangeTheme = controller::setTheme,
+            onToggleUnknownMessages = { controller.setPrivacy("allow_unknown_messages", it) },
+            onToggleUnknownCalls = { controller.setPrivacy("allow_unknown_calls", it) },
+            onToggleTyping = { controller.setPrivacy("typing_indicators_enabled", it) },
+            onUnblockContact = controller::unblockContact,
+            onExportBackup = { pass ->
+                controller.platform.pickSaveFile("relais-backup.relaisbackup", "Export Backup")?.let { controller.exportBackup(pass, it) }
+            },
+            onImportBackup = { pass ->
+                controller.platform.pickOpenFile("Import Backup")?.let { controller.importBackup(pass, it) }
+            },
+            onOpenAdvanced = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Advanced())) },
+        )
+        is SharedOverlay.Advanced -> SharedAdvancedWorkspace(
+            subRoute = ov.sub,
+            runtime = state.runtime,
+            interfaces = state.interfaces,
+            announces = state.announces,
+            defaultProfile = state.settings.defaultCallProfile,
+            nomadBookmarks = state.nomadBookmarks,
+            nomadMarkup = state.nomadMarkup,
+            onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = SharedOverlay.Advanced(sub))) },
+            onCloseToSettings = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings())) },
+            onToggleInterface = controller::toggleInterface,
+            onSaveTcpInterface = controller::saveTcpInterface,
+            onDeleteInterface = controller::deleteInterface,
+            onSelectPropagationNode = controller::selectPropNode,
+            onSyncPropagationNow = controller::syncPropagation,
+            onAnnounceNow = controller::announceNow,
+            onAddAnnounceAsContact = { ann ->
+                controller.addContact(ann.destHash, ann.displayName.ifBlank { ann.destHash.take(8) }, ann.identityHash, ann.publicKeyHex)
+                controller.showToast("Added contact")
+            },
+            onSelectCallProfile = controller::selectCallProfile,
+            onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
+            onFetchNomadPage = controller::fetchNomad,
+        )
+    }
+}

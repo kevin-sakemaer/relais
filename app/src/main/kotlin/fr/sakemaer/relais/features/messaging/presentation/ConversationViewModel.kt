@@ -1,0 +1,223 @@
+package fr.sakemaer.relais.features.messaging.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
+import fr.sakemaer.relais.features.contacts.domain.model.ContactTrustLevel
+import fr.sakemaer.relais.features.groups.domain.model.GroupMemberModel
+import fr.sakemaer.relais.features.groups.domain.model.GroupModel
+import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
+import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
+import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
+import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
+import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
+import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
+import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.features.messaging.domain.repository.MessagingQueryPort
+import fr.sakemaer.relais.features.settings.domain.repository.ProfileNetworkQueryPort
+import fr.sakemaer.relais.ui.navigation.RefCountedSelection
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class ConversationUiState(
+    val conversationId: String = "",
+    val isGroup: Boolean = false,
+    val myDestHash: String = "",
+    val trustedContacts: List<ContactModel> = emptyList(),
+    val directContact: ContactModel? = null,
+    val group: GroupModel? = null,
+    val groupMembers: List<GroupMemberModel> = emptyList(),
+    val messages: List<MessageModel> = emptyList(),
+    val reactionsByMessage: Map<String, List<MessageReactionModel>> = emptyMap(),
+    val uploadProgressByMessage: Map<String, Float?> = emptyMap(),
+    val activeLiveSession: LiveLocationSession? = null,
+    val liveLocationInterval: LiveLocationInterval = LiveLocationInterval.ONE_MIN,
+    val peerRoute: PeerRouteInfo? = null,
+    val activeTypers: List<PeerTypingState> = emptyList(),
+    val typingIndicatorsEnabled: Boolean = true,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConversationViewModel(
+    private val messagingRepo: MessagingQueryPort,
+    private val profileRepo: ProfileNetworkQueryPort,
+) : ViewModel() {
+
+    private val activeSelection = RefCountedSelection<Pair<String, Boolean>>()
+
+    init {
+        viewModelScope.launch {
+            combine(
+                activeSelection.current,
+                profileRepo.observeInterfaceStatuses()
+                    .map { statuses -> statuses.asSequence().filter { it.online }.map { it.id }.toSet() }
+                    .distinctUntilChanged(),
+            ) { sel, onlineIds ->
+                if (sel != null && onlineIds.isNotEmpty()) sel to onlineIds else null
+            }
+                .distinctUntilChanged()
+                .collect { pair ->
+                    val sel = pair?.first ?: return@collect
+                    if (!sel.second && !SelfNoteConversation.isSelfNote(sel.first)) {
+                        messagingRepo.requestPeerRouteIfMissing(sel.first)
+                    }
+                }
+        }
+    }
+
+    val uiState: StateFlow<ConversationUiState> = activeSelection.current.flatMapLatest { sel ->
+        if (sel == null) {
+            flowOf(ConversationUiState())
+        } else {
+            val (convId, isGroup) = sel
+            val staticFlow = combine(
+                profileRepo.observeSettings(),
+                profileRepo.observeContactsByTrust(ContactTrustLevel.TRUSTED),
+                profileRepo.observeContact(convId),
+                messagingRepo.observeGroup(convId),
+                if (isGroup) messagingRepo.observeGroupMembers(convId, activeOnly = false) else flowOf(emptyList()),
+            ) { settings, trusted, contact, group, members ->
+                ConvMeta(
+                    myDestHash = settings.lxmfDestHash.lowercase(),
+                    trusted = trusted,
+                    contact = contact,
+                    group = group,
+                    members = members,
+                    interval = settings.liveLocationInterval,
+                    typingIndicatorsEnabled = settings.privacySettings.typingIndicatorsEnabled,
+                )
+            }
+            val dynamicFlow = combine(
+                messagingRepo.observeMessages(convId, limit = 250),
+                messagingRepo.observeReactions(convId),
+                profileRepo.observeActiveLiveLocationSessions(),
+                messagingRepo.observeUploadProgress(),
+                if (!isGroup && !SelfNoteConversation.isSelfNote(convId)) messagingRepo.observePeerRoute(convId) else flowOf(null),
+            ) { messages, reactions, liveSessions, uploadProgress, peerRoute ->
+                ConvDyn(
+                    messages = messages,
+                    reactions = reactions,
+                    liveSession = liveSessions.firstOrNull { it.conversationId.equals(convId, ignoreCase = true) },
+                    uploadProgress = uploadProgress,
+                    peerRoute = peerRoute,
+                )
+            }
+            val convKey = convId.lowercase()
+            val typingFlow = if (!isGroup && SelfNoteConversation.isSelfNote(convId)) {
+                flowOf(emptyList())
+            } else {
+                messagingRepo.observeTypingIndicators()
+                    .map { it[convKey].orEmpty() }
+                    .distinctUntilChanged()
+            }
+            combine(staticFlow, dynamicFlow, typingFlow) { meta, dyn, typers ->
+                ConversationUiState(
+                    conversationId = convId,
+                    isGroup = isGroup,
+                    myDestHash = meta.myDestHash,
+                    trustedContacts = meta.trusted,
+                    directContact = meta.contact,
+                    group = meta.group,
+                    groupMembers = meta.members,
+                    messages = dyn.messages,
+                    reactionsByMessage = dyn.reactions,
+                    uploadProgressByMessage = dyn.uploadProgress,
+                    activeLiveSession = dyn.liveSession,
+                    liveLocationInterval = meta.interval,
+                    peerRoute = dyn.peerRoute,
+                    activeTypers = typers,
+                    typingIndicatorsEnabled = meta.typingIndicatorsEnabled,
+                )
+            }.onStart {
+                emit(ConversationUiState(conversationId = convId, isGroup = isGroup))
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ConversationUiState(),
+    )
+
+    fun select(conversationId: String, isGroup: Boolean) {
+        val clean = conversationId.trim()
+        if (clean.isNotBlank()) {
+            activeSelection.acquire(clean to isGroup)
+        }
+    }
+
+    fun clearSelection() {
+        activeSelection.release()
+    }
+
+    fun markConversationRead(
+        conversationId: String,
+        isGroup: Boolean,
+        isSelfNote: Boolean,
+    ) {
+        viewModelScope.launch {
+            messagingRepo.markConversationRead(conversationId, isGroup, isSelfNote)
+        }
+    }
+
+    fun sendText(
+        conversationId: String,
+        isGroup: Boolean,
+        body: String,
+        replyToHash: String,
+        replyQuote: String,
+    ) {
+        viewModelScope.launch {
+            messagingRepo.sendText(conversationId, isGroup, body, replyToHash, replyQuote)
+        }
+    }
+
+    fun toggleReaction(
+        conversationId: String,
+        isGroup: Boolean,
+        targetHash: String,
+        emoji: String,
+        currentlyMine: Boolean,
+    ) {
+        viewModelScope.launch {
+            messagingRepo.toggleReaction(conversationId, isGroup, targetHash, emoji, currentlyMine)
+        }
+    }
+
+    fun deleteMessage(messageHash: String) {
+        viewModelScope.launch {
+            messagingRepo.deleteMessage(messageHash)
+        }
+    }
+
+    fun notifyTypingActivity(conversationId: String, isGroup: Boolean, activity: TypingKind?) {
+        messagingRepo.notifyTypingActivity(conversationId, isGroup, activity)
+    }
+
+    private data class ConvMeta(
+        val myDestHash: String,
+        val trusted: List<ContactModel>,
+        val contact: ContactModel?,
+        val group: GroupModel?,
+        val members: List<GroupMemberModel>,
+        val interval: LiveLocationInterval,
+        val typingIndicatorsEnabled: Boolean,
+    )
+
+    private data class ConvDyn(
+        val messages: List<MessageModel>,
+        val reactions: Map<String, List<MessageReactionModel>>,
+        val liveSession: LiveLocationSession?,
+        val uploadProgress: Map<String, Float?>,
+        val peerRoute: PeerRouteInfo?,
+    )
+}

@@ -1,0 +1,381 @@
+package fr.sakemaer.relais.service
+
+import android.util.Log
+import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
+import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
+import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
+import fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
+import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
+import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
+import fr.sakemaer.relais.data.db.ConversationType
+import fr.sakemaer.relais.data.db.DeliveryState
+import fr.sakemaer.relais.data.db.MessageKind
+import fr.sakemaer.relais.data.db.MessageRow
+import fr.sakemaer.relais.data.db.MessagesAndQueueDao
+import fr.sakemaer.relais.data.db.NetworkAndCallsDao
+import fr.sakemaer.relais.data.db.PendingOutboundRow
+import fr.sakemaer.relais.data.db.RelaisDatabase
+import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
+import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.OutboundDeliveryPolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
+import fr.sakemaer.relais.reticulum.rns.RnsTransport
+import kotlinx.coroutines.CancellationException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Handles outbound LXMF delivery (direct/opportunistic/propagated) and transparent
+ * `pending_outbound_queue` deferral & retry for oversized media and group fan-out.
+ */
+class RelaisOutboundDispatcher(
+    private val db: RelaisDatabase,
+    private val contactsDao: ContactsAndGroupsDao,
+    private val messagesDao: MessagesAndQueueDao,
+    private val networkDao: NetworkAndCallsDao,
+) {
+    private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
+
+    fun recoverOrphanedSending(localDestHex: String): Int =
+        RelaisOutboundRecovery.recoverOrphanedSendingMessages(contactsDao, messagesDao, localDestHex)
+
+    fun preseedTargetIdentity(destHex: String, transport: RnsTransport?): RnsIdentity? {
+        val clean = LxmaUriCodec.normalizeDestHashHex(destHex) ?: return null
+        val destBytes = RelaisCryptoPrimitives.hexToBytes(clean)
+        val cached = transport?.pathTable?.recallIdentity(destBytes)
+        if (cached != null) return cached
+        val pkHex = resolveKnownPublicKeyHex(
+            contactsDao.getContact(clean)?.publicKeyHex,
+            networkDao.findAnnounce(clean)?.publicKeyHex,
+        ) ?: return null
+        return runCatching {
+            val id = RnsIdentity.fromPublicKey(RelaisCryptoPrimitives.hexToBytes(pkHex))
+            transport?.pathTable?.rememberIdentity(destBytes, id)
+            id
+        }.getOrNull()
+    }
+
+    private suspend fun dispatchToTarget(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        targetHex: String,
+        destBytes: ByteArray,
+        content: String,
+        fields: Map<Int, Any?>,
+        preferDirectLink: Boolean,
+        allowPropagatedFallback: Boolean,
+        onProgress: ((Float) -> Unit)? = null,
+        onHash: ((String) -> Unit)? = null,
+    ): LxmfRouter.SendResult {
+        preseedTargetIdentity(targetHex, transport)
+        awaitPathAndIdentity(
+            hasPath = { transport.pathTable.hasPath(destBytes) },
+            hasIdentity = { transport.pathTable.recallIdentity(destBytes) != null },
+            requestPath = { transport.requestPath(destBytes) },
+        )
+        val hint = preseedTargetIdentity(targetHex, transport) ?: transport.pathTable.recallIdentity(destBytes)
+        return router.sendMessage(
+            destinationHash16 = destBytes,
+            content = content,
+            fields = fields,
+            recipientIdentityHint = hint,
+            preferDirectLink = preferDirectLink,
+            allowPropagatedFallback = allowPropagatedFallback,
+            onMessageHashComputed = onHash,
+            onProgress = onProgress,
+        )
+    }
+
+    private fun resolveConversationTargets(conversationId: String, isGroup: Boolean, localHex: String): List<String> =
+        if (isGroup) {
+            contactsDao.listGroupMembers(conversationId, activeOnly = true)
+                .map { it.memberDestHash.lowercase() }
+                .filter { it != localHex.lowercase() }
+        } else {
+            listOf(conversationId.lowercase())
+        }
+
+    private fun appendGroupMessageFields(fields: MutableMap<Int, Any?>, groupId: String) {
+        val group = contactsDao.getGroup(groupId)
+        val members = contactsDao.listGroupMembers(groupId, activeOnly = true)
+        fields.putAll(
+            LxmfGroupCodec.encodeFields(
+                LxmfGroupCodec.GroupEnvelope(
+                    groupIdHex = groupId,
+                    action = LxmfGroupCodec.GroupAction.MESSAGE,
+                    groupName = group?.name.orEmpty(),
+                    members = members.map {
+                        LxmfGroupCodec.GroupMemberDescriptor(it.memberDestHash, it.displayName, it.publicKeyHex.takeIf { pk -> pk.length == 128 })
+                    },
+                ),
+            ),
+        )
+    }
+
+    suspend fun sendSingleMessage(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        msg: MessageRow,
+        propagationLimitKb: Int?,
+    ) {
+        if (SelfNoteConversation.isSelfNote(msg.conversationId)) {
+            messagesDao.updateDeliveryState(msg.messageHash, DeliveryState.DELIVERED)
+            return
+        }
+        if (!inFlightMessages.add(msg.messageHash)) return
+        val trackUpload = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+        try {
+            if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
+            val fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+            val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
+            val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
+            val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
+            val targets = resolveConversationTargets(
+                msg.conversationId,
+                msg.conversationType == ConversationType.GROUP,
+                router.deliveryDestHex,
+            )
+            if (targets.isEmpty()) {
+                messagesDao.updateDeliveryState(msg.messageHash, DeliveryState.SENT_DIRECT)
+                return
+            }
+
+            var anyDelivered = false
+            var anyPropagated = false
+            var anyQueued = false
+            val progressCb: ((Float) -> Unit)? = if (trackUpload) {
+                { p -> RelaisRuntimeState.setUploadProgress(msg.messageHash, p) }
+            } else null
+
+            for (targetHex in targets) {
+                val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(targetHex) }.getOrNull() ?: continue
+                val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, fields, !allowProp, allowProp, progressCb) { wireHash ->
+                    messagesDao.recordWireMessageHash(wireHash, msg.messageHash, targetHex)
+                }
+                Log.i("RelaisOutbound", "TX msg=${msg.messageHash.take(8)} target=${targetHex.take(8)} kind=${msg.messageKind} est=${estBytes}B allowProp=$allowProp -> ${res.outcome}")
+                when (res.outcome) {
+                    LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
+                    LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC -> anyDelivered = true
+                    LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED -> anyPropagated = true
+                    LxmfRouter.DeliveryOutcome.FAILED_NO_PATH,
+                    LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> {
+                        val alreadyReadByPeer = msg.conversationType == ConversationType.DIRECT &&
+                            (messagesDao.getMessage(msg.messageHash)?.peerReadAtMs ?: 0L) > 0L
+                        if (alreadyReadByPeer) {
+                            anyDelivered = true
+                        } else {
+                            anyQueued = true
+                            messagesDao.enqueueOutbound(
+                                PendingOutboundRow(
+                                    queueId = "${msg.messageHash}:$targetHex",
+                                    messageHash = msg.messageHash,
+                                    targetDestHash = targetHex,
+                                    groupId = if (msg.conversationType == ConversationType.GROUP) msg.conversationId else "",
+                                    reason = if (allowProp) "NO_PATH" else "EXCEEDS_PROPAGATION_LIMIT",
+                                    attempts = 1,
+                                    nextRetryMs = System.currentTimeMillis() + NodeMaintenancePolicy.outboundRetryBackoffMs(0),
+                                    createdAtMs = System.currentTimeMillis(),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            val finalState = when {
+                anyQueued && !anyDelivered && !anyPropagated -> DeliveryState.QUEUED_WAITING_ONLINE
+                anyDelivered -> DeliveryState.DELIVERED
+                anyPropagated -> DeliveryState.SENT_RELAY
+                else -> DeliveryState.QUEUED_WAITING_ONLINE
+            }
+            messagesDao.updateDeliveryState(msg.messageHash, finalState)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Log.e("RelaisOutbound", "TX error msg=${msg.messageHash.take(8)}: ${t.message}", t)
+            messagesDao.updateDeliveryState(msg.messageHash, DeliveryState.FAILED)
+        } finally {
+            if (trackUpload) RelaisRuntimeState.clearUploadProgress(msg.messageHash)
+            inFlightMessages.remove(msg.messageHash)
+        }
+    }
+
+    suspend fun flushQueue(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        propagationLimitKb: Int?,
+        targetDestHash: String? = null,
+    ) {
+        val now = System.currentTimeMillis()
+        val (receiptItems, messageItems) = messagesDao.listDueQueueItems(now, targetDestHash)
+            .partition { ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(it.reason) }
+        if (receiptItems.isNotEmpty()) {
+            RelaisReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages) { targetHex, destBytes, fields ->
+                dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = true)
+            }
+        }
+        for (item in messageItems) {
+            val msg = messagesDao.getMessage(item.messageHash)
+            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(item.targetDestHash) }.getOrNull()
+            if (msg == null || destBytes == null || (msg.conversationType == ConversationType.DIRECT && msg.peerReadAtMs > 0L)) {
+                messagesDao.removeQueueItem(item.queueId)
+                continue
+            }
+            if (!inFlightMessages.add(item.messageHash)) continue
+            val trackUpload = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+            try {
+                if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
+                val fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+                val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
+                val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
+                val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
+                val progressCb: ((Float) -> Unit)? = if (trackUpload) {
+                    { p -> RelaisRuntimeState.setUploadProgress(msg.messageHash, p) }
+                } else null
+                val res = dispatchToTarget(router, transport, item.targetDestHash, destBytes, msg.body, fields, !allowProp, allowProp, progressCb) { wireHash ->
+                    messagesDao.recordWireMessageHash(wireHash, msg.messageHash, item.targetDestHash)
+                }
+                Log.i("RelaisOutbound", "RETRY msg=${msg.messageHash.take(8)} target=${item.targetDestHash.take(8)} attempt=${item.attempts + 1} -> ${res.outcome}")
+                if (!OutboundDeliveryPolicy.shouldQueueAfterSendResult(res.outcome, plan)) {
+                    messagesDao.removeQueueItem(item.queueId)
+                    if (messagesDao.countPendingQueueForMessage(msg.messageHash) == 0) {
+                        val state = if (res.outcome == LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED) DeliveryState.SENT_RELAY else DeliveryState.DELIVERED
+                        messagesDao.updateDeliveryState(msg.messageHash, state)
+                    }
+                } else {
+                    val backoff = NodeMaintenancePolicy.outboundRetryBackoffMs(item.attempts)
+                    messagesDao.enqueueOutbound(item.copy(attempts = item.attempts + 1, nextRetryMs = now + backoff))
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.e("RelaisOutbound", "RETRY error msg=${item.messageHash.take(8)}: ${t.message}", t)
+                if (t is IllegalArgumentException) {
+                    messagesDao.removeQueueItem(item.queueId)
+                    messagesDao.updateDeliveryState(item.messageHash, DeliveryState.FAILED)
+                } else {
+                    val backoff = NodeMaintenancePolicy.outboundRetryBackoffMs(item.attempts)
+                    messagesDao.enqueueOutbound(item.copy(attempts = item.attempts + 1, nextRetryMs = now + backoff))
+                }
+            } finally {
+                if (trackUpload) RelaisRuntimeState.clearUploadProgress(msg.messageHash)
+                inFlightMessages.remove(item.messageHash)
+            }
+        }
+    }
+
+    suspend fun sendReaction(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        conversationId: String,
+        isGroup: Boolean,
+        targetHashHex: String,
+        emoji: String,
+        remove: Boolean = false,
+    ) {
+        val reactionFields = LxmfInteractionCodec.encodeReactionFields(targetHashHex, emoji, remove = remove)
+        if (reactionFields.isEmpty()) return
+        val fields = LinkedHashMap<Int, Any?>(reactionFields)
+        fields.putAll(LxmfReadReceiptCodec.encodeCapabilityFields(LxmfConstants.CAP_DEFAULT_MASK))
+        if (isGroup) appendGroupMessageFields(fields, conversationId)
+        for (tHex in resolveConversationTargets(conversationId, isGroup, router.deliveryDestHex)) {
+            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(tHex) }.getOrNull() ?: continue
+            router.sendMessage(destBytes, content = "", fields = fields, recipientIdentityHint = preseedTargetIdentity(tHex, transport), allowPropagatedFallback = true)
+        }
+    }
+
+    suspend fun sendGroupControlEnvelope(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        envelope: LxmfGroupCodec.GroupEnvelope,
+        targetDests: List<String>,
+    ) {
+        val fields = LxmfGroupCodec.encodeFields(envelope)
+        for (tHex in targetDests) {
+            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(tHex) }.getOrNull() ?: continue
+            router.sendMessage(
+                destinationHash16 = destBytes,
+                content = "",
+                fields = fields,
+                recipientIdentityHint = preseedTargetIdentity(tHex, transport),
+                allowPropagatedFallback = true,
+            )
+        }
+    }
+
+    suspend fun sendContactCardDirect(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        recipientDestHash: String,
+        card: LxmfContactCardCodec.ContactCardPayload,
+        localSenderHex: String,
+    ): Boolean {
+        val msgHash = UUID.randomUUID().toString()
+        val meta = """{"dest":"${card.destHashHex}","name":"${card.displayName.replace("\"", "\\\"")}","pk":"${card.publicKeyHex.orEmpty()}","note":"${card.introNote.replace("\"", "\\\"")}"}"""
+        val row = MessageRow(
+            messageHash = msgHash,
+            conversationId = recipientDestHash.lowercase(),
+            conversationType = ConversationType.DIRECT,
+            senderDestHash = localSenderHex,
+            outgoing = true,
+            body = LxmfContactCardCodec.buildFallbackBody(card),
+            messageKind = MessageKind.CONTACT_CARD,
+            deliveryState = DeliveryState.SENDING,
+            metadataJson = meta,
+            timestampMs = System.currentTimeMillis(),
+            readAtMs = System.currentTimeMillis(),
+        )
+        messagesDao.upsertMessage(row)
+        sendSingleMessage(router, transport, row, null)
+        return true
+    }
+
+    suspend fun sendReadReceipt(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        peerDestHash: String,
+        targetMessageHashes: List<String>,
+        readAtMs: Long,
+    ) {
+        RelaisReadReceiptDispatcher.sendReadReceipt(messagesDao, peerDestHash, targetMessageHashes, readAtMs) { targetHex, destBytes, fields ->
+            dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = true)
+        }
+    }
+
+    suspend fun sendLiveTelemetry(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        conversationId: String,
+        isGroup: Boolean,
+        tel: LxmfTelemetryCodec.LocationTelemetry,
+    ) {
+        val fields = LinkedHashMap<Int, Any?>()
+        fields[LxmfConstants.FIELD_TELEMETRY] = LxmfTelemetryCodec.encodeTelemetryField(tel)
+        if (isGroup) appendGroupMessageFields(fields, conversationId)
+        for (tHex in resolveConversationTargets(conversationId, isGroup, router.deliveryDestHex)) {
+            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(tHex) }.getOrNull() ?: continue
+            dispatchToTarget(router, transport, tHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = false)
+        }
+    }
+
+    suspend fun sendTelemetryRequest(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        peerDestHash: String,
+        timebaseSec: Long? = null,
+    ) {
+        val effectiveTimebase = timebaseSec ?: ((System.currentTimeMillis() / 1000L) - 86_400L)
+        val cleanHex = peerDestHash.lowercase()
+        val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(cleanHex) }.getOrNull() ?: return
+        val fields = mapOf(
+            LxmfConstants.FIELD_COMMANDS to LxmfTelemetryCodec.encodeTelemeterRequestCommand(effectiveTimebase, isCollectorRequest = true),
+        )
+        val res = dispatchToTarget(router, transport, cleanHex, destBytes, content = "", fields = fields, preferDirectLink = true, allowPropagatedFallback = false)
+        Log.i("RelaisOutbound", "TX telemetry request to ${peerDestHash.take(8)} (tb=$effectiveTimebase) -> ${res.outcome}")
+    }
+}

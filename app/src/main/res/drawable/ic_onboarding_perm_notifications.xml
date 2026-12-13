@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bell silhouette -->
+    <path
+        android:pathData="M37,59 V47 A17,17 0 0,1 71,47 V59 L76,67 H32 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.4" />
+    <!-- Top cap -->
+    <path
+        android:pathData="M54,26 V30"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.4" />
+    <!-- Cyan clapper -->
+    <path
+        android:pathData="M48,73 A6,6 0 0,0 60,73"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.4" />
+    <!-- Cyan top-right signal wave arcs -->
+    <path
+        android:pathData="M71,31 A12,12 0 0,1 79,40"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:pathData="M76,25 A19,19 0 0,1 86,37"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.0" />
+    <!-- 3 floating mesh dots -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M25.5,43.0 a2.0,2.0 0 1,0 4.0,0 a2.0,2.0 0 1,0 -4.0,0" />
+    <path
+        android:fillColor="#72F2EB"
+        android:pathData="M29.0,75.0 a2.3,2.3 0 1,0 4.6,0 a2.3,2.3 0 1,0 -4.6,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M78.0,73.5 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+</vector>

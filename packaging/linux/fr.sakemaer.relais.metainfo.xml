@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>fr.sakemaer.relais</id>
+  <name>Relais</name>
+  <summary>Encrypted Reticulum, LXMF and LXST mesh messenger</summary>
+  <metadata_license>FSFAP</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Relais is a privacy-first Reticulum Network Stack desktop messenger supporting encrypted direct/propagated LXMF chats, groups, attachments, live telemetry, NomadNet pages, and LXST voice calls.</p>
+  </description>
+  <launchable type="desktop-id">fr.sakemaer.relais.desktop</launchable>
+  <provides>
+    <binary>Relais</binary>
+  </provides>
+  <releases>
+    <release version="0.3.0" date="2026-12-13"/>
+  </releases>
+</component>

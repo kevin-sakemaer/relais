@@ -1,0 +1,29 @@
+# Local environment & signing secrets
+local.properties
+.signing/
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.relaisbackup
+
+# Build & packaging outputs
+.gradle/
+build/
+*/build/
+dist/
+.kotlin/
+*.apk
+*.aab
+*.AppImage
+*.dmg
+*.msi
+
+# IDE, OS & JVM crash logs
+.idea/
+*.iml
+.DS_Store
+replay_pid*.log
+hs_err_pid*.log
+*.log

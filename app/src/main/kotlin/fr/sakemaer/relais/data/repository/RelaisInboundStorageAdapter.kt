@@ -1,0 +1,228 @@
+package fr.sakemaer.relais.data.repository
+
+import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
+import fr.sakemaer.relais.reticulum.media.OggOpusContainer
+import fr.sakemaer.relais.reticulum.media.OpusVoiceNoteCodec
+import fr.sakemaer.relais.data.db.ContactTelemetryDao
+import fr.sakemaer.relais.data.db.ContactTrustState
+import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
+import fr.sakemaer.relais.data.db.ConversationType
+import fr.sakemaer.relais.data.db.DeliveryState
+import fr.sakemaer.relais.data.db.GroupMemberRow
+import fr.sakemaer.relais.data.db.GroupMembershipState
+import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
+import fr.sakemaer.relais.data.db.MessageKind
+import fr.sakemaer.relais.data.db.MessageRow
+import fr.sakemaer.relais.data.db.MessagesAndQueueDao
+import fr.sakemaer.relais.data.db.RelaisDatabase
+import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.features.messaging.domain.usecase.InboundMessageToPersist
+import fr.sakemaer.relais.service.RelaisTypingStateStore
+import fr.sakemaer.relais.features.messaging.domain.usecase.InboundStoragePort
+import fr.sakemaer.relais.features.messaging.domain.usecase.InboundTelemetrySample
+import fr.sakemaer.relais.features.privacy.domain.model.GroupMembershipVerdict
+import fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings
+import fr.sakemaer.relais.features.privacy.domain.model.TrustVerdict
+
+class RelaisInboundStorageAdapter(
+    private val db: RelaisDatabase,
+    private val identityDao: IdentityAndSettingsDao,
+    private val contactsDao: ContactsAndGroupsDao,
+    private val messagesDao: MessagesAndQueueDao,
+    private val telemetryDao: ContactTelemetryDao,
+) : InboundStoragePort {
+
+    override fun getPrivacySettings(): PrivacySettings = identityDao.getPrivacySettings()
+
+    override fun getContactTrust(destHash: String): Pair<TrustVerdict?, String?> {
+        val row = contactsDao.getContact(destHash) ?: return null to null
+        val verdict = when (row.trustState) {
+            ContactTrustState.TRUSTED -> TrustVerdict.TRUSTED
+            ContactTrustState.REQUEST_PENDING -> TrustVerdict.REQUEST_PENDING
+            ContactTrustState.BLOCKED -> TrustVerdict.BLOCKED
+        }
+        return verdict to row.displayName
+    }
+
+    override fun createPendingRequestContact(destHash: String, displayName: String) {
+        contactsDao.upsertContact(
+            destHash = destHash,
+            displayName = displayName,
+            trustState = ContactTrustState.REQUEST_PENDING,
+        )
+    }
+
+    override fun getGroupState(groupIdHex: String, senderDestHash: String): Pair<GroupMembershipVerdict?, Boolean> {
+        val group = contactsDao.getGroup(groupIdHex) ?: return null to false
+        val verdict = when (group.membershipState) {
+            GroupMembershipState.INVITED -> GroupMembershipVerdict.INVITED
+            GroupMembershipState.JOINED -> GroupMembershipVerdict.JOINED
+            GroupMembershipState.LEFT -> GroupMembershipVerdict.LEFT
+        }
+        val members = contactsDao.listGroupMembers(groupIdHex, activeOnly = true)
+        val isMember = members.any { it.memberDestHash.equals(senderDestHash, ignoreCase = true) }
+        return verdict to isMember
+    }
+
+    override fun upsertGroupInvite(
+        groupIdHex: String,
+        groupName: String,
+        invitedByHash: String,
+        members: List<LxmfGroupCodec.GroupMemberDescriptor>,
+    ) {
+        val existing = contactsDao.getGroup(groupIdHex)
+        val targetState = if (existing?.membershipState == GroupMembershipState.JOINED) {
+            GroupMembershipState.JOINED
+        } else {
+            GroupMembershipState.INVITED
+        }
+        contactsDao.upsertGroup(
+            groupId = groupIdHex,
+            name = groupName,
+            membershipState = targetState,
+            invitedByHash = invitedByHash,
+        )
+        contactsDao.upsertGroupMembers(
+            groupId = groupIdHex,
+            members = members.map {
+                GroupMemberRow(
+                    groupId = groupIdHex,
+                    memberDestHash = it.destHashHex,
+                    displayName = it.displayName,
+                    publicKeyHex = it.publicKeyHex.orEmpty(),
+                    active = true,
+                )
+            },
+        )
+    }
+
+    override fun applyGroupMutation(envelope: LxmfGroupCodec.GroupEnvelope, senderDestHash: String) {
+        when (envelope.action) {
+            LxmfGroupCodec.GroupAction.RENAME -> {
+                if (envelope.groupName.isNotBlank()) {
+                    contactsDao.upsertGroup(envelope.groupIdHex, envelope.groupName, GroupMembershipState.JOINED)
+                }
+            }
+            LxmfGroupCodec.GroupAction.MEMBER_ADD -> {
+                contactsDao.upsertGroupMembers(
+                    groupId = envelope.groupIdHex,
+                    members = envelope.members.map {
+                        GroupMemberRow(envelope.groupIdHex, it.destHashHex, it.displayName, it.publicKeyHex.orEmpty(), true)
+                    },
+                )
+            }
+            LxmfGroupCodec.GroupAction.MEMBER_LEAVE -> {
+                contactsDao.setGroupMemberInactive(envelope.groupIdHex, envelope.actorDestHashHex ?: senderDestHash)
+            }
+            else -> Unit
+        }
+    }
+
+    override fun storeInboundReaction(
+        targetHash: String,
+        conversationId: String,
+        senderHash: String,
+        emoji: String,
+        tsMs: Long,
+    ) {
+        messagesDao.upsertReaction(targetHash, conversationId, senderHash, emoji, tsMs)
+    }
+
+    override fun removeInboundReaction(
+        targetHash: String,
+        conversationId: String,
+        senderHash: String,
+        emoji: String,
+    ) {
+        messagesDao.deleteReaction(targetHash, senderHash, emoji)
+    }
+
+    override fun storeInboundMessage(msg: InboundMessageToPersist) {
+        var attPath = ""
+        var attMime = ""
+        var attName = ""
+        var attSize = 0L
+        var durMs = 0L
+        if (!msg.maskMediaForRequest && msg.attachment != null) {
+            attPath = db.vault.attachments.storeBytes(msg.attachment.extension, msg.attachment.bytes).orEmpty()
+            attMime = msg.attachment.mimeType
+            attName = msg.attachment.fileName
+            attSize = msg.attachment.bytes.size.toLong()
+            durMs = msg.attachment.durationMs
+            if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(msg.attachment.bytes)) {
+                durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, msg.attachment.bytes)
+            }
+        }
+        messagesDao.upsertMessage(
+            MessageRow(
+                messageHash = msg.messageHash,
+                conversationId = msg.conversationId,
+                conversationType = if (msg.isGroup) ConversationType.GROUP else ConversationType.DIRECT,
+                senderDestHash = msg.senderDestHash,
+                outgoing = false,
+                body = msg.body,
+                messageKind = MessageKind.fromCode(msg.kind),
+                deliveryState = DeliveryState.RECEIVED,
+                attachmentPath = attPath,
+                attachmentMime = attMime,
+                attachmentName = attName,
+                attachmentSizeBytes = attSize,
+                mediaDurationMs = durMs,
+                metadataJson = msg.metadataJson,
+                replyToHash = msg.replyToHash,
+                replyQuote = msg.replyQuote,
+                timestampMs = msg.timestampMs,
+                readAtMs = 0L,
+            ),
+        )
+    }
+
+    override fun storeInboundTelemetrySample(sample: InboundTelemetrySample) {
+        telemetryDao.upsertSample(
+            sampleId = sample.sampleId,
+            senderDestHash = sample.senderDestHash,
+            metadataJson = sample.metadataJson,
+            timestampMs = sample.timestampMs,
+        )
+    }
+
+    override fun rememberContactPublicKeyIfVerified(destHash: String, publicKeyHex: String) {
+        val existing = contactsDao.getContact(destHash) ?: return
+        if (existing.publicKeyHex.length == 128) return
+        if (!LxmaUriCodec.isPublicKeyMatchingLxmfDest(publicKeyHex, destHash)) return
+        contactsDao.upsertContact(
+            destHash = existing.destHash,
+            displayName = existing.displayName,
+            identityHash = existing.identityHash,
+            publicKeyHex = publicKeyHex,
+            trustState = existing.trustState,
+            avatarPath = existing.avatarPath,
+            verifiedAtMs = existing.verifiedAtMs,
+        )
+    }
+
+    override fun getGroupDisplayName(groupIdHex: String): String? =
+        contactsDao.getGroup(groupIdHex)?.name
+
+    override fun markPeerSupportsReadReceipts(destHash: String) {
+        contactsDao.markSupportsReadReceipts(destHash)
+    }
+
+    override fun markPeerCapabilities(destHash: String, mask: Int) {
+        contactsDao.markPeerCapabilities(destHash, mask)
+    }
+
+    override fun recordInboundReadReceipt(senderDestHash: String, targetMessageHashes: List<String>, readAtMs: Long) {
+        messagesDao.markOutgoingMessagesReadByPeer(senderDestHash, targetMessageHashes, readAtMs)
+    }
+
+    override fun recordInboundTyping(conversationId: String, senderDestHash: String, kind: TypingKind?, ttlMs: Long) {
+        RelaisTypingStateStore.recordTyping(conversationId, senderDestHash, kind, ttlMs)
+    }
+
+    override fun clearInboundTyping(conversationId: String, senderDestHash: String) {
+        RelaisTypingStateStore.clearSenderInConversation(conversationId, senderDestHash)
+    }
+}

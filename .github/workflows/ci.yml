@@ -1,0 +1,53 @@
+name: CI Verification
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (Tests, Architecture & Kover)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify version sync and Linux packaging scripts
+        run: |
+          python3 scripts/extract-release-info.py --check
+          bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh
+
+      - name: Run multi-module tests, architecture invariants & Kover 100%
+        run: |
+          ./gradlew \
+            :relais-core:test \
+            :reticulum-core:test \
+            :relais-shared:desktopTest \
+            :relais-shared:testDebugUnitTest \
+            :android-reticulum-runtime:testDebugUnitTest \
+            :app:testDebugUnitTest \
+            :app:koverVerify \
+            :desktop:test \
+            --no-daemon --console=plain

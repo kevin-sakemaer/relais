@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Mic capsule -->
+    <path
+        android:pathData="M45,35 A9,9 0 0,1 63,35 V51 A9,9 0 0,1 45,51 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.4" />
+    <!-- U-cradle -->
+    <path
+        android:pathData="M37,49 A17,17 0 0,0 71,49"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.4" />
+    <!-- Stem & base -->
+    <path
+        android:pathData="M54,66 V78 M43,78 H65"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.4" />
+    <!-- Cyan sound waves -->
+    <path
+        android:pathData="M29,40 A14,14 0 0,0 29,56"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:pathData="M79,40 A14,14 0 0,1 79,56"
+        android:strokeColor="#72F2EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <!-- 3 floating mesh dots -->
+    <path
+        android:fillColor="#72F2EB"
+        android:pathData="M24.0,30.0 a2.0,2.0 0 1,0 4.0,0 a2.0,2.0 0 1,0 -4.0,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77.5,27.0 a1.8,1.8 0 1,0 3.6,0 a1.8,1.8 0 1,0 -3.6,0" />
+    <path
+        android:fillColor="#72F2EB"
+        android:pathData="M76.0,73.0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

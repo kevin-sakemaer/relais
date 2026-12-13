@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Relais
+Comment=Encrypted Reticulum, LXMF & LXST Messenger
+Exec=Relais %u
+Icon=fr.sakemaer.relais
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+StartupNotify=true
+StartupWMClass=fr-sakemaer-relais-desktop-MainKt
+MimeType=x-scheme-handler/lxma;
