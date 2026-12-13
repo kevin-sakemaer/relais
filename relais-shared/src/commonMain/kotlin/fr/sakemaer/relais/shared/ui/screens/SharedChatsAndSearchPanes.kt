@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -68,6 +70,8 @@ import fr.sakemaer.relais.shared.core.SharedTypingActivity
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.SharedSelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
+import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.Normalizer
 import java.text.SimpleDateFormat
@@ -116,10 +120,10 @@ fun SharedChatsListPane(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onOpenSearch) {
+                    IconButton(onClick = onOpenSearch, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Search, contentDescription = tr("action_search"))
                     }
-                    IconButton(onClick = onNewChat) {
+                    IconButton(onClick = onNewChat, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Add, contentDescription = tr("contacts_new_chat"))
                     }
                 },
@@ -131,7 +135,7 @@ fun SharedChatsListPane(
                 Card(
                     onClick = onOpenRequests,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).handCursor(),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -156,10 +160,10 @@ fun SharedChatsListPane(
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(tr("group_invite_title", invite.name), style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onDeclineGroupInvite(invite.groupId) }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { onDeclineGroupInvite(invite.groupId) }, modifier = Modifier.weight(1f).handCursor()) {
                                 Text(tr("action_delete"))
                             }
-                            Button(onClick = { onAcceptGroupInvite(invite.groupId) }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { onAcceptGroupInvite(invite.groupId) }, modifier = Modifier.weight(1f).handCursor()) {
                                 Text(tr("action_accept"))
                             }
                         }
@@ -191,6 +195,7 @@ fun SharedChatsListPane(
                     if (archivedCount > 0) {
                         item(key = "archived_entry") {
                             ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text(tr("archived_chats_title"), fontWeight = FontWeight.Medium) },
                                 leadingContent = { Icon(Icons.Default.Archive, contentDescription = null) },
                                 trailingContent = {
@@ -202,7 +207,11 @@ fun SharedChatsListPane(
                                         if (archivedUnreadCount > 0) Badge { Text("$archivedUnreadCount") }
                                     }
                                 },
-                                modifier = Modifier.combinedClickable(onClick = onOpenArchived),
+                                modifier = Modifier
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .handCursor()
+                                    .combinedClickable(onClick = onOpenArchived),
                             )
                         }
                     }
@@ -235,7 +244,9 @@ fun SharedConversationRow(
 
     Box {
         ListItem(
-            colors = if (isSelected) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)) else ListItemDefaults.colors(),
+            colors = ListItemDefaults.colors(
+                containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent,
+            ),
             headlineContent = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(item.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -270,14 +281,19 @@ fun SharedConversationRow(
                     }
                 }
             },
-            modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
+            modifier = Modifier
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .handCursor()
+                .onSecondaryClick { menuExpanded = true }
+                .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
         )
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(text = { Text(tr(if (item.isPinned) "conv_action_unpin" else "conv_action_pin")) }, onClick = { menuExpanded = false; onTogglePin() })
-            DropdownMenuItem(text = { Text(tr(if (item.isMuted) "conv_action_unmute" else "conv_action_mute")) }, onClick = { menuExpanded = false; onToggleMute() })
+            DropdownMenuItem(text = { Text(tr(if (item.isPinned) "conv_action_unpin" else "conv_action_pin")) }, onClick = { menuExpanded = false; onTogglePin() }, modifier = Modifier.handCursor())
+            DropdownMenuItem(text = { Text(tr(if (item.isMuted) "conv_action_unmute" else "conv_action_mute")) }, onClick = { menuExpanded = false; onToggleMute() }, modifier = Modifier.handCursor())
             if (!item.isSelfNote) {
-                DropdownMenuItem(text = { Text(tr(if (item.isArchived) "conv_action_unarchive" else "conv_action_archive")) }, onClick = { menuExpanded = false; onToggleArchive() })
-                DropdownMenuItem(text = { Text(tr("action_delete")) }, onClick = { menuExpanded = false; onDelete() })
+                DropdownMenuItem(text = { Text(tr(if (item.isArchived) "conv_action_unarchive" else "conv_action_archive")) }, onClick = { menuExpanded = false; onToggleArchive() }, modifier = Modifier.handCursor())
+                DropdownMenuItem(text = { Text(tr("action_delete")) }, onClick = { menuExpanded = false; onDelete() }, modifier = Modifier.handCursor())
             }
         }
     }
@@ -338,7 +354,7 @@ fun SharedChatsSearchPane(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onClose) {
+                    IconButton(onClick = onClose, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Close, contentDescription = tr("action_close"))
                     }
                 },

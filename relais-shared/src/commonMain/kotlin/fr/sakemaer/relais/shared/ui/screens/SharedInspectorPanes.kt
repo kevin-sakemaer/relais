@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,8 +63,11 @@ import fr.sakemaer.relais.shared.core.SharedGroupMember
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 
 @Composable
@@ -99,7 +101,7 @@ fun SharedContactProfilePane(
             SharedRelaisAvatar(name = contact.displayName, idHint = contact.destHash, size = 72.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(contact.displayName, style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = { showRename = true }) {
+                IconButton(onClick = { showRename = true }, modifier = Modifier.handCursor()) {
                     Icon(Icons.Default.Edit, contentDescription = tr("contact_rename"), modifier = Modifier.size(18.dp))
                 }
             }
@@ -109,29 +111,29 @@ fun SharedContactProfilePane(
                         Text(tr("adv_id_lxmf"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(LxmaUriCodec.formatShortHash(contact.destHash), fontFamily = FontFamily.Monospace)
                     }
-                    IconButton(onClick = onCopyHash) { Icon(Icons.Default.ContentCopy, contentDescription = tr("action_copy")) }
+                    IconButton(onClick = onCopyHash, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, contentDescription = tr("action_copy")) }
                 }
             }
 
-            ListItem(headlineContent = { Text(tr("calls_new_call")) }, leadingContent = { Icon(Icons.Default.Call, null) }, modifier = Modifier.clickable(onClick = onStartCall))
-            ListItem(headlineContent = { Text(tr("contact_view_telemetry")) }, leadingContent = { Icon(Icons.Default.LocationOn, null) }, modifier = Modifier.clickable(onClick = onSeeTelemetry))
-            ListItem(headlineContent = { Text(tr("shared_media_title")) }, leadingContent = { Icon(Icons.Default.PermMedia, null) }, modifier = Modifier.clickable(onClick = onOpenSharedMedia))
+            SharedActionRow(headlineContent = { Text(tr("calls_new_call")) }, leadingContent = { Icon(Icons.Default.Call, null) }, onClick = onStartCall)
+            SharedActionRow(headlineContent = { Text(tr("contact_view_telemetry")) }, leadingContent = { Icon(Icons.Default.LocationOn, null) }, onClick = onSeeTelemetry)
+            SharedActionRow(headlineContent = { Text(tr("shared_media_title")) }, leadingContent = { Icon(Icons.Default.PermMedia, null) }, onClick = onOpenSharedMedia)
             val otherContacts = remember(trustedContacts, contact.destHash) {
                 trustedContacts.filter { !it.destHash.equals(contact.destHash, ignoreCase = true) }
             }
             if (otherContacts.isNotEmpty()) {
-                ListItem(headlineContent = { Text(tr("contact_introduce_to")) }, leadingContent = { Icon(Icons.Default.Share, null) }, modifier = Modifier.clickable { showIntroduce = true })
+                SharedActionRow(headlineContent = { Text(tr("contact_introduce_to")) }, leadingContent = { Icon(Icons.Default.Share, null) }, onClick = { showIntroduce = true })
             }
             HorizontalDivider()
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Default.Block, null, tint = MaterialTheme.colorScheme.error) },
-                modifier = Modifier.clickable(onClick = onBlockContact),
+                onClick = onBlockContact,
             )
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(tr("action_delete"), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                modifier = Modifier.clickable(onClick = onDeleteContact),
+                onClick = onDeleteContact,
             )
         }
     }
@@ -143,11 +145,11 @@ fun SharedContactProfilePane(
             title = { Text(tr("contact_rename")) },
             text = { OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true) },
             confirmButton = {
-                Button(enabled = newName.isNotBlank(), onClick = { showRename = false; onRename(newName.trim()) }) {
+                Button(enabled = newName.isNotBlank(), onClick = { showRename = false; onRename(newName.trim()) }, modifier = Modifier.handCursor(newName.isNotBlank())) {
                     Text(tr("action_save"))
                 }
             },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text(tr("action_cancel")) } },
+            dismissButton = { TextButton(onClick = { showRename = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 
@@ -159,15 +161,15 @@ fun SharedContactProfilePane(
             text = {
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
                     items(candidates, key = { it.destHash }) { target ->
-                        ListItem(
+                        SharedActionRow(
                             headlineContent = { Text(target.displayName) },
                             leadingContent = { SharedRelaisAvatar(name = target.displayName, idHint = target.destHash, size = 34.dp) },
-                            modifier = Modifier.clickable { showIntroduce = false; onIntroducePeer(target) },
+                            onClick = { showIntroduce = false; onIntroducePeer(target) },
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showIntroduce = false }) { Text(tr("action_cancel")) } },
+            confirmButton = { TextButton(onClick = { showIntroduce = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 }
@@ -201,15 +203,15 @@ fun SharedGroupInfoPane(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SharedRelaisAvatar(name = group.name, idHint = group.groupId, size = 56.dp)
                     Text(group.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { showRename = true }) { Icon(Icons.Default.Edit, contentDescription = tr("group_rename")) }
+                    IconButton(onClick = { showRename = true }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Edit, contentDescription = tr("group_rename")) }
                 }
             }
             if (available.isNotEmpty()) {
                 item(key = "add_btn") {
-                    ListItem(
+                    SharedActionRow(
                         headlineContent = { Text(tr("group_add_member")) },
                         leadingContent = { Icon(Icons.Default.GroupAdd, null) },
-                        modifier = Modifier.clickable { showAddMember = true },
+                        onClick = { showAddMember = true },
                     )
                 }
             }
@@ -222,7 +224,7 @@ fun SharedGroupInfoPane(
                     leadingContent = { SharedRelaisAvatar(name = m.displayName.ifBlank { m.memberDestHash }, idHint = m.memberDestHash, size = 38.dp) },
                     trailingContent = {
                         if (!isSelf && !isKnown) {
-                            IconButton(onClick = { onAddMemberToContacts(m) }) {
+                            IconButton(onClick = { onAddMemberToContacts(m) }, modifier = Modifier.handCursor()) {
                                 Icon(Icons.Default.PersonAdd, contentDescription = tr("action_add_contact"))
                             }
                         }
@@ -231,10 +233,10 @@ fun SharedGroupInfoPane(
             }
             item(key = "leave") {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(tr("group_leave"), color = MaterialTheme.colorScheme.error) },
                     leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                    modifier = Modifier.clickable(onClick = onLeaveGroup),
+                    onClick = onLeaveGroup,
                 )
             }
         }
@@ -246,8 +248,8 @@ fun SharedGroupInfoPane(
             onDismissRequest = { showRename = false },
             title = { Text(tr("group_rename")) },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { Button(enabled = name.isNotBlank(), onClick = { showRename = false; onRenameGroup(name.trim()) }) { Text(tr("action_save")) } },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text(tr("action_cancel")) } },
+            confirmButton = { Button(enabled = name.isNotBlank(), onClick = { showRename = false; onRenameGroup(name.trim()) }, modifier = Modifier.handCursor(name.isNotBlank())) { Text(tr("action_save")) } },
+            dismissButton = { TextButton(onClick = { showRename = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 
@@ -258,15 +260,15 @@ fun SharedGroupInfoPane(
             text = {
                 LazyColumn(modifier = Modifier.fillMaxWidth()) {
                     items(available, key = { it.destHash }) { c ->
-                        ListItem(
+                        SharedActionRow(
                             headlineContent = { Text(c.displayName) },
                             leadingContent = { SharedRelaisAvatar(name = c.displayName, idHint = c.destHash, size = 34.dp) },
-                            modifier = Modifier.clickable { showAddMember = false; onAddContactToGroup(c.destHash) },
+                            onClick = { showAddMember = false; onAddContactToGroup(c.destHash) },
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showAddMember = false }) { Text(tr("action_cancel")) } },
+            confirmButton = { TextButton(onClick = { showAddMember = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 }
@@ -310,7 +312,7 @@ fun SharedMediaGalleryPane(
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SharedMediaTab.entries, key = { it.name }) { tab ->
-                    FilterChip(
+                    SharedFilterChip(
                         selected = selectedFilter == tab,
                         onClick = { selectedFilter = tab },
                         label = {
@@ -339,7 +341,7 @@ fun SharedMediaGalleryPane(
                                     bitmap = bmp,
                                     contentDescription = m.attachmentName,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).clickable { onOpenImage(m) },
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).handCursor().clickable { onOpenImage(m) },
                                 )
                             }
                         } else {
@@ -348,7 +350,7 @@ fun SharedMediaGalleryPane(
                                 supportingContent = { Text(formatAttachmentSize(m.attachmentSizeBytes)) },
                                 leadingContent = { Icon(Icons.Default.AttachFile, null) },
                                 trailingContent = {
-                                    IconButton(onClick = { onSaveAttachment(m) }) { Icon(Icons.Default.Download, contentDescription = tr("action_download")) }
+                                    IconButton(onClick = { onSaveAttachment(m) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Download, contentDescription = tr("action_download")) }
                                 },
                             )
                         }

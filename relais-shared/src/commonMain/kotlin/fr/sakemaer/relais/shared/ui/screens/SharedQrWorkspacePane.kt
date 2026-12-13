@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.shared.core.SharedQrCodec
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.theme.tr
 
@@ -85,8 +86,8 @@ fun SharedQrWorkspacePane(
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             TabRow(selectedTabIndex = selectedTab) {
-                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(tr("qr_my_tab")) })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(tr("qr_scan_tab")) })
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(tr("qr_my_tab")) }, modifier = Modifier.handCursor())
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text(tr("qr_scan_tab")) }, modifier = Modifier.handCursor())
             }
 
             if (selectedTab == 0) {
@@ -120,12 +121,12 @@ fun SharedQrWorkspacePane(
                         modifier = Modifier.widthIn(max = SharedLayoutPolicy.QR_CONTENT_MAX_WIDTH_DP.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedButton(onClick = { if (myUri.isNotEmpty()) onCopyUri(myUri) }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { if (myUri.isNotEmpty()) onCopyUri(myUri) }, modifier = Modifier.weight(1f).handCursor()) {
                             Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
                             Text(tr("qr_copy_link"))
                         }
-                        Button(onClick = { if (myUri.isNotEmpty()) onSaveQrPng(myUri) }, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { if (myUri.isNotEmpty()) onSaveQrPng(myUri) }, modifier = Modifier.weight(1f).handCursor()) {
                             Icon(Icons.Default.Save, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
                             Text("PNG")
@@ -155,10 +156,13 @@ fun SharedQrWorkspacePane(
                         ) {
                             Icon(Icons.Default.ImageSearch, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                             Text(tr("qr_point_hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                            Button(onClick = {
-                                val decoded = onPickQrImage()
-                                if (decoded != null) handleDecoded(decoded) else onInvalidQr()
-                            }) {
+                            Button(
+                                onClick = {
+                                    val decoded = onPickQrImage()
+                                    if (decoded != null) handleDecoded(decoded) else onInvalidQr()
+                                },
+                                modifier = Modifier.handCursor(),
+                            ) {
                                 Text("PNG / JPG QR")
                             }
                         }
@@ -175,7 +179,7 @@ fun SharedQrWorkspacePane(
                     if (pastedUri.isNotBlank()) {
                         Button(
                             onClick = { handleDecoded(pastedUri) },
-                            modifier = Modifier.widthIn(max = SharedLayoutPolicy.QR_CONTENT_MAX_WIDTH_DP.dp).fillMaxWidth(),
+                            modifier = Modifier.widthIn(max = SharedLayoutPolicy.QR_CONTENT_MAX_WIDTH_DP.dp).fillMaxWidth().handCursor(),
                         ) {
                             Text(tr("action_add_contact"))
                         }
@@ -199,10 +203,10 @@ fun SharedQrWorkspacePane(
                 }
             },
             confirmButton = {
-                Button(onClick = { pendingScanned = null; onConfirmAddScanned(parsed) }) { Text(tr("action_add_contact")) }
+                Button(onClick = { pendingScanned = null; onConfirmAddScanned(parsed) }, modifier = Modifier.handCursor()) { Text(tr("action_add_contact")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingScanned = null }) { Text(tr("action_cancel")) }
+                TextButton(onClick = { pendingScanned = null }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) }
             },
         )
     }

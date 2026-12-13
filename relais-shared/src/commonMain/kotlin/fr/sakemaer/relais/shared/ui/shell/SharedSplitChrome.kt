@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAnimatedBrandLogo
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 
 @Composable
@@ -62,6 +63,7 @@ fun SharedSplitNavigationRail(
         NavigationRailItem(
             selected = !hasOverlaySelected && selectedTab == SharedMainTab.MESSAGES,
             onClick = { onSelectTab(SharedMainTab.MESSAGES) },
+            modifier = Modifier.handCursor(),
             icon = {
                 BadgedBox(
                     badge = { if (totalUnread > 0) Badge { Text(totalUnread.toString()) } },
@@ -77,6 +79,7 @@ fun SharedSplitNavigationRail(
         NavigationRailItem(
             selected = !hasOverlaySelected && selectedTab == SharedMainTab.CALLS,
             onClick = { onSelectTab(SharedMainTab.CALLS) },
+            modifier = Modifier.handCursor(),
             icon = {
                 BadgedBox(
                     badge = {
@@ -97,6 +100,7 @@ fun SharedSplitNavigationRail(
         NavigationRailItem(
             selected = isQrSelected,
             onClick = onOpenQr,
+            modifier = Modifier.handCursor(),
             icon = {
                 Icon(Icons.Default.QrCodeScanner, contentDescription = tr("contacts_scan_qr"))
             },
@@ -112,7 +116,7 @@ fun SharedSplitNavigationRail(
                     size = 32.dp,
                 )
             },
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(bottom = 8.dp).handCursor(),
         )
     }
 }
@@ -148,7 +152,7 @@ fun SharedSplitEmptyPlaceholder(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            FilledTonalButton(onClick = onPrimaryAction) {
+            FilledTonalButton(onClick = onPrimaryAction, modifier = Modifier.handCursor()) {
                 Text(tr(if (selectedTab == SharedMainTab.MESSAGES) "contacts_new_chat" else "calls_new_call"))
             }
         }

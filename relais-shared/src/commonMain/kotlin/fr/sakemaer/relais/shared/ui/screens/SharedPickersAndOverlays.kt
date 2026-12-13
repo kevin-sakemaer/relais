@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.shared.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,9 +36,11 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.core.SharedConversationItem
 import fr.sakemaer.relais.shared.core.SharedMessageRequest
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.SharedSelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 
 @Composable
@@ -81,25 +81,27 @@ fun SharedContactsPickerPane(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
             if (!forCallOnly) {
                 item(key = "new_group") {
-                    ListItem(headlineContent = { Text(tr("contacts_new_group")) }, leadingContent = { Icon(Icons.Default.GroupAdd, null) }, modifier = Modifier.clickable(onClick = onNewGroup))
+                    SharedActionRow(headlineContent = { Text(tr("contacts_new_group")) }, leadingContent = { Icon(Icons.Default.GroupAdd, null) }, onClick = onNewGroup, modifier = rowMod)
                 }
                 item(key = "scan_qr") {
-                    ListItem(headlineContent = { Text(tr("contacts_scan_qr")) }, leadingContent = { Icon(Icons.Default.QrCodeScanner, null) }, modifier = Modifier.clickable(onClick = onScanQr))
+                    SharedActionRow(headlineContent = { Text(tr("contacts_scan_qr")) }, leadingContent = { Icon(Icons.Default.QrCodeScanner, null) }, onClick = onScanQr, modifier = rowMod)
                 }
                 item(key = "my_qr") {
-                    ListItem(headlineContent = { Text(tr("contacts_my_qr")) }, leadingContent = { Icon(Icons.Default.QrCode, null) }, modifier = Modifier.clickable(onClick = onShowMyQr))
+                    SharedActionRow(headlineContent = { Text(tr("contacts_my_qr")) }, leadingContent = { Icon(Icons.Default.QrCode, null) }, onClick = onShowMyQr, modifier = rowMod)
                 }
                 item(key = "div") { HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp)) }
             }
             if (onSelectSelfNote != null && (query.isBlank() || selfTitle.lowercase().contains(query.trim().lowercase()))) {
                 item(key = "self_note") {
-                    ListItem(
+                    SharedActionRow(
                         headlineContent = { Text(selfTitle) },
                         supportingContent = { Text(tr("self_note_subtitle")) },
                         leadingContent = { SharedSelfNoteAvatar(size = 40.dp) },
-                        modifier = Modifier.clickable(onClick = onSelectSelfNote),
+                        onClick = onSelectSelfNote,
+                        modifier = rowMod,
                     )
                 }
             }
@@ -109,10 +111,11 @@ fun SharedContactsPickerPane(
                 }
             } else {
                 items(filtered, key = { it.destHash }) { contact ->
-                    ListItem(
+                    SharedActionRow(
                         headlineContent = { Text(contact.displayName) },
                         leadingContent = { SharedRelaisAvatar(name = contact.displayName, idHint = contact.destHash) },
-                        modifier = Modifier.clickable { onSelectContact(contact) },
+                        onClick = { onSelectContact(contact) },
+                        modifier = rowMod,
                     )
                 }
             }
@@ -139,10 +142,11 @@ fun SharedCreateGroupPane(
             )
         },
         bottomBar = {
+            val canCreate = groupName.isNotBlank() && selected.isNotEmpty()
             Button(
-                enabled = groupName.isNotBlank() && selected.isNotEmpty(),
+                enabled = canCreate,
                 onClick = { onCreateGroup(groupName.trim(), selected.toList()) },
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp).handCursor(canCreate),
             ) {
                 Text(tr("group_create_btn"))
             }
@@ -160,16 +164,18 @@ fun SharedCreateGroupPane(
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(trustedContacts, key = { it.destHash }) { contact ->
                     val checked = contact.destHash in selected
-                    ListItem(
+                    SharedActionRow(
                         headlineContent = { Text(contact.displayName) },
                         leadingContent = { SharedRelaisAvatar(name = contact.displayName, idHint = contact.destHash) },
                         trailingContent = {
                             Checkbox(
                                 checked = checked,
                                 onCheckedChange = { ok -> selected = if (ok) selected + contact.destHash else selected - contact.destHash },
+                                modifier = Modifier.handCursor(),
                             )
                         },
-                        modifier = Modifier.clickable { selected = if (checked) selected - contact.destHash else selected + contact.destHash },
+                        onClick = { selected = if (checked) selected - contact.destHash else selected + contact.destHash },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -208,9 +214,9 @@ fun SharedMessageRequestsPane(
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TextButton(onClick = { onBlock(req.contact.destHash) }) { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) }
-                                OutlinedButton(onClick = { onDelete(req.contact.destHash) }, modifier = Modifier.weight(1f)) { Text(tr("action_delete")) }
-                                Button(onClick = { onAccept(req.contact.destHash) }, modifier = Modifier.weight(1f)) { Text(tr("action_accept")) }
+                                TextButton(onClick = { onBlock(req.contact.destHash) }, modifier = Modifier.handCursor()) { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) }
+                                OutlinedButton(onClick = { onDelete(req.contact.destHash) }, modifier = Modifier.weight(1f).handCursor()) { Text(tr("action_delete")) }
+                                Button(onClick = { onAccept(req.contact.destHash) }, modifier = Modifier.weight(1f).handCursor()) { Text(tr("action_accept")) }
                             }
                         }
                     }

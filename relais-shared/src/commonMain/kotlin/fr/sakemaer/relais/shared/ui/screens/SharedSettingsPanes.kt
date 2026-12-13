@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.shared.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +29,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +56,10 @@ import fr.sakemaer.relais.shared.core.SharedAppSettings
 import fr.sakemaer.relais.shared.core.SharedCatalogData
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedContact
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
 import fr.sakemaer.relais.shared.ui.theme.LocalSharedLanguageTag
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
@@ -102,17 +103,17 @@ fun SharedSettingsWorkspace(
             ListItem(
                 headlineContent = { Text(tr("privacy_unknown_messages")) },
                 supportingContent = { Text(tr("privacy_unknown_messages_sub")) },
-                trailingContent = { Switch(checked = settings.privacy.allowUnknownMessages, onCheckedChange = onToggleUnknownMessages) },
+                trailingContent = { Switch(checked = settings.privacy.allowUnknownMessages, onCheckedChange = onToggleUnknownMessages, modifier = Modifier.handCursor()) },
             )
             ListItem(
                 headlineContent = { Text(tr("privacy_unknown_calls")) },
                 supportingContent = { Text(tr("privacy_unknown_calls_sub")) },
-                trailingContent = { Switch(checked = settings.privacy.allowUnknownCalls, onCheckedChange = onToggleUnknownCalls) },
+                trailingContent = { Switch(checked = settings.privacy.allowUnknownCalls, onCheckedChange = onToggleUnknownCalls, modifier = Modifier.handCursor()) },
             )
             ListItem(
                 headlineContent = { Text(tr("privacy_typing_indicators")) },
                 supportingContent = { Text(tr("privacy_typing_indicators_sub")) },
-                trailingContent = { Switch(checked = settings.privacy.typingIndicatorsEnabled, onCheckedChange = onToggleTyping) },
+                trailingContent = { Switch(checked = settings.privacy.typingIndicatorsEnabled, onCheckedChange = onToggleTyping, modifier = Modifier.handCursor()) },
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             Text(tr("privacy_blocked_title"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
@@ -122,7 +123,7 @@ fun SharedSettingsWorkspace(
                 blockedContacts.forEach { c ->
                     ListItem(
                         headlineContent = { Text(c.displayName) },
-                        trailingContent = { TextButton(onClick = { onUnblockContact(c.destHash) }) { Text(tr("privacy_unblock")) } },
+                        trailingContent = { TextButton(onClick = { onUnblockContact(c.destHash) }, modifier = Modifier.handCursor()) { Text(tr("privacy_unblock")) } },
                     )
                 }
             }
@@ -187,7 +188,11 @@ private fun SettingsMainPane(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(enabled = nameDraft.isNotBlank() && nameDraft.trim() != settings.displayName, onClick = { onSaveDisplayName(nameDraft.trim()) }) {
+                Button(
+                    enabled = nameDraft.isNotBlank() && nameDraft.trim() != settings.displayName,
+                    onClick = { onSaveDisplayName(nameDraft.trim()) },
+                    modifier = Modifier.handCursor(nameDraft.isNotBlank() && nameDraft.trim() != settings.displayName),
+                ) {
                     Text(tr("action_save"))
                 }
             }
@@ -197,8 +202,8 @@ private fun SettingsMainPane(
                         Text(tr("adv_id_lxmf"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(lxmfDestHex, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     }
-                    IconButton(onClick = { onCopyAddress(lxmfDestHex) }) { Icon(Icons.Default.ContentCopy, tr("action_copy")) }
-                    IconButton(onClick = onOpenMyQr) { Icon(Icons.Default.QrCode2, tr("contacts_my_qr")) }
+                    IconButton(onClick = { onCopyAddress(lxmfDestHex) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, tr("action_copy")) }
+                    IconButton(onClick = onOpenMyQr, modifier = Modifier.handCursor()) { Icon(Icons.Default.QrCode2, tr("contacts_my_qr")) }
                 }
             }
             Text(tr("settings_appearance"), style = MaterialTheme.typography.titleSmall)
@@ -209,7 +214,7 @@ private fun SettingsMainPane(
                         SharedThemeMode.LIGHT -> "theme_light"
                         SharedThemeMode.DARK -> "theme_dark"
                     }
-                    FilterChip(
+                    SharedFilterChip(
                         selected = currentTheme == mode,
                         onClick = { onChangeTheme(mode) },
                         label = { Text(tr(labelKey)) },
@@ -218,11 +223,11 @@ private fun SettingsMainPane(
                 }
             }
             HorizontalDivider()
-            ListItem(headlineContent = { Text(tr("settings_privacy")) }, leadingContent = { Icon(Icons.Default.Security, null) }, modifier = Modifier.clickable(onClick = onOpenPrivacy))
-            ListItem(headlineContent = { Text(tr("settings_backup")) }, leadingContent = { Icon(Icons.Default.Save, null) }, modifier = Modifier.clickable(onClick = onOpenBackup))
-            ListItem(headlineContent = { Text(tr("settings_advanced")) }, leadingContent = { Icon(Icons.Default.Build, null) }, modifier = Modifier.clickable(onClick = onOpenAdvanced))
-            ListItem(headlineContent = { Text(tr("settings_licenses")) }, leadingContent = { Icon(Icons.Default.Info, null) }, modifier = Modifier.clickable(onClick = onOpenLicenses))
-            ListItem(headlineContent = { Text(tr("settings_changelog")) }, supportingContent = { Text("v${SharedConstants.APP_VERSION}") }, leadingContent = { Icon(Icons.Default.History, null) }, modifier = Modifier.clickable(onClick = onOpenChangelog))
+            SharedActionRow(headlineContent = { Text(tr("settings_privacy")) }, leadingContent = { Icon(Icons.Default.Security, null) }, onClick = onOpenPrivacy)
+            SharedActionRow(headlineContent = { Text(tr("settings_backup")) }, leadingContent = { Icon(Icons.Default.Save, null) }, onClick = onOpenBackup)
+            SharedActionRow(headlineContent = { Text(tr("settings_advanced")) }, leadingContent = { Icon(Icons.Default.Build, null) }, onClick = onOpenAdvanced)
+            SharedActionRow(headlineContent = { Text(tr("settings_licenses")) }, leadingContent = { Icon(Icons.Default.Info, null) }, onClick = onOpenLicenses)
+            SharedActionRow(headlineContent = { Text(tr("settings_changelog")) }, supportingContent = { Text("v${SharedConstants.APP_VERSION}") }, leadingContent = { Icon(Icons.Default.History, null) }, onClick = onOpenChangelog)
         }
     }
 }
@@ -239,12 +244,12 @@ private fun BackupSubPane(
     SettingsSubScaffold(tr("settings_backup"), onBack) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(tr("settings_backup_sub"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { askExportPass = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { askExportPass = true }, modifier = Modifier.fillMaxWidth().handCursor()) {
                 Icon(Icons.Default.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(tr("backup_export"))
             }
-            OutlinedButton(onClick = { askImportPass = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { askImportPass = true }, modifier = Modifier.fillMaxWidth().handCursor()) {
                 Icon(Icons.Default.UploadFile, null, Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(tr("backup_import"))
@@ -274,9 +279,10 @@ private fun BackupSubPane(
                         askExportPass = false; askImportPass = false
                         if (isExport) onExportBackup(pass) else onImportBackup(pass)
                     },
+                    modifier = Modifier.handCursor(pass.length >= 4),
                 ) { Text(tr("action_continue")) }
             },
-            dismissButton = { TextButton(onClick = { askExportPass = false; askImportPass = false }) { Text(tr("action_cancel")) } },
+            dismissButton = { TextButton(onClick = { askExportPass = false; askImportPass = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 }
@@ -288,7 +294,7 @@ private fun SettingsSubScaffold(title: String, onBack: () -> Unit, content: @Com
         topBar = {
             TopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
+                navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
             )
         },
     ) { innerPadding ->
