@@ -93,12 +93,15 @@ class NodeMaintenanceAndDeliveryTest {
         assertTrue(engine.contains("backupPropagationNodesProvider ="))
         assertTrue(engine.contains("driversManager.onTcpConnected ="))
         assertTrue(engine.contains("NodeMaintenancePolicy.shouldSyncPropagation("))
+        assertTrue(engine.contains("syncWithAutoFailover("))
+        val selectorSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisPropagationNodeSelector.kt").readText()
+        assertTrue(selectorSrc.contains("PropagationNodeSelectionPolicy"))
 
         assertTrue(service.contains("networkSwitched"))
         assertTrue(service.contains("onConnectivityLost()"))
 
         assertTrue(gradle.contains("version.properties"))
-        assertTrue(versionProps.contains("versionCode=46"))
-        assertTrue(versionProps.contains("versionName=0.3.11"))
+        assertTrue(versionProps.contains("versionCode=47"))
+        assertTrue(versionProps.contains("versionName=0.3.12"))
     }
 }

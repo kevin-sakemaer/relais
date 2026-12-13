@@ -6,9 +6,12 @@ import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
 import fr.sakemaer.relais.data.db.NetworkAndCallsDao
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
 import fr.sakemaer.relais.features.messaging.domain.usecase.OutboundDeliveryPolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy.PropagationNodeCandidate
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
+import fr.sakemaer.relais.reticulum.lxmf.PropagationSyncClient
 import fr.sakemaer.relais.reticulum.rns.DestinationStampStore
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +25,10 @@ internal class RelaisPropagationNodeSelector(
     private val identityDao: IdentityAndSettingsDao,
     private val networkDao: NetworkAndCallsDao,
 ) {
+    private val failoverLock = Any()
+    private val consecutiveFailures = HashMap<String, Int>()
+    private val failedCooldownUntilMs = HashMap<String, Long>()
+    private val lastPathRequestedMs = HashMap<String, Long>()
     fun createStampStore(): DestinationStampStore = object : DestinationStampStore {
         override fun loadStamp(destHashHex: String): ByteArray? {
             val raw = identityDao.getSetting("rns_dst_stamp_${destHashHex.lowercase()}")
@@ -110,15 +117,40 @@ internal class RelaisPropagationNodeSelector(
     }
 
     fun configure(router: LxmfRouter, transport: RnsTransport, scope: CoroutineScope? = null) {
-        val saved = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
-        if (saved.length == 32) {
-            val bytes = RelaisCryptoPrimitives.hexToBytes(saved)
+        maybeAutoSelect(router, transport, scope)
+    }
+
+    fun maybeAutoSelect(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        scope: CoroutineScope? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val mode = PropagationNodeSelectionPolicy.normalizeMode(
+            identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, PropagationNodeSelectionPolicy.MODE_AUTO),
+        )
+        val manualHex = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
+        val currentAutoHex = router.propagationNodeDestHash?.let { RelaisCryptoPrimitives.toHexLower(it) }
+        val announces = networkDao.listAnnounces(200).filter { it.aspect == "lxmf.propagation" }
+        val candidates = announces.map { PropagationNodeCandidate(it.destHash, it.hops, it.lastSeenMs) }
+        val cooldownSnapshot = synchronized(failoverLock) { HashMap(failedCooldownUntilMs) }
+        val chosen = PropagationNodeSelectionPolicy.resolveActiveNodeHex(
+            mode = mode,
+            manualNodeHex = manualHex,
+            currentAutoHex = currentAutoHex,
+            candidates = candidates,
+            failedCooldownUntilMs = cooldownSnapshot,
+            nowMs = nowMs,
+        )
+        if (chosen != null) {
+            val bytes = RelaisCryptoPrimitives.hexToBytes(chosen)
             router.propagationNodeDestHash = bytes
-            rememberAnnouncedKey(saved, bytes, transport)
-            val limitKb = resolveLimitKb(saved, bytes, transport)
+            val pkHex = announces.firstOrNull { it.destHash.equals(chosen, ignoreCase = true) }?.publicKeyHex
+            rememberAnnouncedKey(chosen, bytes, transport, pkHex)
+            val limitKb = resolveLimitKb(chosen, bytes, transport)
             RelaisRuntimeState.update {
                 it.copy(
-                    activePropagationHex = saved.lowercase(),
+                    activePropagationHex = chosen,
                     propagationLimitKb = limitKb,
                 )
             }
@@ -127,49 +159,92 @@ internal class RelaisPropagationNodeSelector(
                         transport.pathTable.recallPropagationStampCostExact(bytes) == null
                     )
             ) {
-                scope.launch { runCatching { transport.requestPath(bytes) } }
+                val shouldRequest = synchronized(failoverLock) {
+                    val prev = lastPathRequestedMs[chosen] ?: 0L
+                    if (nowMs - prev >= PATH_REQUEST_COOLDOWN_MS) {
+                        lastPathRequestedMs[chosen] = nowMs
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (shouldRequest) {
+                    scope.launch { runCatching { transport.requestPath(bytes) } }
+                }
             }
+        } else if (mode == PropagationNodeSelectionPolicy.MODE_MANUAL) {
+            router.propagationNodeDestHash = null
+            RelaisRuntimeState.update { it.copy(activePropagationHex = "") }
         }
     }
 
-    fun maybeAutoSelect(router: LxmfRouter, transport: RnsTransport, scope: CoroutineScope? = null) {
-        val mode = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, "auto")
-        if (mode == "manual") {
-            val manual = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
-            if (manual.length == 32) {
-                val bytes = RelaisCryptoPrimitives.hexToBytes(manual)
-                router.propagationNodeDestHash = bytes
-                rememberAnnouncedKey(manual, bytes, transport)
-                val limitKb = resolveLimitKb(manual, bytes, transport)
-                RelaisRuntimeState.update {
-                    it.copy(
-                        activePropagationHex = manual.lowercase(),
-                        propagationLimitKb = limitKb,
-                    )
-                }
-                if (scope != null && (
-                        transport.pathTable.recallPropagationTransferLimitKb(bytes) == null ||
-                            transport.pathTable.recallPropagationStampCostExact(bytes) == null
-                        )
-                ) {
-                    scope.launch { runCatching { transport.requestPath(bytes) } }
-                }
-                return
+    fun resetFailoverState() = synchronized(failoverLock) {
+        consecutiveFailures.clear()
+        failedCooldownUntilMs.clear()
+        lastPathRequestedMs.clear()
+    }
+
+    fun recordSyncOutcome(
+        pnHex: String,
+        success: Boolean,
+        router: LxmfRouter,
+        transport: RnsTransport,
+        scope: CoroutineScope?,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val clean = PropagationNodeSelectionPolicy.normalizeNodeHex(pnHex) ?: return false
+        if (success) {
+            synchronized(failoverLock) {
+                consecutiveFailures.remove(clean)
+                failedCooldownUntilMs.remove(clean)
+            }
+            return false
+        }
+        val mode = PropagationNodeSelectionPolicy.normalizeMode(
+            identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, PropagationNodeSelectionPolicy.MODE_AUTO),
+        )
+        val shouldSwitch = synchronized(failoverLock) {
+            val count = (consecutiveFailures[clean] ?: 0) + 1
+            if (PropagationNodeSelectionPolicy.shouldFailoverAfterFailure(mode, count)) {
+                failedCooldownUntilMs[clean] = PropagationNodeSelectionPolicy.nextCooldownUntilMs(nowMs)
+                consecutiveFailures.remove(clean)
+                true
+            } else {
+                consecutiveFailures[clean] = count
+                false
             }
         }
-        val best = networkDao.listAnnounces(100)
-            .filter { it.aspect == "lxmf.propagation" }
-            .minByOrNull { it.hops } ?: return
-        val bytes = RelaisCryptoPrimitives.hexToBytes(best.destHash)
-        router.propagationNodeDestHash = bytes
-        rememberAnnouncedKey(best.destHash, bytes, transport, best.publicKeyHex)
-        val limitKb = resolveLimitKb(best.destHash, bytes, transport)
-        RelaisRuntimeState.update {
-            it.copy(
-                activePropagationHex = best.destHash.lowercase(),
-                propagationLimitKb = limitKb,
-            )
+        if (!shouldSwitch) return false
+        maybeAutoSelect(router, transport, scope, nowMs)
+        val next = router.propagationNodeDestHash?.let { RelaisCryptoPrimitives.toHexLower(it) }
+        return next != null && next != clean
+    }
+
+    suspend fun syncWithAutoFailover(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        scope: CoroutineScope,
+        resolveLimitKb: () -> Int,
+        onLog: (String) -> Unit,
+    ): PropagationSyncClient.SyncOutcome? {
+        if (router.propagationNodeDestHash == null) {
+            maybeAutoSelect(router, transport, scope)
         }
+        val initialPn = router.propagationNodeDestHash ?: return null
+        val client = PropagationSyncClient(router)
+        val firstHex = RelaisCryptoPrimitives.toHexLower(initialPn)
+        val firstRes = runCatching { client.syncMessages(initialPn, maxTransferKb = resolveLimitKb()) }.getOrNull()
+        onLog("Propagation sync ok=${firstRes?.success} fetched=${firstRes?.fetchedCount ?: 0} err=${firstRes?.error}")
+        val switched = recordSyncOutcome(firstHex, firstRes?.success == true, router, transport, scope)
+        if (firstRes?.success != true && switched) {
+            val nextPn = router.propagationNodeDestHash ?: return firstRes
+            val nextHex = RelaisCryptoPrimitives.toHexLower(nextPn)
+            val retryRes = runCatching { client.syncMessages(nextPn, maxTransferKb = resolveLimitKb()) }.getOrNull()
+            onLog("Propagation failover sync ok=${retryRes?.success} fetched=${retryRes?.fetchedCount ?: 0} err=${retryRes?.error}")
+            recordSyncOutcome(nextHex, retryRes?.success == true, router, transport, scope)
+            return retryRes
+        }
+        return firstRes
     }
 
     private fun resolveLimitKb(
@@ -187,6 +262,7 @@ internal class RelaisPropagationNodeSelector(
 
     companion object {
         private const val KEY_PROPAGATION_LIMIT_KB = "propagation_limit_kb"
+        private const val PATH_REQUEST_COOLDOWN_MS = 60_000L
     }
 
     fun resolveBackupNodes(router: LxmfRouter, transport: RnsTransport): List<ByteArray> {

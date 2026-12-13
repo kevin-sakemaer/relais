@@ -2,6 +2,46 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.25",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Tablet & Desktop Multi-Pane Layout",
+            fr = "Interface Tablette & Bureau multi-colonnes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a Signal-inspired multi-pane layout on wide screens (840dp+): left Messages/Calls rail, middle conversation or call list, main conversation pane, and side contact/group inspector panel on 1100dp+ displays.",
+                fr = "Ajout d’un affichage multi-colonnes inspiré de Signal sur grands écrans (840dp+) : barre Messages/Appels à gauche, liste des discussions ou appels, fil principal et panneau latéral Contact/Groupe sur écrans 1100dp+.",
+            ),
+            SharedLocalizedText(
+                en = "Integrated active and incoming voice calls directly into the detail pane with a live return-to-call banner when switching back to chats.",
+                fr = "Intégration des appels vocaux actifs et entrants dans le panneau principal avec bandeau d’appel en cours pour revenir à l’appel à tout moment.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.24",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Compact Live Location Header & Group Stop Card",
+            fr = "Indicateur de position épuré & arrêt sur les groupes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced the full-width active live-location banner in conversations with the same green location icon next to the contact or group name in the top bar.",
+                fr = "Remplacement du bandeau plein écran de position en direct dans les discussions par l’icône verte à côté du nom du contact ou du groupe dans la barre supérieure.",
+            ),
+            SharedLocalizedText(
+                en = "Unified live-location stop management inside Contact Details and Group Info.",
+                fr = "Centralisation de la carte d’arrêt du partage en direct dans la fiche contact et les infos du groupe.",
+            ),
+            SharedLocalizedText(
+                en = "Fixed intermittent blank or slow Contact Details opening (instant initial display while decrypting telemetry in the background, and race-free screen selection during back transitions).",
+                fr = "Correction de l’écran vide ou lent à l’ouverture de la fiche contact (affichage instantané pendant le déchiffrement de la télémétrie et sélection sans conflit lors des transitions retour).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.23",
         date = "2026-12-13",
         title = SharedLocalizedText(

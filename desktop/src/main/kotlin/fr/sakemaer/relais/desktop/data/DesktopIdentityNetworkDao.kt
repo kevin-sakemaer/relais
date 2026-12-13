@@ -2,6 +2,7 @@ package fr.sakemaer.relais.desktop.data
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
@@ -121,6 +122,7 @@ class DesktopIdentityNetworkDao(
             displayName = row?.displayName.orEmpty(),
             themeModeCode = theme,
             defaultCallProfile = profile,
+            propagationMode = PropagationNodeSelectionPolicy.normalizeMode(getSetting("propagation_mode")),
             selectedPropagationNodeHex = getSetting("selected_propagation_node").orEmpty(),
             privacy = SharedPrivacySettings(
                 allowUnknownMessages = getSetting("allow_unknown_messages") == "1",
