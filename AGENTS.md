@@ -50,9 +50,18 @@ Applies to all modules in this repository (`:relais-core`, `:reticulum-core`, `:
 - **Branch & Tag Protection (`Rulesets`)**: `main` is protected against direct pushes, force-pushes, and deletion; published release tags (`v*`) are immutable.
 - **Standard Contribution Flow**:
   1. Branch from up-to-date `main` using a short-lived descriptive branch (`feat/...`, `fix/...`, `refactor/...`, `chore/...`, `docs/...`).
-  2. Verify locally before pushing: `python3 scripts/extract-release-info.py --check` + full multi-module Gradle tests & Kover 100% (`:app:koverVerify`).
+  2. **Verify everything locally BEFORE pushing** (never rely on CI as a first check):
+     - `python3 scripts/extract-release-info.py --check`
+     - `python3 scripts/build-and-verify-site.py --verify`
+     - `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh`
+     - Full multi-module Gradle suite (`:relais-core:test`, `:reticulum-core:test`, `:relais-shared:desktopTest`, `:relais-shared:testDebugUnitTest`, `:android-reticulum-runtime:testDebugUnitTest`, `:app:testDebugUnitTest`, `:app:koverVerify`, `:desktop:test`).
   3. Commit using **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `ci:`, `docs:`, `chore:`).
-  4. Open a Pull Request (`gh pr create`), wait for the required CI check `Verify (Tests, Architecture & Kover)` (`gh pr checks --watch`), and merge via **Squash & Merge** (`gh pr merge --squash --delete-branch`).
+  4. Open a Pull Request (`gh pr create`) using `.github/pull_request_template.md` populated with concrete verification evidence, wait for the required CI check `Verify (Tests, Architecture & Kover)` (`gh pr checks --watch`), and merge via **Squash & Merge** (`gh pr merge --squash --delete-branch`).
+- **PR Verification Evidence (Mandatory)**: every Pull Request description MUST contain concrete, reproducible proof of what was tested and verified (never generic claims like "tested locally") before merge:
+  - **Exact commands & observed results**: list the local commands actually executed and their real pass outputs/task counts (unit/architecture tests, `:app:koverVerify`, release metadata/SEO/shell checks, and repeated `--rerun-tasks` stress runs for concurrency or timing fixes).
+  - **Bugfix / UI / Web / Release proof**: cite the anti-regression test name(s) and what they verify for bugfixes; attach or reference anonymized screenshots / layout captures (desktop/mobile, light/dark), SEO audit output, or device smoke verification (`aapt2` metadata, `apksigner` cert `CN=Relais`, live PID / clean `logcat`) when UI, web, or release behavior is affected.
+  - **Existing Tests (Iron Rule)**: explicitly state whether any existing test was modified, and justify every modification (contract change vs proven test bug).
+  - **Privacy & Accuracy**: cite only checks and outputs observed directly in this workspace after the final edit, and confirm all pasted outputs/screenshots are scrubbed of personal Reticulum hashes, real IPs, GPS coordinates, secrets, and local filesystem paths.
 - **Automated Multi-Platform Releases**: when a merged PR on `main` introduces an untagged `versionName`, `.github/workflows/release.yml` MUST re-run `.github/workflows/ci.yml` (`Verify (Tests, Architecture & Kover)`) before building Android signed APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`) + `SHA256SUMS.txt`, and only creates `v<version>` + the GitHub Release after all checks and builds pass.
 - **Documentation Language**: all repository Markdown files (`*.md`) MUST be written in English.
 - **Public-Repo Privacy**: never commit `.signing/`, `local.properties`, backups (`*.relaisbackup`), real IPs/VPS hostnames, personal Reticulum hashes, real GPS coordinates, or local filesystem paths.

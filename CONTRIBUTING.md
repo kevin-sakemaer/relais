@@ -99,18 +99,29 @@ The `main` branch is protected by **GitHub Rulesets**: direct pushes, force-push
    git checkout main && git pull --ff-only
    git checkout -b feat/my-feature
    ```
-2. Verify locally: full Gradle suite + `:app:koverVerify` + `extract-release-info.py --check` + `build-and-verify-site.py --verify`.
+2. **Verify everything locally BEFORE pushing** (never push unverified changes hoping CI will catch issues): run the complete multi-module Gradle suite (`:app:koverVerify` included), `python3 scripts/extract-release-info.py --check`, `python3 scripts/build-and-verify-site.py --verify`, and `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh`.
 3. Commit using **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:`, `chore:`).
-4. Push and open a Pull Request:
+4. Push and open a Pull Request filled out using [.github/pull_request_template.md](.github/pull_request_template.md) with concrete verification proof, then watch CI:
    ```bash
    git push -u origin feat/my-feature
    gh pr create
    gh pr checks --watch
    ```
-5. Once CI passes, merge via **Squash & Merge**:
+5. Once `Verify (Tests, Architecture & Kover)` passes, merge via **Squash & Merge**:
    ```bash
    gh pr merge --squash --delete-branch
    ```
+
+### Pull Request Description & Verification Proof
+
+Every Pull Request MUST document **reproducible evidence** proving the change works before it is merged into `main` (avoid vague statements like `"tested locally"`):
+
+- **Summary & Scope**: concise bullet list of what changed and why.
+- **Exact Commands & Observed Results**: paste the exact local commands executed *after your final edit* along with their real pass results (test suites, `:app:koverVerify`, `extract-release-info.py --check`, `build-and-verify-site.py --verify`, packaging script checks).
+- **Bugfixes & Concurrency Fixes**: name the anti-regression test(s) added, explain what fails without the fix, and include repeated `--rerun-tasks` stress-run results for async or timing changes.
+- **UI, Landing Page & Release Changes**: include anonymized screenshots (light/dark, desktop/mobile where applicable), automated SEO/layout audit output, or release smoke output (`aapt2` metadata, `apksigner` certificate `CN=Relais`, live launch/logcat verification).
+- **Existing Tests (Iron Rule)**: state explicitly if no existing test was modified, or justify each modified test (contract change vs proven test bug).
+- **Privacy Check**: ensure all pasted logs, command outputs, and screenshots contain zero secrets, personal Reticulum hashes, real IPs/hostnames, GPS coordinates, or local filesystem paths.
 
 ---
 
