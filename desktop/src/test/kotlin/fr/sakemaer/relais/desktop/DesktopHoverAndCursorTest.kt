@@ -7,6 +7,7 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -344,9 +345,13 @@ class DesktopHoverAndCursorTest {
         val composerSrc = File(appMessaging, "ComposerBar.kt").readText()
         assertTrue(desktopOutboundSrc.contains("formatSharedReplyPreview("))
         assertTrue(androidConvSrc.contains("formatSharedReplyPreview("))
-        assertTrue(composerSrc.contains("sharedReplyPreviewText("))
+        assertTrue(composerSrc.contains("sharedReplyRichDisplay("))
+        assertTrue(sharedBubbleSrc.contains("SharedReplyMediaThumbnail("))
+        assertTrue(sharedBubbleSrc.contains("SharedReplyFileIcon("))
+        assertTrue(sharedBubbleSrc.contains("SharedReplyVoicePlayButton("))
 
         val peerDest = "22".repeat(16)
+        val toggledVoiceHashes = mutableListOf<String>()
         val thread = buildList {
             add(
                 SharedMessage(
@@ -376,7 +381,36 @@ class DesktopHoverAndCursorTest {
                     timestampMs = 1_734_100_000_500L,
                 ),
             )
-            for (i in 2..16) {
+            add(
+                SharedMessage(
+                    messageHash = "m_file",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "",
+                    kind = SharedMessageKind.FILE,
+                    attachmentName = "report.pdf",
+                    attachmentSizeBytes = 2048L,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    timestampMs = 1_734_100_000_700L,
+                ),
+            )
+            add(
+                SharedMessage(
+                    messageHash = "m_voice",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "",
+                    kind = SharedMessageKind.AUDIO,
+                    mediaDurationMs = 14_000L,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    timestampMs = 1_734_100_000_900L,
+                ),
+            )
+            for (i in 4..16) {
                 add(
                     SharedMessage(
                         messageHash = "m$i",
@@ -413,7 +447,7 @@ class DesktopHoverAndCursorTest {
                     isGroup = false,
                     senderDestHash = peerDest,
                     outgoing = false,
-                    body = "Reply to media without stored quote",
+                    body = "Reply to media",
                     kind = SharedMessageKind.TEXT,
                     deliveryState = SharedDeliveryState.DELIVERED,
                     replyToHash = "m_img",
@@ -421,9 +455,39 @@ class DesktopHoverAndCursorTest {
                     timestampMs = 1_734_100_021_000L,
                 ),
             )
+            add(
+                SharedMessage(
+                    messageHash = "m19",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "Reply to file",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    replyToHash = "m_file",
+                    replyQuote = "",
+                    timestampMs = 1_734_100_022_000L,
+                ),
+            )
+            add(
+                SharedMessage(
+                    messageHash = "m20",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "Reply to voice",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    replyToHash = "m_voice",
+                    replyQuote = "",
+                    timestampMs = 1_734_100_023_000L,
+                ),
+            )
         }
 
-        DesktopComposeUiTest(width = 800, height = 720, density = Density(2f)).runTest {
+        DesktopComposeUiTest(width = 800, height = 1160, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
                     Surface(modifier = Modifier.fillMaxSize()) {
@@ -446,7 +510,7 @@ class DesktopHoverAndCursorTest {
                             onTypingChanged = {},
                             onAttachFile = {},
                             onToggleVoiceRecord = {},
-                            onToggleVoicePlay = {},
+                            onToggleVoicePlay = { toggledVoiceHashes.add(it.messageHash) },
                             onOpenImage = {},
                             onOpenAttachment = {},
                             onSaveAttachment = {},
@@ -460,11 +524,19 @@ class DesktopHoverAndCursorTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("Original target body zero").assertDoesNotExist()
-            onNodeWithText("📷 Photo").assertExists()
-            onNodeWithText("Original target quote preview").performClick()
+            onNodeWithContentDescription("Read").assertDoesNotExist()
+            onNodeWithText("Filler message 4").assertDoesNotExist()
+            onNodeWithText("Photo").assertExists()
+            onNodeWithText("report.pdf").assertExists()
+            onNodeWithText("Voice note").assertExists()
+            onNodeWithText("0:14").assertExists()
+
+            onAllNodesWithContentDescription("Voice note").onFirst().performClick()
+            assertEquals(listOf("m_voice"), toggledVoiceHashes)
+
+            onNodeWithText("Original target body zero").performClick()
             waitForIdle()
-            onNodeWithText("Original target body zero").assertExists()
+            onNodeWithText("Filler message 4").assertExists()
             onNodeWithContentDescription("Read").assertExists()
         }
     }

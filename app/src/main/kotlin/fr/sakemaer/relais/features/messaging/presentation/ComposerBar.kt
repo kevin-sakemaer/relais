@@ -41,9 +41,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
-import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
+import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
+import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
+import fr.sakemaer.relais.shared.ui.components.SharedReplyVoiceBadge
+import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
 import kotlinx.coroutines.delay
 
 @Composable
@@ -58,6 +63,7 @@ fun ComposerBar(
     onSendText: () -> Unit,
     onStartVoiceRecord: () -> Unit,
     onStopVoiceRecord: (cancelled: Boolean) -> Unit,
+    attachmentReader: AttachmentContentReader? = null,
 ) {
     var recordStartMs by remember { mutableLongStateOf(0L) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
@@ -87,12 +93,34 @@ fun ComposerBar(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
             if (replyTarget != null) {
+                val rich = sharedReplyRichDisplay(
+                    kindCode = replyTarget.messageKind.name,
+                    body = replyTarget.body,
+                    attachmentName = replyTarget.attachmentName,
+                    attachmentMime = replyTarget.attachmentMime,
+                    attachmentSizeBytes = replyTarget.attachmentSizeBytes,
+                    mediaDurationMs = replyTarget.mediaDurationMs,
+                )
+                val leading: (@Composable () -> Unit)? = when {
+                    attachmentReader != null && (
+                        rich.visualKind == ReplyQuoteVisualKind.IMAGE ||
+                            rich.visualKind == ReplyQuoteVisualKind.VIDEO ||
+                            rich.visualKind == ReplyQuoteVisualKind.AUDIO ||
+                            rich.visualKind == ReplyQuoteVisualKind.FILE
+                        ) -> {
+                        { AndroidReplyQuoteLeading(replyTarget, attachmentReader, rich.visualKind, isPlayingAudio = false) }
+                    }
+                    rich.visualKind == ReplyQuoteVisualKind.IMAGE || rich.visualKind == ReplyQuoteVisualKind.VIDEO -> {
+                        { SharedReplyMediaThumbnail(bitmap = null, isVideo = rich.visualKind == ReplyQuoteVisualKind.VIDEO) }
+                    }
+                    rich.visualKind == ReplyQuoteVisualKind.AUDIO -> { { SharedReplyVoiceBadge() } }
+                    rich.visualKind == ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
+                    else -> null
+                }
                 SharedReplyComposerBanner(
-                    replyPreview = sharedReplyPreviewText(
-                        kindCode = replyTarget.messageKind.name,
-                        body = replyTarget.body,
-                        attachmentName = replyTarget.attachmentName,
-                    ),
+                    replyPreview = rich.title,
+                    supportingText = rich.subtitle,
+                    leadingContent = leading,
                     onCancel = onCancelReply,
                 )
             }

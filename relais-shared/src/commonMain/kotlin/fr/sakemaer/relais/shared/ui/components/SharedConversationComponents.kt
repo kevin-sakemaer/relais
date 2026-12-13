@@ -187,6 +187,8 @@ fun SharedConversationHeader(
 fun SharedReplyQuoteBlock(
     quoteText: String,
     modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val quoteShape = RoundedCornerShape(10.dp)
@@ -198,13 +200,31 @@ fun SharedReplyQuoteBlock(
             .clip(quoteShape)
             .then(if (onClick != null) Modifier.handCursor().clickable(onClick = onClick) else Modifier),
     ) {
-        Text(
-            text = quoteText,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leadingContent != null) leadingContent()
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = quoteText,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (leadingContent != null) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = if (supportingText != null) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!supportingText.isNullOrBlank()) {
+                    Text(
+                        text = supportingText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -216,6 +236,8 @@ fun SharedReplyComposerBanner(
     replyPreview: String,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -224,7 +246,9 @@ fun SharedReplyComposerBanner(
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (leadingContent != null) leadingContent()
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tr("action_reply"),
@@ -238,6 +262,15 @@ fun SharedReplyComposerBanner(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (!supportingText.isNullOrBlank()) {
+                    Text(
+                        text = supportingText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             IconButton(onClick = onCancel, modifier = Modifier.size(28.dp).handCursor()) {
                 Icon(Icons.Default.Close, contentDescription = tr("action_close"), modifier = Modifier.size(16.dp))

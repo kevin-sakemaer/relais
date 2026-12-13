@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.18",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Distinct Read Receipt Badge",
+            fr = "Badge distinct pour les messages lus",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a filled accent double-check circle badge under read messages and aligned Message Info status with Read state.",
+                fr = "Ajout d’une pastille pleine accentuée avec double coche sous les messages lus et alignement du statut dans Détails du message.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.17",
         date = "2026-12-12",
         title = SharedLocalizedText(

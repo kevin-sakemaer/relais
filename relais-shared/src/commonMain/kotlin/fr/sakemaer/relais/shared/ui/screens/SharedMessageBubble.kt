@@ -53,16 +53,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedOutgoingStatusIcon
 import fr.sakemaer.relais.shared.ui.components.SharedQuickReactionBar
+import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
+import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
+import fr.sakemaer.relais.shared.ui.components.SharedReplyVoicePlayButton
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
 import fr.sakemaer.relais.shared.ui.components.resolveSharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
+import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,6 +81,9 @@ fun SharedMessageBubble(
     isPlayingVoice: Boolean,
     imageLoader: (String) -> ImageBitmap?,
     displayReplyQuote: String = message.replyQuote,
+    quotedMessage: SharedMessage? = null,
+    isPlayingQuotedVoice: Boolean = false,
+    onToggleQuotedVoicePlay: () -> Unit = {},
     isHighlighted: Boolean = false,
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onToggleVoicePlay: () -> Unit,
@@ -131,11 +139,47 @@ fun SharedMessageBubble(
                     if (!senderLabel.isNullOrBlank() && !message.outgoing) {
                         Text(senderLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
-                    if (displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
-                        SharedReplyQuoteBlock(
-                            quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
-                            onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
-                        )
+                    if (quotedMessage != null || displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
+                        if (quotedMessage != null) {
+                            val rich = sharedReplyRichDisplay(
+                                kindCode = quotedMessage.kind.name,
+                                body = quotedMessage.body,
+                                attachmentName = quotedMessage.attachmentName,
+                                attachmentMime = quotedMessage.attachmentMime,
+                                attachmentSizeBytes = quotedMessage.attachmentSizeBytes,
+                                mediaDurationMs = quotedMessage.mediaDurationMs,
+                            )
+                            val leading: (@Composable () -> Unit)? = when (rich.visualKind) {
+                                ReplyQuoteVisualKind.IMAGE,
+                                ReplyQuoteVisualKind.VIDEO -> {
+                                    {
+                                        val bmp = remember(quotedMessage.attachmentPath) {
+                                            if (quotedMessage.attachmentPath.isNotBlank()) imageLoader(quotedMessage.attachmentPath) else null
+                                        }
+                                        SharedReplyMediaThumbnail(
+                                            bitmap = bmp,
+                                            isVideo = rich.visualKind == ReplyQuoteVisualKind.VIDEO,
+                                        )
+                                    }
+                                }
+                                ReplyQuoteVisualKind.AUDIO -> {
+                                    { SharedReplyVoicePlayButton(isPlaying = isPlayingQuotedVoice, onTogglePlay = onToggleQuotedVoicePlay) }
+                                }
+                                ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
+                                else -> null
+                            }
+                            SharedReplyQuoteBlock(
+                                quoteText = rich.title,
+                                supportingText = rich.subtitle,
+                                leadingContent = leading,
+                                onClick = { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich.title }) },
+                            )
+                        } else {
+                            SharedReplyQuoteBlock(
+                                quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
+                                onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
+                            )
+                        }
                     }
 
                     when (message.kind) {
