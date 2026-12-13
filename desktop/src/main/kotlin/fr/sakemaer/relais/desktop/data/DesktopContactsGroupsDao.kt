@@ -170,10 +170,20 @@ class DesktopContactsGroupsDao(
         }
     }
 
-    fun listRecentTelemetryJson(senderDestHash: String, limit: Int = 200): List<Pair<Long, String>> = db.withDb { conn ->
+    fun listRecentTelemetryJson(senderDestHash: String, limit: Int = 200, sinceMs: Long = 0L): List<Pair<Long, String>> = db.withDb { conn ->
         val out = ArrayList<Pair<Long, String>>()
-        conn.prepareStatement("SELECT timestamp_ms, enc_metadata_json FROM contact_telemetry_samples WHERE sender_dest_hash = ? ORDER BY timestamp_ms DESC LIMIT ?").use { ps ->
-            ps.setString(1, senderDestHash.trim().lowercase()); ps.setInt(2, limit)
+        val sql = if (sinceMs > 0L) {
+            "SELECT timestamp_ms, enc_metadata_json FROM contact_telemetry_samples WHERE sender_dest_hash = ? AND timestamp_ms >= ? ORDER BY timestamp_ms DESC LIMIT ?"
+        } else {
+            "SELECT timestamp_ms, enc_metadata_json FROM contact_telemetry_samples WHERE sender_dest_hash = ? ORDER BY timestamp_ms DESC LIMIT ?"
+        }
+        conn.prepareStatement(sql).use { ps ->
+            ps.setString(1, senderDestHash.trim().lowercase())
+            if (sinceMs > 0L) {
+                ps.setLong(2, sinceMs); ps.setInt(3, limit)
+            } else {
+                ps.setInt(2, limit)
+            }
             ps.executeQuery().use { rs ->
                 while (rs.next()) out += rs.getLong(1) to vault.decryptString(rs.getString(2))
             }

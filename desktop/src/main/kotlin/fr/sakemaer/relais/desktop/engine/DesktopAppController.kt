@@ -295,7 +295,7 @@ class DesktopAppController(
 
     fun openTelemetry(destHash: String) {
         val c = contactsDao.getContact(destHash) ?: return
-        val rows = contactsDao.listRecentTelemetryJson(destHash)
+        val rows = contactsDao.listRecentTelemetryJson(destHash, sinceMs = System.currentTimeMillis() - 86_400_000L)
         val pts = rows.map { (tsMs, json) -> parseTelemetryJson(tsMs / 1000L, json) }
         _state.value = _state.value.copy(telemetryDialog = SharedTelemetryOverview(destHash, c.displayName, pts))
     }

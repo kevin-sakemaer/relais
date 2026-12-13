@@ -205,11 +205,19 @@ class NonGpsTelemetryAndOverviewTest {
         assertEquals(4.5, skewed.extras.speedMps!!, 0.01)
         assertEquals(90.0, skewed.extras.bearingDeg!!, 0.01)
 
-        // Fallback sample older than 24h used when last 24h list is empty
+        // Fallback sample older than 24h is rejected as expired; within 24h fallback still resolves
         val olderMs = nowMs - 48L * 3600_000L
-        val fallbackOverview = ContactTelemetryParser.buildOverview(
+        val expiredFallbackOverview = ContactTelemetryParser.buildOverview(
             last24hSamples = emptyList(),
             latestFallback = """{"batt":33,"cpu":70,"live":true}""" to olderMs,
+            nowMs = nowMs,
+        )
+        assertFalse(expiredFallbackOverview.hasAnyTelemetry)
+
+        val within12hMs = nowMs - 12L * 3600_000L
+        val fallbackOverview = ContactTelemetryParser.buildOverview(
+            last24hSamples = emptyList(),
+            latestFallback = """{"batt":33,"cpu":70,"live":true}""" to within12hMs,
             nowMs = nowMs,
         )
         assertTrue(fallbackOverview.hasAnyTelemetry)

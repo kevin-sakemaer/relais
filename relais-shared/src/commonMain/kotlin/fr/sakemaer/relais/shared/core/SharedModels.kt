@@ -7,7 +7,7 @@ import java.io.File
 
 object SharedConstants {
     const val SELF_NOTE_ID = "relais_self_notes"
-    const val APP_VERSION = "0.3.1"
+    const val APP_VERSION = "0.3.2"
 }
 
 enum class SharedConnectivityBadge {

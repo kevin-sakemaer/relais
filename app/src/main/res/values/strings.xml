@@ -443,6 +443,7 @@
     <string name="telemetry_request_sent_toast">Telemetry request sent to %1$s</string>
     <string name="telemetry_empty_title">No telemetry yet</string>
     <string name="telemetry_empty_body">Request telemetry from %1$s to view shared location, battery, or sensor readings.</string>
+    <string name="telemetry_loading">Loading telemetry…</string>
     <string name="telemetry_updated_at">Updated %1$s</string>
     <string name="telemetry_section_battery">Battery</string>
     <string name="telemetry_section_location">GPS Details</string>

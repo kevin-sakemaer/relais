@@ -30,6 +30,7 @@ class AndroidKeystoreVault(
     @Volatile
     private var cachedSpoolKey: SecretKey? = null
 
+    private val cipherLock = Any()
     private val decryptCacheLock = Any()
     private val decryptTextCache = object : LinkedHashMap<String, String>(
         MAX_DECRYPT_CACHE_ENTRIES,
@@ -163,45 +164,51 @@ class AndroidKeystoreVault(
         keySupplier: () -> SecretKey,
         invalidateCache: () -> Unit,
         plain: ByteArray,
-    ): String? = runCatching {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        try {
-            cipher.init(Cipher.ENCRYPT_MODE, keySupplier())
-        } catch (_: Exception) {
-            invalidateCache()
-            cipher.init(Cipher.ENCRYPT_MODE, keySupplier())
-        }
-        val iv = cipher.iv
-        val ct = cipher.doFinal(plain)
-        val packed = ByteBuffer.allocate(1 + iv.size + ct.size)
-            .put(iv.size.toByte())
-            .put(iv)
-            .put(ct)
-            .array()
-        prefix + Base64.encodeToString(packed, Base64.NO_WRAP)
-    }.getOrNull()
+    ): String? = synchronized(cipherLock) {
+        runCatching {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            try {
+                cipher.init(Cipher.ENCRYPT_MODE, keySupplier())
+            } catch (_: Exception) {
+                runCatching { Thread.sleep(25L) }
+                invalidateCache()
+                cipher.init(Cipher.ENCRYPT_MODE, keySupplier())
+            }
+            val iv = cipher.iv
+            val ct = cipher.doFinal(plain)
+            val packed = ByteBuffer.allocate(1 + iv.size + ct.size)
+                .put(iv.size.toByte())
+                .put(iv)
+                .put(ct)
+                .array()
+            prefix + Base64.encodeToString(packed, Base64.NO_WRAP)
+        }.getOrNull()
+    }
 
     private fun decryptWithKey(
         prefix: String,
         keySupplier: () -> SecretKey,
         invalidateCache: () -> Unit,
         encoded: String,
-    ): ByteArray? = runCatching {
-        val raw = Base64.decode(encoded.removePrefix(prefix), Base64.NO_WRAP)
-        if (raw.size < 2 + GCM_IV_LEN) return null
-        val ivLen = raw[0].toInt() and 0xFF
-        if (ivLen != GCM_IV_LEN || raw.size <= 1 + ivLen) return null
-        val iv = raw.copyOfRange(1, 1 + ivLen)
-        val ct = raw.copyOfRange(1 + ivLen, raw.size)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        try {
-            cipher.init(Cipher.DECRYPT_MODE, keySupplier(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        } catch (_: Exception) {
-            invalidateCache()
-            cipher.init(Cipher.DECRYPT_MODE, keySupplier(), GCMParameterSpec(GCM_TAG_BITS, iv))
-        }
-        cipher.doFinal(ct)
-    }.getOrNull()
+    ): ByteArray? = synchronized(cipherLock) {
+        runCatching {
+            val raw = Base64.decode(encoded.removePrefix(prefix), Base64.NO_WRAP)
+            if (raw.size < 2 + GCM_IV_LEN) return@runCatching null
+            val ivLen = raw[0].toInt() and 0xFF
+            if (ivLen != GCM_IV_LEN || raw.size <= 1 + ivLen) return@runCatching null
+            val iv = raw.copyOfRange(1, 1 + ivLen)
+            val ct = raw.copyOfRange(1 + ivLen, raw.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            try {
+                cipher.init(Cipher.DECRYPT_MODE, keySupplier(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            } catch (_: Exception) {
+                runCatching { Thread.sleep(25L) }
+                invalidateCache()
+                cipher.init(Cipher.DECRYPT_MODE, keySupplier(), GCMParameterSpec(GCM_TAG_BITS, iv))
+            }
+            cipher.doFinal(ct)
+        }.getOrNull()
+    }
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"

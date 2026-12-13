@@ -135,7 +135,17 @@ fun ContactProfileLocationOverlay(
     }
 
     val nowMs = System.currentTimeMillis()
-    val contactTelemetry = if (isStateCurrent) uiState.contactTelemetry else ContactTelemetryOverview()
+    var lastLoadedTelemetry by remember(cleanDest) { mutableStateOf<ContactTelemetryOverview?>(null) }
+    if (isStateCurrent && uiState.telemetryLoaded && lastLoadedTelemetry != uiState.contactTelemetry) {
+        lastLoadedTelemetry = uiState.contactTelemetry
+    }
+    val rawTelemetry = when {
+        isStateCurrent && uiState.telemetryLoaded -> uiState.contactTelemetry
+        lastLoadedTelemetry != null -> lastLoadedTelemetry!!
+        else -> ContactTelemetryOverview()
+    }
+    val contactTelemetry = rawTelemetry.activeWithinWindowAt(nowMs)
+    val isTelemetryLoaded = (isStateCurrent && uiState.telemetryLoaded) || lastLoadedTelemetry != null
     val activeOutboundLiveSession = if (isStateCurrent) uiState.activeOutboundLiveSession else null
     val sharedMediaCount = if (isStateCurrent) uiState.sharedMediaCount else 0
     val latestAnnouncedName = if (isStateCurrent) uiState.latestAnnouncedName else null
@@ -161,7 +171,12 @@ fun ContactProfileLocationOverlay(
                 liveSessionEpoch++
             }
         },
-        onViewTelemetry = { showContactLocationMap = true },
+        onViewTelemetry = {
+            if (isStateCurrent && uiState.telemetryLoaded) {
+                viewModel.refreshTelemetry()
+            }
+            showContactLocationMap = true
+        },
         onOpenSharedMedia = { onNavigateOverlay(RelaisOverlayDestination.SharedMedia(contact.destHash, isSelfNote = false)) },
         onIntroduceTo = { other, note -> onIntroduceTwoContacts(contact.destHash, other, note) },
         onBlock = {
@@ -182,6 +197,7 @@ fun ContactProfileLocationOverlay(
         ContactLocationMapDialog(
             contactName = contact.displayName,
             overview = contactTelemetry,
+            isLoading = !isTelemetryLoaded,
             onRefreshLocation = {
                 outboundGateway.requestPeerTelemetry(contact.destHash, force = true)
                 Toast.makeText(
