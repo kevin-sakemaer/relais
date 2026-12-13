@@ -6,7 +6,7 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 /**
  * Classifies decoded LXMF inbound attachments into Relais persistence descriptors and MIME types.
  */
-internal object InboundAttachmentClassifier {
+object InboundAttachmentClassifier {
 
     fun buildAttachmentData(decoded: LxmfAttachmentsCodec.DecodedAttachments): InboundAttachmentData? = when {
         decoded.image != null -> {

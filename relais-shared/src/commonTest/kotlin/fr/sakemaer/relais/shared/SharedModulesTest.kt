@@ -18,9 +18,9 @@ import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
-import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
 import fr.sakemaer.relais.shared.ui.shell.SharedSplitDetailContent
 import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
+import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,14 +54,14 @@ class SharedModulesTest {
         assertEquals(SharedWindowMode.MEDIUM_SPLIT, SharedLayoutPolicy.resolveWindowMode(900))
         assertEquals(SharedWindowMode.EXPANDED_SPLIT, SharedLayoutPolicy.resolveWindowMode(1280))
 
-        assertTrue(SharedLayoutPolicy.isFullWorkspaceOverlay(SharedOverlay.Settings()))
-        assertTrue(SharedLayoutPolicy.isFullWorkspaceOverlay(SharedOverlay.Qr()))
-        assertFalse(SharedLayoutPolicy.isFullWorkspaceOverlay(SharedOverlay.ContactProfile("a")))
+        assertTrue(SharedLayoutPolicy.isFullWorkspaceOverlay(RelaisOverlayDestination.Settings()))
+        assertTrue(SharedLayoutPolicy.isFullWorkspaceOverlay(RelaisOverlayDestination.Qr()))
+        assertFalse(SharedLayoutPolicy.isFullWorkspaceOverlay(RelaisOverlayDestination.ContactProfile("a")))
 
         val convState = SharedNavState(
             selectedTab = SharedMainTab.MESSAGES,
             activeConversation = SharedActiveConversation("alice", false),
-            overlay = SharedOverlay.ContactProfile("alice"),
+            overlay = RelaisOverlayDestination.ContactProfile("alice"),
             showSearch = true,
         )
         val afterCalls = SharedLayoutPolicy.selectSplitRailTab(convState, SharedMainTab.CALLS)

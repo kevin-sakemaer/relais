@@ -38,17 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.onboarding.domain.model.RandomDisplayNameGenerator
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisBrandBadge
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
+import fr.sakemaer.relais.shared.ui.theme.LocalSharedLanguageTag
 import fr.sakemaer.relais.shared.ui.theme.tr
-import kotlin.random.Random
-
-private val FUN_ADJ = listOf("Bright", "Calm", "Silent", "Swift", "Nordic", "Amber", "Solar", "Bold")
-private val FUN_NOUN = listOf("Caribou", "Fox", "Lynx", "Otter", "Falcon", "Cedar", "Comet", "Harbor")
-
-fun generateRandomRelaisAlias(): String =
-    "${FUN_ADJ[Random.nextInt(FUN_ADJ.size)]} ${FUN_NOUN[Random.nextInt(FUN_NOUN.size)]}"
 
 @Composable
 fun SharedOnboardingPane(
@@ -56,8 +51,9 @@ fun SharedOnboardingPane(
     onContinue: (String) -> Unit,
     onImportBackup: (() -> Unit)? = null,
 ) {
-    var displayName by remember(initialName) {
-        mutableStateOf(initialName.ifBlank { generateRandomRelaisAlias() })
+    val isFrench = LocalSharedLanguageTag.current.trim().lowercase().startsWith("fr")
+    var displayName by remember(initialName, isFrench) {
+        mutableStateOf(initialName.ifBlank { RandomDisplayNameGenerator.generate(isFrench = isFrench) })
     }
 
     Scaffold { innerPadding ->
@@ -96,7 +92,10 @@ fun SharedOnboardingPane(
                         label = { Text(tr("onboarding_name_label")) },
                         singleLine = true,
                         trailingIcon = {
-                            IconButton(onClick = { displayName = generateRandomRelaisAlias() }, modifier = Modifier.handCursor()) {
+                            IconButton(
+                                onClick = { displayName = RandomDisplayNameGenerator.generate(isFrench = isFrench, exclude = displayName) },
+                                modifier = Modifier.handCursor(),
+                            ) {
                                 Icon(Icons.Default.Casino, contentDescription = null)
                             }
                         },

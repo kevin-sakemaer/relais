@@ -6,6 +6,7 @@ import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
@@ -101,14 +102,12 @@ class DesktopNodeEngine(
             onCallCompleted = { done ->
                 audio.stopCallAudio()
                 val dest = contactsDao.findDestByIdentity(done.peerIdentityHex).orEmpty()
-                val lbl = dest.takeIf { it.isNotBlank() }?.let { contactsDao.getContact(it)?.displayName } ?: done.peerIdentityHex.take(10)
-                val durSec = if (done.answered && done.endedAtMs > done.answeredAtMs) ((done.endedAtMs - done.answeredAtMs) / 1000L).toInt() else 0
-                val dir = when {
-                    !done.incoming -> "OUTGOING"
-                    durSec <= 0 && done.reason != "LOCAL_HANGUP" -> "MISSED"
-                    else -> "INCOMING"
-                }
-                identityDao.insertCall(dest, done.peerIdentityHex, lbl, dir, done.startedAtMs, durSec, done.reason, dir != "MISSED")
+                val contactName = dest.takeIf { it.isNotBlank() }?.let { contactsDao.getContact(it)?.displayName }
+                val lbl = CallHistoryRecordPolicy.resolveDisplayLabel(contactName, dest, done.peerIdentityHex)
+                val durSec = CallHistoryRecordPolicy.resolveDurationSec(done.answered, done.answeredAtMs, done.endedAtMs)
+                val dir = CallHistoryRecordPolicy.resolveDirection(done.incoming, done.answered)
+                val isRead = CallHistoryRecordPolicy.isInitiallyRead(dir)
+                identityDao.insertCall(dest, done.peerIdentityHex, lbl, dir, done.startedAtMs, durSec, done.reason, isRead)
                 onStateUpdated?.invoke()
             }
         }

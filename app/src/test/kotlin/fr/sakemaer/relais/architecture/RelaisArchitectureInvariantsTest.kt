@@ -40,9 +40,16 @@ class RelaisArchitectureInvariantsTest {
     @Test
     fun domainLayersContainZeroAndroidSqlOrMapLibreImports() {
         val repoRoot = findRepoRoot()
-        val forbidden = listOf("import android.", "import androidx.", "import java.sql.", "import org.maplibre.")
+        val forbidden = listOf(
+            "import android.",
+            "import androidx.",
+            "import java.sql.",
+            "import org.maplibre.",
+            "import java.awt.",
+            "import javax.swing.",
+        )
         val violations = ArrayList<String>()
-        for (relRoot in listOf("app/src/main", "android-reticulum-runtime/src/main")) {
+        for (relRoot in listOf("app/src/main", "android-reticulum-runtime/src/main", "relais-shared/src/commonMain")) {
             File(repoRoot, relRoot).walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
                 val rel = f.relativeTo(repoRoot).invariantSeparatorsPath
                 if (rel.contains("/features/") && rel.contains("/domain/")) {
@@ -159,6 +166,7 @@ class RelaisArchitectureInvariantsTest {
         val repoRoot = findRepoRoot()
         for (relBuild in listOf(
             "relais-core/build.gradle.kts",
+            "relais-shared/build.gradle.kts",
             "android-reticulum-runtime/build.gradle.kts",
             "app/build.gradle.kts",
         )) {

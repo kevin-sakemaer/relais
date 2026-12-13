@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryExtras
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
 import fr.sakemaer.relais.shared.ui.components.handCursor
@@ -80,12 +81,15 @@ fun SharedTelemetryDialog(
     onOpenExternalMap: (lat: Double, lon: Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val points = overview.points
-    val geoPoints = remember(points) { points.filter { it.latitude != null && it.longitude != null } }
-    var selectedIdx by remember(points.size) { mutableIntStateOf((points.lastIndex).coerceAtLeast(0)) }
-    val selected = points.getOrNull(selectedIdx)
+    val domainOverview = overview.overview
+    val trackPoints = domainOverview.track.pointsChronological
+    val latestReading = domainOverview.latestReading
+    var selectedIdx by remember(trackPoints.size) { mutableIntStateOf(trackPoints.lastIndex.coerceAtLeast(0)) }
+    val selectedPoint = trackPoints.getOrNull(selectedIdx)
     var zoom by remember { mutableIntStateOf(14) }
     var showExtraSheet by remember { mutableStateOf(false) }
+    val battPct = selectedPoint?.batteryPercent ?: domainOverview.effectiveBatteryPercent
+    val battCharging = if (selectedPoint?.batteryPercent != null) selectedPoint.batteryCharging else domainOverview.effectiveBatteryCharging
 
     Dialog(onDismissRequest = onDismiss) {
         Scaffold(
@@ -95,14 +99,14 @@ fun SharedTelemetryDialog(
                     title = {
                         Column {
                             Text(overview.contactName)
-                            if (selected?.batteryPercent != null) {
+                            if (battPct != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Icon(
-                                        if (selected.batteryCharging == true) Icons.Default.BatteryChargingFull else Icons.Default.BatteryStd,
+                                        if (battCharging == true) Icons.Default.BatteryChargingFull else Icons.Default.BatteryStd,
                                         contentDescription = null,
                                         tint = Color(0xFF22A06B),
                                     )
-                                    Text("${selected.batteryPercent}%", style = MaterialTheme.typography.labelMedium)
+                                    Text("$battPct%", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -112,23 +116,23 @@ fun SharedTelemetryDialog(
                     },
                     actions = {
                         IconButton(onClick = onRefreshTelemetry, modifier = Modifier.handCursor()) { Icon(Icons.Default.Refresh, tr("telemetry_refresh")) }
-                        if (geoPoints.isNotEmpty() && selected?.extraSensors?.isNotEmpty() == true) {
-                            IconButton(onClick = { showExtraSheet = true }, modifier = Modifier.handCursor()) { Icon(Icons.Default.MoreVert, tr("telemetry_more_details")) }
+                        if (domainOverview.hasExtraMapTelemetry) {
+                            IconButton(onClick = { showExtraSheet = !showExtraSheet }, modifier = Modifier.handCursor()) { Icon(Icons.Default.MoreVert, tr("telemetry_more_details")) }
                         }
                     },
                 )
             },
         ) { pad ->
             Column(modifier = Modifier.fillMaxSize().padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val lat = selected?.latitude ?: geoPoints.lastOrNull()?.latitude
-                val lon = selected?.longitude ?: geoPoints.lastOrNull()?.longitude
+                val lat = selectedPoint?.latitude ?: trackPoints.lastOrNull()?.latitude
+                val lon = selectedPoint?.longitude ?: trackPoints.lastOrNull()?.longitude
                 if (lat != null && lon != null && !showExtraSheet) {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))) {
                         OsmTileMapCanvas(
                             centerLat = lat,
                             centerLon = lon,
                             zoom = zoom,
-                            track = geoPoints.mapNotNull { p -> p.latitude?.let { la -> p.longitude?.let { lo -> la to lo } } },
+                            track = trackPoints.map { it.latitude to it.longitude },
                             tileLoader = tileLoader,
                         )
                         Column(modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -139,36 +143,55 @@ fun SharedTelemetryDialog(
                     }
                     Text("%.6f, %.6f".format(lat, lon), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
+                    val sensorRows = buildTelemetrySensorRows(latestReading?.extras, selectedPoint?.altitudeM, selectedPoint?.accuracyM)
                     LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (selected == null) {
+                        if (sensorRows.isEmpty()) {
                             item { Text(tr("telemetry_empty_title"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         } else {
-                            if (selected.batteryPercent != null) {
-                                item {
-                                    Card(Modifier.fillMaxWidth()) {
-                                        ListItem(
-                                            headlineContent = { Text("${tr("telemetry_section_battery")}: ${selected.batteryPercent}%") },
-                                            supportingContent = { selected.batteryTempC?.let { Text("${"%.1f".format(it)} °C") } },
-                                        )
-                                    }
-                                }
-                            }
-                            items(selected.extraSensors.entries.toList(), key = { it.key }) { (k, v) ->
+                            items(sensorRows, key = { it.first }) { (k, v) ->
                                 Card(Modifier.fillMaxWidth()) { ListItem(headlineContent = { Text(k) }, supportingContent = { Text(v) }) }
                             }
                         }
                     }
                 }
-                if (points.size > 1) {
+                if (trackPoints.size > 1 && !showExtraSheet) {
                     Slider(
                         value = selectedIdx.toFloat(),
-                        onValueChange = { selectedIdx = it.toInt().coerceIn(0, points.lastIndex) },
-                        valueRange = 0f..points.lastIndex.toFloat(),
+                        onValueChange = { selectedIdx = it.toInt().coerceIn(0, trackPoints.lastIndex) },
+                        valueRange = 0f..trackPoints.lastIndex.toFloat(),
                     )
                 }
             }
         }
     }
+}
+
+private fun buildTelemetrySensorRows(
+    extras: ContactTelemetryExtras?,
+    altitudeM: Double?,
+    accuracyM: Double?,
+): List<Pair<String, String>> {
+    if (extras == null && altitudeM == null && accuracyM == null) return emptyList()
+    val out = ArrayList<Pair<String, String>>()
+    extras?.batteryPercent?.let { out += "Battery" to "$it%${if (extras.batteryCharging == true) " (charging)" else ""}" }
+    extras?.batteryTempC?.let { out += "Battery temp" to "%.1f °C".format(it) }
+    altitudeM?.takeIf { it != 0.0 }?.let { out += "Altitude" to "${it.toInt()} m" }
+    accuracyM?.takeIf { it > 0.0 }?.let { out += "Accuracy" to "±${it.toInt()} m" }
+    extras?.speedMps?.takeIf { it > 0.0 }?.let { out += "Speed" to "%.1f km/h".format(it * 3.6) }
+    extras?.bearingDeg?.takeIf { it >= 0.0 }?.let { out += "Bearing" to "${it.toInt()}°" }
+    extras?.rssiDbm?.let { out += "RSSI" to "%.1f dBm".format(it) }
+    extras?.snrDb?.let { out += "SNR" to "%.1f dB".format(it) }
+    extras?.linkQualityPct?.let { out += "Link quality" to "%.1f %%".format(it) }
+    extras?.temperatureC?.let { out += "Temperature" to "%.1f °C".format(it) }
+    extras?.humidityPct?.let { out += "Humidity" to "%.1f %%".format(it) }
+    extras?.pressureHpa?.let { out += "Pressure" to "%.1f hPa".format(it) }
+    extras?.lightLux?.let { out += "Light" to "%.1f lx".format(it) }
+    extras?.cpuLoadPct?.let { out += "CPU" to "%.1f %%".format(it) }
+    extras?.ramUsedPct?.let { out += "RAM" to "%.1f %%".format(it) }
+    extras?.nvmUsedPct?.let { out += "Storage" to "%.1f %%".format(it) }
+    extras?.information?.takeIf { it.isNotBlank() }?.let { out += "Info" to it }
+    extras?.customFields?.forEach { (k, v) -> out += k to v }
+    return out
 }
 
 @Composable

@@ -8,7 +8,7 @@ import java.util.Locale
  * Pure Kotlin serializer and deduplicator for incoming `FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM`
  * snapshots, supporting both GPS fixes and sensor-only (e.g. battery, CPU, radio) telemetry.
  */
-internal object InboundTelemetrySerializer {
+object InboundTelemetrySerializer {
 
     fun dedupeAndSort(entries: List<TelemetryFullStreamEntry>): List<TelemetryFullStreamEntry> = entries
         .distinctBy { entry ->

@@ -9,6 +9,8 @@ import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopMediaAndTileHelper
 import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
+import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryParser
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
@@ -32,13 +34,12 @@ import fr.sakemaer.relais.shared.core.SharedMessageRequest
 import fr.sakemaer.relais.shared.core.SharedNomadBookmark
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
-import fr.sakemaer.relais.shared.core.SharedTelemetryPoint
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
-import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
+import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -130,13 +131,13 @@ class DesktopAppController(
         val openConv = activeNav.activeConversation
         val msgs = openConv?.let { messagesDao.listMessages(it.id) }.orEmpty()
         val groupMembers = if (openConv?.isGroup == true) contactsDao.listGroupMembers(openConv.id) else emptyList()
-        val typing = openConv?.let { engine.inboundHandler.getTypingSummary(it.id) { sender -> resolveSenderName(sender) } }
+        val typing = openConv?.let { engine.inboundHandler.getTypingSummary(it.id, it.isGroup) { sender -> resolveSenderName(sender) } }
         val callSnap = engine.callEngine?.snapshot?.value ?: LxstCallEngine.CallSnapshot()
         val callerDest = callSnap.peerIdentityHex.takeIf { it.isNotBlank() }?.let { contactsDao.findDestByIdentity(it) }
         val callerContact = callerDest?.let { contactsDao.getContact(it) }
 
         val enrichedChats = allConvs.filter { !it.isArchived }.map { c ->
-            c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id) { resolveSenderName(it) })
+            c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id, c.isGroup) { resolveSenderName(it) })
         }
 
         _state.value = _state.value.copy(
@@ -295,9 +296,11 @@ class DesktopAppController(
 
     fun openTelemetry(destHash: String) {
         val c = contactsDao.getContact(destHash) ?: return
-        val rows = contactsDao.listRecentTelemetryJson(destHash, sinceMs = System.currentTimeMillis() - 86_400_000L)
-        val pts = rows.map { (tsMs, json) -> parseTelemetryJson(tsMs / 1000L, json) }
-        _state.value = _state.value.copy(telemetryDialog = SharedTelemetryOverview(destHash, c.displayName, pts))
+        val nowMs = System.currentTimeMillis()
+        val rows = contactsDao.listRecentTelemetryJson(destHash, sinceMs = nowMs - ContactLocationTrack.LAST_24_HOURS_MS)
+        val pairs = rows.map { (tsMs, json) -> json to tsMs }
+        val overview = ContactTelemetryParser.buildOverview(last24hSamples = pairs, latestFallback = null, nowMs = nowMs)
+        _state.value = _state.value.copy(telemetryDialog = SharedTelemetryOverview(destHash, c.displayName, overview))
     }
 
     fun dismissTelemetry() { _state.value = _state.value.copy(telemetryDialog = null) }
@@ -325,7 +328,7 @@ class DesktopAppController(
     fun requestTelemetry(destHash: String) { scope.launch { engine.router?.sendMessage(RelaisCryptoPrimitives.hexToBytes(destHash), fields = mapOf(LxmfConstants.FIELD_COMMANDS to LxmfTelemetryCodec.encodeTelemeterRequestCommand())) } }
     fun acceptRequest(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun deleteRequest(dest: String) { messagesDao.deleteConversation(dest); contactsDao.deleteContact(dest); refresh() }
-    fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = SharedOverlay.None)); refresh() }
+    fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = RelaisOverlayDestination.None)); refresh() }
     fun unblockContact(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun renameContact(dest: String, name: String) { contactsDao.renameContact(dest, name); refresh() }
     fun deleteMessage(msg: SharedMessage) { messagesDao.deleteMessage(msg.messageHash); refresh() }
@@ -343,7 +346,7 @@ class DesktopAppController(
     fun declineGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); refresh() }
     fun renameGroup(gid: String, name: String) { contactsDao.upsertGroup(gid, name, "ACTIVE"); refresh() }
     fun addMemberToGroup(gid: String, dest: String) { contactsDao.getContact(dest)?.let { contactsDao.addGroupMember(gid, dest, it.displayName, it.publicKeyHex) }; refresh() }
-    fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = SharedOverlay.None)); refresh() }
+    fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.value = _state.value.copy(navState = _state.value.navState.copy(activeConversation = null, overlay = RelaisOverlayDestination.None)); refresh() }
 
     fun exportBackup(passphrase: String, file: File) {
         scope.launch { runCatching { file.writeBytes(backupService.exportEncrypted(passphrase)); showToast("Backup exported") }.onFailure { showToast("Export failed") } }
@@ -372,11 +375,4 @@ class DesktopAppController(
     fun resolveSenderName(destHash: String): String =
         if (destHash.equals(_state.value.runtime.lxmfDestHex, true)) _state.value.runtime.displayName
         else contactsDao.getContact(destHash)?.displayName ?: destHash.take(8)
-
-    private fun parseTelemetryJson(tsSec: Long, json: String): SharedTelemetryPoint {
-        fun num(key: String): Double? = Regex("\"$key\":([-0-9.]+)").find(json)?.groupValues?.get(1)?.toDoubleOrNull()
-        val batt = Regex("\"batt\":([0-9]+)").find(json)?.groupValues?.get(1)?.toIntOrNull()
-        val chg = Regex("\"chg\":(true|false)").find(json)?.groupValues?.get(1)?.toBooleanStrictOrNull()
-        return SharedTelemetryPoint(tsSec, num("lat"), num("lon"), num("alt"), num("spd"), num("brg"), num("acc"), batt, chg, num("temp"))
-    }
 }

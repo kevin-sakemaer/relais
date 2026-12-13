@@ -35,8 +35,8 @@ import fr.sakemaer.relais.shared.ui.screens.SharedOnboardingPane
 import fr.sakemaer.relais.shared.ui.screens.SharedTelemetryDialog
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
-import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
 import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
+import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import fr.sakemaer.relais.shared.ui.shell.SharedSplitDetailContent
 import fr.sakemaer.relais.shared.ui.shell.SharedSplitEmptyPlaceholder
 import fr.sakemaer.relais.shared.ui.shell.SharedSplitNavigationRail
@@ -135,11 +135,11 @@ private fun DesktopSplitShell(
                 onSelectTab = controller::selectRailTab,
                 onOpenQr = {
                     controller.setShowCallInDetail(false)
-                    controller.updateNavState(navState.copy(overlay = SharedOverlay.Qr(1)))
+                    controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Qr(1)))
                 },
                 onOpenSettings = {
                     controller.setShowCallInDetail(false)
-                    controller.updateNavState(navState.copy(overlay = SharedOverlay.Settings(SharedSettingsSubRoute.MAIN)))
+                    controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.MAIN)))
                 },
             )
             VerticalDivider()
@@ -161,14 +161,14 @@ private fun DesktopSplitShell(
                             archivedUnreadCount = state.archivedChats.sumOf { it.unreadCount },
                             selectedConversationId = navState.activeConversation?.id,
                             onOpenSearch = { controller.updateNavState(navState.copy(showSearch = true)) },
-                            onNewChat = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(forCall = false))) },
+                            onNewChat = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.ContactsPicker(forCall = false))) },
                             onOpenConversation = controller::openConversation,
                             onTogglePin = { controller.togglePref(it.id, "pinned", !it.isPinned) },
                             onToggleMute = { controller.togglePref(it.id, "muted", !it.isMuted) },
                             onToggleArchive = { controller.togglePref(it.id, "archived", !it.isArchived) },
                             onDeleteConversation = { controller.deleteConv(it.id) },
-                            onOpenArchived = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ArchivedChats)) },
-                            onOpenRequests = { controller.updateNavState(navState.copy(overlay = SharedOverlay.Requests)) },
+                            onOpenArchived = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.ArchivedChats)) },
+                            onOpenRequests = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Requests)) },
                             onAcceptGroupInvite = controller::acceptGroup,
                             onDeclineGroupInvite = controller::declineGroup,
                         )
@@ -176,7 +176,7 @@ private fun DesktopSplitShell(
                             calls = state.calls,
                             connectivityBadge = state.runtime.connectivityBadge,
                             onOpenSearch = { controller.updateNavState(navState.copy(showSearch = true)) },
-                            onNewCall = { controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(forCall = true))) },
+                            onNewCall = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.ContactsPicker(forCall = true))) },
                             onCallPeer = { dest, _ -> controller.startCall(dest) },
                             onOpenChat = { dest -> controller.openConversation(dest, false) },
                         )
@@ -190,7 +190,7 @@ private fun DesktopSplitShell(
                         callerLabel = state.runtime.activeCallLabel,
                         callSnapshot = state.runtime.callSnapshot,
                         onReturnToCall = {
-                            controller.updateNavState(navState.copy(overlay = SharedOverlay.None))
+                            controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.None))
                             controller.setShowCallInDetail(true)
                         },
                         onHangup = controller::hangupCall,
@@ -251,9 +251,15 @@ private fun DesktopSplitShell(
                                     },
                                     onOpenLocation = { controller.openTelemetry(conv.id) },
                                     onAddSharedContact = { m ->
-                                        val hash = Regex("\"destHash\":\"([0-9a-fA-F]{32})\"").find(m.metadataJson)?.groupValues?.get(1) ?: return@SharedConversationPane
-                                        val name = Regex("\"displayName\":\"([^\"]*)\"").find(m.metadataJson)?.groupValues?.get(1) ?: hash.take(8)
-                                        val pk = Regex("\"publicKeyHex\":\"([0-9a-fA-F]*)\"").find(m.metadataJson)?.groupValues?.get(1).orEmpty()
+                                        val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(m.metadataJson)
+                                            ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(m.metadataJson))
+                                            ?.groupValues?.get(1) ?: return@SharedConversationPane
+                                        val name = (Regex(""""name":"([^"]*)"""").find(m.metadataJson)
+                                            ?: Regex(""""displayName":"([^"]*)"""").find(m.metadataJson))
+                                            ?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
+                                        val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(m.metadataJson)
+                                            ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(m.metadataJson))
+                                            ?.groupValues?.get(1).orEmpty()
                                         controller.addContact(hash, name, pk = pk)
                                     },
                                     onReact = controller::toggleReaction,
@@ -266,7 +272,7 @@ private fun DesktopSplitShell(
                             selectedTab = navState.selectedTab,
                             inboundMessageSeq = state.runtime.inboundMessageSeq,
                             onPrimaryAction = {
-                                controller.updateNavState(navState.copy(overlay = SharedOverlay.ContactsPicker(navState.selectedTab == SharedMainTab.CALLS)))
+                                controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.ContactsPicker(navState.selectedTab == SharedMainTab.CALLS)))
                             },
                         )
                     }

@@ -1,3 +1,4 @@
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.w3c.dom.Element
@@ -9,6 +10,7 @@ plugins {
     alias(libs.plugins.androidLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kover)
 }
 
 val generatedStringsDir = layout.buildDirectory.dir("generated/relaisStrings/commonMain/kotlin")
@@ -184,5 +186,20 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kover {
+    reports {
+        filters {
+            includes {
+                classes("fr.sakemaer.relais.features.*.domain.*")
+            }
+        }
+        verify {
+            rule("relais-shared pure domain must have 100% line coverage") {
+                minBound(100, CoverageUnit.LINE)
+            }
+        }
     }
 }

@@ -44,10 +44,13 @@ jobs:
         run: |
           ./gradlew \
             :relais-core:test \
+            :relais-core:koverVerify \
             :reticulum-core:test \
             :relais-shared:desktopTest \
             :relais-shared:testDebugUnitTest \
+            :relais-shared:koverVerify \
             :android-reticulum-runtime:testDebugUnitTest \
+            :android-reticulum-runtime:koverVerify \
             :app:testDebugUnitTest \
             :app:koverVerify \
             :desktop:test \

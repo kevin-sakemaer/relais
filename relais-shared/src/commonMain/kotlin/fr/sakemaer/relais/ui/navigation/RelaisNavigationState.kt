@@ -61,6 +61,7 @@ data class RelaisNavState(
 
     fun openConversation(id: String, isGroup: Boolean): RelaisNavState =
         copy(
+            selectedTab = RelaisMainTab.MESSAGES,
             activeConversation = ActiveConversation(id, isGroup),
             overlay = RelaisOverlayDestination.None,
             showSearch = false,

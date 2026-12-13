@@ -24,8 +24,8 @@ import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
 import fr.sakemaer.relais.shared.ui.shell.SharedActiveConversation
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import fr.sakemaer.relais.shared.ui.shell.SharedNavState
-import fr.sakemaer.relais.shared.ui.shell.SharedOverlay
 import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
+import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import org.jetbrains.skia.EncodedImageFormat
@@ -107,7 +107,7 @@ class DesktopUiRenderVerificationTest {
                 navState = SharedNavState(
                     selectedTab = SharedMainTab.MESSAGES,
                     activeConversation = SharedActiveConversation(peerDest, false),
-                    overlay = SharedOverlay.ContactProfile(peerDest),
+                    overlay = RelaisOverlayDestination.ContactProfile(peerDest),
                 ),
             ),
         )
@@ -126,7 +126,7 @@ class DesktopUiRenderVerificationTest {
             DesktopUiState(
                 runtime = baseRuntime,
                 settings = settings,
-                navState = SharedNavState(overlay = SharedOverlay.Settings(SharedSettingsSubRoute.MAIN)),
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Settings(SharedSettingsSubRoute.MAIN)),
             ),
         )
         renderSnapshot(
@@ -134,7 +134,7 @@ class DesktopUiRenderVerificationTest {
             DesktopUiState(
                 runtime = baseRuntime,
                 settings = settings,
-                navState = SharedNavState(overlay = SharedOverlay.Qr(0)),
+                navState = SharedNavState(overlay = RelaisOverlayDestination.Qr(0)),
             ),
         )
         renderSnapshot(
@@ -148,7 +148,7 @@ class DesktopUiRenderVerificationTest {
                 navState = SharedNavState(
                     selectedTab = SharedMainTab.MESSAGES,
                     activeConversation = SharedActiveConversation(peerDest, false),
-                    overlay = SharedOverlay.ContactProfile(peerDest),
+                    overlay = RelaisOverlayDestination.ContactProfile(peerDest),
                 ),
             ),
         )

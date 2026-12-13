@@ -26,17 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import fr.sakemaer.relais.R
 
-enum class AdvancedSubRoute {
-    NONE,
-    HUB,
-    INTERFACES,
-    PROPAGATION,
-    ANNOUNCES,
-    CALL_AUDIO,
-    NOMADNET,
-    TECHNICAL_ID,
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedHubScreen(

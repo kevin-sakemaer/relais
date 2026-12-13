@@ -107,7 +107,9 @@ object RelaisAdaptiveLayoutPolicy {
         }
         if (navState.overlay != RelaisOverlayDestination.None) {
             return if (isSideInspectorOverlay(navState.overlay)) {
-                if (showInspectorBesideConversation(mode, navState.overlay, navState.activeConversation != null)) {
+                val hasMessagesConversation = navState.selectedTab == RelaisMainTab.MESSAGES &&
+                    navState.activeConversation != null
+                if (showInspectorBesideConversation(mode, navState.overlay, hasMessagesConversation)) {
                     SplitDetailContent.CONVERSATION
                 } else {
                     SplitDetailContent.INSPECTOR_ONLY
