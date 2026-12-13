@@ -1,0 +1,44 @@
+package fr.sakemaer.relais.desktop.engine
+
+import fr.sakemaer.relais.shared.core.SharedAnnounce
+import fr.sakemaer.relais.shared.core.SharedAppSettings
+import fr.sakemaer.relais.shared.core.SharedCallRecord
+import fr.sakemaer.relais.shared.core.SharedContact
+import fr.sakemaer.relais.shared.core.SharedConversationItem
+import fr.sakemaer.relais.shared.core.SharedGroup
+import fr.sakemaer.relais.shared.core.SharedGroupMember
+import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
+import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.core.SharedMessageRequest
+import fr.sakemaer.relais.shared.core.SharedNomadBookmark
+import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
+import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
+import fr.sakemaer.relais.shared.core.SharedTypingSummary
+import fr.sakemaer.relais.shared.ui.shell.SharedNavState
+
+data class DesktopUiState(
+    val runtime: SharedRuntimeSnapshot = SharedRuntimeSnapshot(),
+    val settings: SharedAppSettings = SharedAppSettings(),
+    val navState: SharedNavState = SharedNavState(),
+    val showCallInDetail: Boolean = false,
+    val chats: List<SharedConversationItem> = emptyList(),
+    val archivedChats: List<SharedConversationItem> = emptyList(),
+    val pendingRequests: List<SharedMessageRequest> = emptyList(),
+    val pendingGroupInvites: List<SharedGroup> = emptyList(),
+    val calls: List<SharedCallRecord> = emptyList(),
+    val missedCallsCount: Int = 0,
+    val trustedContacts: List<SharedContact> = emptyList(),
+    val blockedContacts: List<SharedContact> = emptyList(),
+    val activeMessages: List<SharedMessage> = emptyList(),
+    val activeGroupMembers: List<SharedGroupMember> = emptyList(),
+    val activeTypingSummary: SharedTypingSummary? = null,
+    val interfaces: List<SharedInterfaceConfig> = emptyList(),
+    val announces: List<SharedAnnounce> = emptyList(),
+    val nomadBookmarks: List<SharedNomadBookmark> = emptyList(),
+    val nomadMarkup: String = "",
+    val telemetryDialog: SharedTelemetryOverview? = null,
+    val lightboxMessage: SharedMessage? = null,
+    val playingMessageHash: String? = null,
+    val isRecordingVoice: Boolean = false,
+    val toastMessage: String? = null,
+)

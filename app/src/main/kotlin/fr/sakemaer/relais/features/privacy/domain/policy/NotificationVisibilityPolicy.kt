@@ -15,7 +15,16 @@ object NotificationVisibilityPolicy {
     fun shouldShowMessageNotification(
         appInForeground: Boolean,
         isConversationMuted: Boolean = false,
-    ): Boolean = !appInForeground && !isConversationMuted
+        activeConversationId: String? = null,
+        incomingConversationId: String? = null,
+    ): Boolean {
+        if (isConversationMuted) return false
+        if (!appInForeground) return true
+        val active = activeConversationId?.trim().orEmpty()
+        val incoming = incomingConversationId?.trim().orEmpty()
+        if (active.isEmpty() || incoming.isEmpty()) return true
+        return !active.equals(incoming, ignoreCase = true)
+    }
 
     fun shouldShowIncomingCallNotification(appInForeground: Boolean): Boolean = !appInForeground
 

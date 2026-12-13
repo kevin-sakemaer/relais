@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.8",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Foreground Chat Notifications, Desktop Auto-Read & Sentence Capitalization",
+                fr = "Notifications en premier plan, lecture auto Bureau et majuscules automatiques",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Enabled Android incoming message notifications whenever the app is open on the conversation list, Calls tab, Settings, or a different thread (suppressing only notifications for the conversation currently visible on screen).",
+                    fr = "Affichage des notifications de messages entrants sur Android lorsque l’application est ouverte sur la liste des conversations, les appels, les paramètres ou une autre discussion (seule la discussion actuellement affichée reste silencieuse).",
+                ),
+                SharedLocalizedText(
+                    en = "Automatically marked incoming Desktop messages as read and sent encrypted read receipts immediately when arriving in an already-open conversation.",
+                    fr = "Marquage automatique comme lu et envoi immédiat des accusés de lecture sur Bureau lorsqu’un message arrive dans la conversation déjà ouverte.",
+                ),
+                SharedLocalizedText(
+                    en = "Enabled sentence-start auto-capitalization in conversation composers on Android and Desktop while keeping URLs and Backspace lowercase overrides intact.",
+                    fr = "Activation de la majuscule automatique en début de message et après la ponctuation de fin de phrase dans la zone de saisie sur Android et Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.7",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -351,24 +373,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Automatically requests the Reticulum path when opening a 1:1 conversation that has no active route yet, resolving live transport type (Local, Internet, BLE, LoRa) and hop count.",
                     fr = "Interroge automatiquement le réseau Reticulum à l’ouverture d’une conversation 1:1 sans route active pour afficher le type de transport (Local, Internet, BLE, LoRa) et le nombre de sauts.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.19",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Transport-Aware Typing & Voice Recording Indicators",
-                fr = "Indicateurs de frappe et d’enregistrement vocal",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added ephemeral typing and voice-recording indicators (animated bubble at the bottom of the chat and live preview in the conversations list), enabled over Wi-Fi LAN and Internet and automatically disabled on LoRa/BLE.",
-                    fr = "Ajout des indicateurs éphémères de frappe et d’enregistrement vocal (bulle animée en bas du fil et aperçu en direct dans la liste des conversations), actifs en Wi-Fi local et Internet et désactivés automatiquement sur LoRa/BLE.",
-                ),
-                SharedLocalizedText(
-                    en = "Supported small groups (with count summary when multiple members type simultaneously) and added a Typing Indicators toggle in Settings -> Privacy.",
-                    fr = "Prise en charge des petits groupes (avec compteur lorsque plusieurs personnes écrivent ensemble) et ajout d’un interrupteur dans Paramètres -> Confidentialité.",
                 ),
             ),
         ),

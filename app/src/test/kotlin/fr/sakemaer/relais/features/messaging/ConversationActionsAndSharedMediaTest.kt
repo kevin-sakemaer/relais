@@ -114,9 +114,25 @@ class ConversationActionsAndSharedMediaTest {
     }
 
     @Test
-    fun mutedConversationSuppressesBackgroundMessageNotification() {
+    fun mutedConversationAndActiveChatSuppressionMatchForegroundPolicy() {
         assertFalse(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = false, isConversationMuted = true))
+        assertFalse(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = true, isConversationMuted = true))
         assertTrue(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = false, isConversationMuted = false))
-        assertFalse(NotificationVisibilityPolicy.shouldShowMessageNotification(appInForeground = true, isConversationMuted = false))
+        assertTrue(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = null,
+                incomingConversationId = "bob",
+            ),
+        )
+        assertFalse(
+            NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = true,
+                isConversationMuted = false,
+                activeConversationId = "bob",
+                incomingConversationId = "bob",
+            ),
+        )
     }
 }

@@ -109,6 +109,7 @@ private fun DesktopSplitShell(
         val windowMode = SharedLayoutPolicy.resolveWindowMode(maxWidth.value.toInt()).let {
             if (it == SharedWindowMode.COMPACT) SharedWindowMode.MEDIUM_SPLIT else it
         }
+        LaunchedEffect(windowMode) { controller.setWindowMode(windowMode) }
         val navState = state.navState
         val callOngoing = SharedLayoutPolicy.isCallOngoing(state.runtime.callSnapshot.state)
         val detailContent = SharedLayoutPolicy.resolveSplitDetailContent(

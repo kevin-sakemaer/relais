@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.19",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Transport-Aware Typing & Voice Recording Indicators",
+            fr = "Indicateurs de frappe et d’enregistrement vocal",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added ephemeral typing and voice-recording indicators (animated bubble at the bottom of the chat and live preview in the conversations list), enabled over Wi-Fi LAN and Internet and automatically disabled on LoRa/BLE.",
+                fr = "Ajout des indicateurs éphémères de frappe et d’enregistrement vocal (bulle animée en bas du fil et aperçu en direct dans la liste des conversations), actifs en Wi-Fi local et Internet et désactivés automatiquement sur LoRa/BLE.",
+            ),
+            SharedLocalizedText(
+                en = "Supported small groups (with count summary when multiple members type simultaneously) and added a Typing Indicators toggle in Settings -> Privacy.",
+                fr = "Prise en charge des petits groupes (avec compteur lorsque plusieurs personnes écrivent ensemble) et ajout d’un interrupteur dans Paramètres -> Confidentialité.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.18",
         date = "2026-12-12",
         title = SharedLocalizedText(

@@ -4,6 +4,7 @@ import fr.sakemaer.relais.features.advanced.presentation.AdvancedSubRoute
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -391,5 +392,60 @@ class RelaisAdaptiveLayoutPolicyTest {
                 assertTrue("Missing shared pane delegation in $rel", src.contains("Shared"))
             }
         }
+    }
+
+    @Test
+    fun resolveVisibleConversationMatchesPhoneAndSplitVisibilityRules() {
+        val convNav = RelaisNavState(activeConversation = ActiveConversation("alice", isGroup = false))
+        assertEquals(
+            ActiveConversation("alice", isGroup = false),
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.COMPACT,
+                convNav,
+                LxstCallEngine.CallState.IDLE,
+                showCallInDetail = false,
+            ),
+        )
+        assertNull(
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.COMPACT,
+                convNav.copy(overlay = RelaisOverlayDestination.ContactProfile("alice")),
+                LxstCallEngine.CallState.IDLE,
+                showCallInDetail = false,
+            ),
+        )
+        assertNull(
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.MEDIUM_SPLIT,
+                convNav.copy(overlay = RelaisOverlayDestination.ContactProfile("alice")),
+                LxstCallEngine.CallState.IDLE,
+                showCallInDetail = false,
+            ),
+        )
+        assertEquals(
+            ActiveConversation("alice", isGroup = false),
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.EXPANDED_SPLIT,
+                convNav.copy(overlay = RelaisOverlayDestination.ContactProfile("alice")),
+                LxstCallEngine.CallState.IDLE,
+                showCallInDetail = false,
+            ),
+        )
+        assertNull(
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.EXPANDED_SPLIT,
+                convNav.copy(overlay = RelaisOverlayDestination.Settings()),
+                LxstCallEngine.CallState.IDLE,
+                showCallInDetail = false,
+            ),
+        )
+        assertNull(
+            RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                RelaisWindowMode.EXPANDED_SPLIT,
+                convNav,
+                LxstCallEngine.CallState.ACTIVE,
+                showCallInDetail = true,
+            ),
+        )
     }
 }

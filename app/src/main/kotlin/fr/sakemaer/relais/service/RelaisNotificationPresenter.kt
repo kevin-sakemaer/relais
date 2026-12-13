@@ -161,6 +161,7 @@ class RelaisNotificationPresenter(private val appContext: Context) {
             .setContentTitle(title)
             .setContentText(preview.take(140))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pi)

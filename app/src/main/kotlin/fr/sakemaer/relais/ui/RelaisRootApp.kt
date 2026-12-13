@@ -53,6 +53,7 @@ import fr.sakemaer.relais.features.messaging.presentation.ConversationActionsOve
 import fr.sakemaer.relais.features.messaging.presentation.ConversationListItemUi
 import fr.sakemaer.relais.features.messaging.presentation.buildPartitionedConversations
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
+import fr.sakemaer.relais.service.RelaisAppForegroundTracker
 import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.ui.components.ConnectivityStatusPill
 import fr.sakemaer.relais.ui.components.RelaisAnimatedBrandLogo
@@ -64,6 +65,7 @@ import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import fr.sakemaer.relais.ui.navigation.RelaisPredictiveBackHost
 import fr.sakemaer.relais.ui.navigation.SettingsSubRoute
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,7 +95,9 @@ fun RelaisRootApp(
     chatsViewModel: ChatsViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
+    val foregroundTracker: RelaisAppForegroundTracker = koinInject()
     val homeState by chatsViewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(foregroundTracker) { onDispose { foregroundTracker.setActiveConversation(null) } }
 
     var navState by remember { mutableStateOf(RelaisNavState()) }
     var actionTargetConv by remember { mutableStateOf<ConversationListItemUi?>(null) }
@@ -203,6 +207,10 @@ fun RelaisRootApp(
                 onStartCall = onStartCall,
             )
         } else {
+            val compactVisibleConvId = RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+                windowMode, navState, runtime.callSnapshot.state, showCallInDetail = false,
+            )?.id
+            LaunchedEffect(compactVisibleConvId) { foregroundTracker.setActiveConversation(compactVisibleConvId) }
             RelaisPredictiveBackHost(
                 navState = navState,
                 overrideBackEnabled = pendingSharedPayload != null,

@@ -31,6 +31,7 @@ import fr.sakemaer.relais.features.messaging.presentation.ChatsHomeUiState
 import fr.sakemaer.relais.features.messaging.presentation.ChatsViewModel
 import fr.sakemaer.relais.features.messaging.presentation.ConversationListItemUi
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
+import fr.sakemaer.relais.service.RelaisAppForegroundTracker
 import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.ui.navigation.RelaisAdaptiveLayoutPolicy
 import fr.sakemaer.relais.ui.navigation.RelaisMainTab
@@ -40,6 +41,7 @@ import fr.sakemaer.relais.ui.navigation.RelaisWindowMode
 import fr.sakemaer.relais.ui.navigation.SettingsSubRoute
 import fr.sakemaer.relais.ui.navigation.SplitDetailContent
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @Composable
 fun RelaisSplitShell(
@@ -72,6 +74,7 @@ fun RelaisSplitShell(
     onStartCall: (destHash: String, label: String) -> Unit,
     callViewModel: CallActivityViewModel = koinViewModel(),
 ) {
+    val foregroundTracker: RelaisAppForegroundTracker = koinInject()
     var prevCallState by remember { mutableStateOf(runtime.callSnapshot.state) }
     var showCallInDetail by remember {
         mutableStateOf(RelaisAdaptiveLayoutPolicy.isCallOngoing(runtime.callSnapshot.state))
@@ -95,6 +98,10 @@ fun RelaisSplitShell(
         callState = runtime.callSnapshot.state,
         showCallInDetail = showCallInDetail,
     )
+    val splitVisibleConvId = RelaisAdaptiveLayoutPolicy.resolveVisibleConversation(
+        windowMode, navState, runtime.callSnapshot.state, showCallInDetail,
+    )?.id
+    LaunchedEffect(splitVisibleConvId) { foregroundTracker.setActiveConversation(splitVisibleConvId) }
     val showSideInspector = RelaisAdaptiveLayoutPolicy.showInspectorBesideConversation(
         mode = windowMode,
         overlay = navState.overlay,
