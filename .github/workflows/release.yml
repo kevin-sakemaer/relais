@@ -253,6 +253,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -291,12 +292,8 @@ jobs:
             gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md
           fi
 
-  deploy-pages:
-    name: Refresh GitHub Pages
-    needs: [detect-version, publish-release]
-    if: needs.detect-version.outputs.should_release == 'true'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/pages.yml
+      - name: Trigger GitHub Pages refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run pages.yml --ref main || echo "::warning::Failed to dispatch pages.yml; run Deploy GitHub Pages manually if needed."
