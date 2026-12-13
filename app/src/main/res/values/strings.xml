@@ -193,9 +193,9 @@
     <string name="location_stop_live">Stop live sharing</string>
     <string name="settings_live_location_interval">Live location frequency</string>
     <string name="settings_live_location_interval_sub">Send update every %1$s</string>
-    <string name="location_interval_30s">30 sec</string>
     <string name="location_interval_1m">1 min</string>
     <string name="location_interval_5m">5 min</string>
+    <string name="location_interval_10m">10 min</string>
     <string name="location_interval_15m">15 min</string>
     <string name="location_interval_30m">30 min</string>
 

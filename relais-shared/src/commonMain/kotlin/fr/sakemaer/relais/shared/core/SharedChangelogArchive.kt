@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.23",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Predictive Back & Fluid Hero Transitions",
+            fr = "Animations fluides, Heroes & retour prédictif",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Enabled native Android 15 Predictive Back gestures with live card shrinking over the previous screen, plus Material 3 depth transitions across screens and tabs.",
+                fr = "Activation du retour prédictif Android 15 avec rétrécissement fluide de la page sur l’écran précédent et transitions Material 3 entre les écrans et onglets.",
+            ),
+            SharedLocalizedText(
+                en = "Added Hero shared-element animations for conversation avatars and titles (list -> chat -> contact/group info) as well as photo thumbnails -> full-screen lightbox.",
+                fr = "Ajout des animations Hero sur les avatars et titres (liste -> discussion -> fiche contact/groupe) ainsi que sur l’ouverture plein écran des photos.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.22",
         date = "2026-12-13",
         title = SharedLocalizedText(

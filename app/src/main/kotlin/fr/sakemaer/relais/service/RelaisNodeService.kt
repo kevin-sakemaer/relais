@@ -77,6 +77,7 @@ class RelaisNodeService : Service() {
                 engineCoordinator.liveLocationCoordinator.refreshTrackingState()
                 engineCoordinator.refreshForegroundNotification()
             }
+            ACTION_LIVE_LOCATION_SLOT_TICK -> engineCoordinator.liveLocationCoordinator.onSlotAlarmWakeup()
             ACTION_RESTART_NODE -> engineCoordinator.serviceScope.launch {
                 engineCoordinator.restartForIdentityChange(this@RelaisNodeService)
             }
@@ -143,6 +144,7 @@ class RelaisNodeService : Service() {
         const val ACTION_RELOAD_INTERFACES = "fr.sakemaer.relais.ACTION_RELOAD_INTERFACES"
         const val ACTION_SYNC_NOW = "fr.sakemaer.relais.ACTION_SYNC_NOW"
         const val ACTION_REFRESH_LIVE_LOCATION = "fr.sakemaer.relais.ACTION_REFRESH_LIVE_LOC"
+        const val ACTION_LIVE_LOCATION_SLOT_TICK = "fr.sakemaer.relais.ACTION_LIVE_LOC_SLOT_TICK"
         const val ACTION_RESTART_NODE = "fr.sakemaer.relais.ACTION_RESTART_NODE"
 
         const val EXTRA_CONVERSATION_ID = "conversation_id"

@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.11",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Clock-Aligned Shared GPS Polling & Battery Optimization",
+                fr = "Poll GPS mutualisé sur créneaux ronds & économie de batterie",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Replaced continuous GPS tracking with a shared clock-aligned scheduler (sending an immediate fix on start, then one shared GNSS fix on round boundaries such as 12:00, 12:05, 12:10) and shut down all location listeners between slots.",
+                    fr = "Remplacement du suivi GPS continu par un ordonnanceur partagé aligné sur l’horloge (un point immédiat au démarrage puis 1 seul réveil GPS aux créneaux ronds : 12:00, 12:05, 12:10…) avec coupure complète du GPS entre deux envois.",
+                ),
+                SharedLocalizedText(
+                    en = "Added single-flight fix coalescing and a 20-second shared fix cache across all active shared sessions plus hybrid AlarmManager Doze wakeups.",
+                    fr = "Mutualisation « single-flight » avec cache de 20 secondes entre tous les destinataires actifs (1 seule acquisition GNSS et lecture batterie par créneau) et réveil hybride AlarmManager face au mode Doze.",
+                ),
+                SharedLocalizedText(
+                    en = "Updated live location update frequencies to 1 min, 5 min, 10 min, 15 min, and 30 min (added 10 min and removed 30 sec with automatic fallback to 1 min).",
+                    fr = "Mise à jour des fréquences de partage à 1 min, 5 min, 10 min, 15 min et 30 min (ajout de 10 min et retrait de 30 s avec repli automatique vers 1 min).",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.10",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -353,24 +375,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Fixed intermittent blank or slow Contact Details opening (instant initial display while decrypting telemetry in the background, and race-free screen selection during back transitions).",
                     fr = "Correction de l’écran vide ou lent à l’ouverture de la fiche contact (affichage instantané pendant le déchiffrement de la télémétrie et sélection sans conflit lors des transitions retour).",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.23",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Predictive Back & Fluid Hero Transitions",
-                fr = "Animations fluides, Heroes & retour prédictif",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Enabled native Android 15 Predictive Back gestures with live card shrinking over the previous screen, plus Material 3 depth transitions across screens and tabs.",
-                    fr = "Activation du retour prédictif Android 15 avec rétrécissement fluide de la page sur l’écran précédent et transitions Material 3 entre les écrans et onglets.",
-                ),
-                SharedLocalizedText(
-                    en = "Added Hero shared-element animations for conversation avatars and titles (list -> chat -> contact/group info) as well as photo thumbnails -> full-screen lightbox.",
-                    fr = "Ajout des animations Hero sur les avatars et titres (liste -> discussion -> fiche contact/groupe) ainsi que sur l’ouverture plein écran des photos.",
                 ),
             ),
         ),
