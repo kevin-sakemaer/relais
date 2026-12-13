@@ -17,7 +17,8 @@ from html.parser import HTMLParser
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_DIR = ROOT / "site"
 DIST_DIR = SITE_DIR / "dist"
-BASE_URL = "https://kevin-sakemaer.github.io/relais"
+CUSTOM_DOMAIN = "relais.sakemaer.fr"
+BASE_URL = f"https://{CUSTOM_DOMAIN}"
 
 
 def read_app_version() -> tuple[str, int]:
@@ -406,8 +407,16 @@ def verify_dist(version: str) -> None:
     assert locs == [f"{BASE_URL}/", f"{BASE_URL}/fr/"], f"Unexpected sitemap <loc> entries: {locs}"
 
     assert (DIST_DIR / ".nojekyll").is_file()
-    assert (DIST_DIR / "404.html").is_file()
-    print(f"SEO & SITE VERIFY OK (v{version}): /, /fr/, JSON-LD, hreflang, sitemap.xml, robots.txt, and all assets valid.")
+    cname_val = (DIST_DIR / "CNAME").read_text(encoding="utf-8").strip()
+    assert cname_val == CUSTOM_DOMAIN, f"Unexpected CNAME: {cname_val}"
+    manifest_data = json.loads((DIST_DIR / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest_data.get("start_url") == "/", f"Unexpected manifest start_url: {manifest_data.get('start_url')}"
+    for icon in manifest_data.get("icons", []):
+        icon_src = icon.get("src", "").lstrip("/")
+        assert icon_src and (DIST_DIR / icon_src).is_file(), f"Missing manifest icon: {icon_src}"
+    not_found_html = (DIST_DIR / "404.html").read_text(encoding="utf-8")
+    assert "/relais/" not in not_found_html, "404.html still contains /relais/ subpath links"
+    print(f"SEO & SITE VERIFY OK (v{version}): {BASE_URL}/, /fr/, CNAME, JSON-LD, hreflang, sitemap.xml, robots.txt, and all assets valid.")
 
 
 def build() -> str:
@@ -427,6 +436,7 @@ def build() -> str:
     shutil.copy2(SITE_DIR / "templates/404.html", DIST_DIR / "404.html")
 
     (DIST_DIR / ".nojekyll").write_text("", encoding="utf-8")
+    (DIST_DIR / "CNAME").write_text(f"{CUSTOM_DOMAIN}\n", encoding="utf-8")
     (DIST_DIR / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\nSitemap: {BASE_URL}/sitemap.xml\n",
         encoding="utf-8",
@@ -435,13 +445,13 @@ def build() -> str:
     manifest = {
         "name": "Relais — Encrypted Mesh Messenger",
         "short_name": "Relais",
-        "start_url": "/relais/",
+        "start_url": "/",
         "display": "standalone",
         "background_color": "#070d0e",
         "theme_color": "#0e6565",
         "icons": [
-            {"src": "/relais/assets/img/icon-512.png", "sizes": "512x512", "type": "image/png"},
-            {"src": "/relais/assets/img/relais-icon.svg", "sizes": "any", "type": "image/svg+xml"},
+            {"src": "/assets/img/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            {"src": "/assets/img/relais-icon.svg", "sizes": "any", "type": "image/svg+xml"},
         ],
     }
     (DIST_DIR / "manifest.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

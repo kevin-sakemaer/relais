@@ -5,8 +5,8 @@
     <strong>Private messaging, voice calls, and location sharing — no phone number, no account, no central server.</strong>
   </p>
   <p>
-    <a href="https://kevin-sakemaer.github.io/relais/">Official Website (EN)</a> ·
-    <a href="https://kevin-sakemaer.github.io/relais/fr/">Site officiel (FR)</a> ·
+    <a href="https://relais.sakemaer.fr/">Official Website (EN)</a> ·
+    <a href="https://relais.sakemaer.fr/fr/">Site officiel (FR)</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/releases/latest">Download</a> ·
     <a href="docs/screenshots/README.md">Screenshots Gallery</a>
   </p>
