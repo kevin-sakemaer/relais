@@ -11,7 +11,11 @@ import fr.sakemaer.relais.desktop.engine.DesktopNodeEngine
 import fr.sakemaer.relais.desktop.platform.DesktopOsPaths
 import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
 import fr.sakemaer.relais.desktop.platform.DesktopSecretStore
+import fr.sakemaer.relais.desktop.platform.DesktopSingleInstanceLock
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
+import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import fr.sakemaer.relais.reticulum.crypto.MinimalMsgPack
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
@@ -35,6 +39,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -406,7 +411,7 @@ class DesktopOutboundReliabilityTest {
 
             val peerId = RnsIdentity.generate()
             val hubId = RelaisCryptoPrimitives.randomBytes(16)
-            val rawAnn = RnsDestination.buildAnnouncePacket(peerId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY, appData = LxmaUriCodec.encodeAnnounceAppData("Sara"))
+            val rawAnn = RnsDestination.buildAnnouncePacket(peerId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY, appData = LxmaUriCodec.encodeAnnounceAppData("PeerTwo"))
             val relayed9Hops = rawAnn.copy(
                 headerType = RnsConstants.HEADER_2,
                 propagationType = RnsConstants.PROPAGATION_TRANSPORT,
@@ -436,5 +441,116 @@ class DesktopOutboundReliabilityTest {
             node.engine.shutdown()
             node.db.close()
         }
+    }
+
+    @Test
+    fun failedOrOfflineDesktopReadReceiptQueuesAndRetriesUntilPeerMarksMessageRead() = runBlocking {
+        val alice = createNode("rr-alice", "Alice")
+        val bob = createNode("rr-bob", "Bob")
+        try {
+            alice.engine.startIfReady()
+            bob.engine.startIfReady()
+            val wireA = InMemoryWireInterface("rr-wire-a", "AliceWire")
+            val wireB = InMemoryWireInterface("rr-wire-b", "BobWire")
+            wireA.peer = wireB; wireB.peer = wireA
+            wireA.start(); wireB.start()
+            alice.engine.transport!!.registerInterface(wireA)
+            bob.engine.transport!!.registerInterface(wireB)
+
+            val aliceDest = alice.engine.router!!.deliveryDestHex.lowercase()
+            val bobDest = bob.engine.router!!.deliveryDestHex.lowercase()
+            val aliceId = alice.engine.localIdentity!!
+            val bobId = bob.engine.localIdentity!!
+            bob.contactsDao.upsertContact(aliceDest, "Alice", aliceId.hexHash, RelaisCryptoPrimitives.toHexLower(aliceId.publicKey), "TRUSTED")
+            alice.contactsDao.upsertContact(bobDest, "Bob", bobId.hexHash, RelaisCryptoPrimitives.toHexLower(bobId.publicKey), "TRUSTED")
+            alice.engine.transport!!.pathTable.rememberIdentity(RelaisCryptoPrimitives.hexToBytes(bobDest), bobId)
+            bob.engine.transport!!.pathTable.rememberIdentity(RelaisCryptoPrimitives.hexToBytes(aliceDest), aliceId)
+
+            alice.engine.sendTextOrMedia(bobDest, isGroup = false, body = "msg-to-ack-later")
+            val rxDeadline = System.currentTimeMillis() + 4_000L
+            var rxHash: String? = null
+            while (System.currentTimeMillis() < rxDeadline) {
+                rxHash = bob.msgsDao.listMessages(aliceDest).firstOrNull { !it.outgoing }?.messageHash
+                if (rxHash != null) break
+                delay(25L)
+            }
+            assertNotNull(rxHash)
+            assertEquals(0L, alice.msgsDao.listMessages(bobDest).single().peerReadAtMs)
+
+            // Take Bob offline and emit read receipt -> must queue persistently in pending_outbound_queue once direct link attempts fail
+            wireB.stop()
+            bob.engine.sendReadReceipts(aliceDest, listOf(rxHash!!))
+            val qDeadline = System.currentTimeMillis() + 25_000L
+            while (System.currentTimeMillis() < qDeadline) {
+                if (bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE).any { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT }) break
+                delay(100L)
+            }
+            val queued = bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE)
+            assertEquals(1, queued.count { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT && it.messageHash == rxHash })
+
+            // Bring Bob back online, force queue entry due, flush -> Alice flips to READ and queue clears
+            wireB.start()
+            bob.db.withDb { conn -> conn.createStatement().use { it.executeUpdate("UPDATE pending_outbound_queue SET next_retry_ms = 0") } }
+            bob.engine.flushOutboundQueue()
+
+            val readDeadline = System.currentTimeMillis() + 4_000L
+            while (System.currentTimeMillis() < readDeadline) {
+                if (alice.msgsDao.listMessages(bobDest).single().peerReadAtMs > 0L) break
+                delay(25L)
+            }
+            assertTrue("Queued read receipt must mark sender's message READ after reconnect", alice.msgsDao.listMessages(bobDest).single().peerReadAtMs > 0L)
+            assertTrue(bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE).none { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT })
+        } finally {
+            alice.engine.shutdown(); bob.engine.shutdown()
+            alice.db.close(); bob.db.close()
+        }
+    }
+
+    @Test
+    fun desktopResolvesLiveAndPersistedPeerRouteAndRequestsMissingPath() = runBlocking {
+        val node = createNode("route-track", "RouteDesktop")
+        try {
+            node.engine.startIfReady()
+            val t = node.engine.transport!!
+            val peerId = RnsIdentity.generate()
+            val peerDest = RnsDestination.destinationHash(peerId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
+            val peerHex = RelaisCryptoPrimitives.toHexLower(peerDest)
+
+            // 1. Falls back to persisted announce in SQLite when PathTable has no live path
+            node.idDao.upsertAnnounce(SharedAnnounce(peerHex, peerId.hexHash, RelaisCryptoPrimitives.toHexLower(peerId.publicKey), "Peer", "lxmf.delivery", hops = 6, viaInterface = "tcp_hub", lastSeenMs = System.currentTimeMillis()))
+            assertEquals(PeerRouteInfo(PeerTransportKind.INTERNET, 6), node.engine.resolvePeerRoute(peerHex))
+
+            // 2. Live PathTable auto_lan overrides persisted 6-hop TCP entry
+            val wire = InMemoryWireInterface("auto_lan", "Wi-Fi LAN", kind = RnsInterface.Kind.AUTO_LAN)
+            wire.start()
+            t.registerInterface(wire)
+            t.pathTable.updatePath(peerDest, null, hops = 1, interfaceId = "auto_lan", preferDirectLocal = true)
+            assertEquals(PeerRouteInfo(PeerTransportKind.LOCAL, 1), node.engine.resolvePeerRoute(peerHex))
+
+            // 3. Unknown peer without live path triggers retried PATH_REQUEST when interface online
+            val missingId = RnsIdentity.generate()
+            val missingHex = RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(missingId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY))
+            node.engine.requestPeerRouteIfMissing(missingHex)
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (System.currentTimeMillis() < deadline && wire.txPackets.none { it.packetType == RnsConstants.PKT_DATA }) {
+                delay(25L)
+            }
+            assertTrue("Expected PATH_REQUEST packet when opening 1:1 chat without live route", wire.txPackets.any { it.packetType == RnsConstants.PKT_DATA })
+        } finally {
+            node.engine.shutdown()
+            node.db.close()
+        }
+    }
+
+    @Test
+    fun singleInstanceLockBlocksSecondConcurrentHolderAndReleasesCleanly() {
+        val lockDir = File(rootTemp, "single-lock")
+        val first = DesktopSingleInstanceLock.tryAcquire(lockDir)
+        assertNotNull(first)
+        assertNull(DesktopSingleInstanceLock.tryAcquire(lockDir))
+        first!!.close()
+        val third = DesktopSingleInstanceLock.tryAcquire(lockDir)
+        assertNotNull(third)
+        third!!.close()
     }
 }

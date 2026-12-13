@@ -7,6 +7,7 @@ import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
@@ -51,6 +52,7 @@ class DesktopNodeEngine(
     private val startMutex = Mutex()
     private val activeInterfaces = ArrayList<RnsInterface>()
     private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault)
+    private val routeTracker = DesktopRouteTracker()
 
     @Volatile var transport: RnsTransport? = null; private set
     @Volatile var router: LxmfRouter? = null; private set
@@ -335,7 +337,9 @@ class DesktopNodeEngine(
 
     suspend fun flushOutboundQueue() { val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
     fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
-    fun sendReadReceipts(convId: String, hashes: List<String>) { val r = router ?: return; val t = transport ?: return; outbound.sendReadReceipts(scope, r, t, convId, hashes) }
+    fun sendReadReceipts(convId: String, hashes: List<String>) = outbound.sendReadReceipts(scope, router, transport, convId, hashes)
+    fun resolvePeerRoute(destHash: String): PeerRouteInfo? = routeTracker.resolvePeerRoute(destHash, transport, identityDao)
+    fun requestPeerRouteIfMissing(destHash: String) = routeTracker.requestPeerRouteIfMissing(destHash, transport, contactsDao, scope)
 
     fun startCall(destHash: String) {
         val eng = callEngine ?: return

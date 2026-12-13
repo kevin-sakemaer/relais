@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
 import fr.sakemaer.relais.shared.ui.screens.SharedCallDetailPane
@@ -43,6 +45,7 @@ import fr.sakemaer.relais.shared.ui.shell.SharedSplitNavigationRail
 import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
 import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
+import fr.sakemaer.relais.shared.ui.theme.tr
 
 @Composable
 fun DesktopRootApp(controller: DesktopAppController) {
@@ -219,13 +222,30 @@ private fun DesktopSplitShell(
                             val conv = navState.activeConversation!!
                             val convItem = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(conv.id, true) }
                             val isSelf = conv.id == SharedConstants.SELF_NOTE_ID
+                            val route = if (!conv.isGroup && !isSelf) state.activePeerRoute else null
+                            val routeText = route?.let { r ->
+                                val kindLabel = when (r.transportKind) {
+                                    PeerTransportKind.LOCAL -> tr("route_transport_local")
+                                    PeerTransportKind.INTERNET -> tr("route_transport_internet")
+                                    PeerTransportKind.BLE -> tr("route_transport_ble")
+                                    PeerTransportKind.LORA -> tr("route_transport_lora")
+                                    PeerTransportKind.OTHER -> tr("route_transport_other")
+                                }
+                                if (r.hops <= 1) tr("conv_route_single_hop", kindLabel) else tr("conv_route_multi_hops", kindLabel, r.hops)
+                            }
+                            val routeColor = if (route?.transportKind == PeerTransportKind.LOCAL) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                             key(conv.id, conv.isGroup) {
                                 SharedConversationPane(
                                     conversationId = conv.id,
                                     title = convItem?.title ?: conv.id.take(8),
                                     isGroup = conv.isGroup,
                                     isSelfNote = isSelf,
-                                    routeSummary = null,
+                                    routeSummary = routeText,
+                                    routeSummaryColor = routeColor,
                                     isSharingLiveLocation = false,
                                     messages = state.activeMessages,
                                     senderNameResolver = controller::resolveSenderName,

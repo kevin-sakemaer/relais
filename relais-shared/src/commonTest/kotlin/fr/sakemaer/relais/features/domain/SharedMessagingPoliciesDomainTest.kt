@@ -3,9 +3,11 @@ package fr.sakemaer.relais.features.domain
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageLinkParser
 import fr.sakemaer.relais.features.messaging.domain.MessageReactionPolicy
+import fr.sakemaer.relais.features.messaging.domain.PeerRouteLookupPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.GroupTypingCandidate
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
+import fr.sakemaer.relais.features.messaging.domain.model.MessageDeliveryStatus
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteClassifier
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
@@ -13,6 +15,8 @@ import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
+import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -180,5 +184,50 @@ class SharedMessagingPoliciesDomainTest {
             ),
         )
         assertEquals(listOf(b1), NodeMaintenancePolicy.selectBackupPropagationHexes(p, listOf(b1 to 1)))
+    }
+
+    @Test
+    fun readReceiptDeliveryAndPeerRouteLookupPoliciesCoverAllBranches() {
+        assertEquals(7, MessageDeliveryStatus.entries.size)
+        val validHashes = (1..6).map { idx -> "$idx".repeat(64) }
+        val normalized = ReadReceiptDeliveryPolicy.normalizeValidTargetHashes(
+            listOf("  ${validHashes[0].uppercase()} ", validHashes[0], "short", "z".repeat(64)) + validHashes.drop(1),
+        )
+        assertEquals(validHashes, normalized)
+        val chunks = ReadReceiptDeliveryPolicy.chunkForTransmission(validHashes)
+        assertEquals(listOf(validHashes.take(5), validHashes.drop(5)), chunks)
+        assertEquals("rr:${"aa".repeat(16)}:${validHashes[0]}", ReadReceiptDeliveryPolicy.buildQueueId(" ${"AA".repeat(16)} ", " ${validHashes[0]} "))
+        assertTrue(ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT))
+        assertFalse(ReadReceiptDeliveryPolicy.isReadReceiptQueueReason("RETRY"))
+
+        val t0 = 1_000_000L
+        assertTrue(ReadReceiptDeliveryPolicy.shouldRetryFailedReceipt(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, 1, t0, t0 + 100L))
+        assertTrue(ReadReceiptDeliveryPolicy.shouldRetryFailedReceipt(LxmfRouter.DeliveryOutcome.FAILED_REJECTED, 1, t0, t0 + 100L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryFailedReceipt(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT, 1, t0, t0 + 100L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryFailedReceipt(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, ReadReceiptDeliveryPolicy.MAX_READ_RECEIPT_ATTEMPTS, t0, t0 + 100L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryFailedReceipt(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, 1, t0, t0 + ReadReceiptDeliveryPolicy.MAX_READ_RECEIPT_AGE_MS + 1L))
+
+        assertTrue(ReadReceiptDeliveryPolicy.shouldAllowDeliveryStateTransition(0L, MessageDeliveryStatus.SENT_RELAY))
+        assertTrue(ReadReceiptDeliveryPolicy.shouldAllowDeliveryStateTransition(1234L, MessageDeliveryStatus.DELIVERED))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldAllowDeliveryStateTransition(1234L, MessageDeliveryStatus.SENT_RELAY))
+
+        val peer = "aabbccddeeff00112233445566778899"
+        assertTrue(PeerRouteLookupPolicy.isValidPeerDestHash("  ${peer.uppercase()}  "))
+        assertFalse(PeerRouteLookupPolicy.isValidPeerDestHash("short"))
+        assertFalse(PeerRouteLookupPolicy.isValidPeerDestHash("zzzzccddeeff00112233445566778899"))
+        assertFalse(PeerRouteLookupPolicy.isValidPeerDestHash("!!!!ccddeeff00112233445566778899"))
+        assertFalse(PeerRouteLookupPolicy.isValidPeerDestHash(SelfNoteConversation.CONVERSATION_ID))
+
+        val lan = setOf("auto_lan")
+        val lanAndTcp = setOf("auto_lan", "tcp_1")
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(true, peer, false, false, lan, 10_000L, 0L, emptySet()))
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, SelfNoteConversation.CONVERSATION_ID, false, false, lan, 10_000L, 0L, emptySet()))
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, true, false, lan, 10_000L, 0L, emptySet()))
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, true, lan, 10_000L, 0L, emptySet()))
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, emptySet(), 10_000L, 0L, emptySet()))
+        assertTrue(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lan, 10_000L, 0L, emptySet()))
+        assertFalse(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lan, 20_000L, 10_000L, lan))
+        assertTrue(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lanAndTcp, 20_000L, 10_000L, lan))
+        assertTrue(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lan, 10_000L + PeerRouteLookupPolicy.REQUEST_COOLDOWN_MS, 10_000L, lan))
     }
 }

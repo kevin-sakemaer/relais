@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -75,6 +76,7 @@ fun SharedConversationPane(
     isGroup: Boolean,
     isSelfNote: Boolean,
     routeSummary: String?,
+    routeSummaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     isSharingLiveLocation: Boolean,
     messages: List<SharedMessage>,
     senderNameResolver: (String) -> String,
@@ -130,6 +132,7 @@ fun SharedConversationPane(
                         isSelfNote = isSelfNote,
                         isSharingLiveLocation = isSharingLiveLocation,
                         routeSummary = routeSummary,
+                        routeSummaryColor = routeSummaryColor,
                         avatarSize = 38.dp,
                         onClick = onOpenInfo,
                     )

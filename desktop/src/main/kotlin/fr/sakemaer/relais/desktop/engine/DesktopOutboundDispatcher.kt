@@ -7,13 +7,13 @@ import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTypingCodec
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
@@ -197,7 +197,22 @@ internal class DesktopOutboundDispatcher(
         transport: RnsTransport,
         onStateUpdated: (() -> Unit)? = null,
     ) {
-        for (entry in messagesDao.listDueQueueEntries()) {
+        val (receiptItems, msgItems) = messagesDao.listDueQueueEntries()
+            .partition { ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(it.reason) }
+        if (receiptItems.isNotEmpty()) {
+            DesktopReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages) { targetHex, fields ->
+                val destBytes = RelaisCryptoPrimitives.hexToBytes(targetHex)
+                withPeerLockIfSmall(targetHex, serialize = true) {
+                    router.sendMessage(
+                        destinationHash16 = destBytes,
+                        fields = fields,
+                        recipientIdentityHint = resolveRecipientIdentity(targetHex, transport),
+                        allowPropagatedFallback = true,
+                    ).outcome
+                }
+            }
+        }
+        for (entry in msgItems) {
             if (!inFlightMessages.add(entry.messageHash)) continue
             try {
                 val m = messagesDao.getMessage(entry.messageHash)
@@ -271,26 +286,31 @@ internal class DesktopOutboundDispatcher(
 
     fun sendReadReceipts(
         scope: CoroutineScope,
-        router: LxmfRouter,
-        transport: RnsTransport,
+        router: LxmfRouter?,
+        transport: RnsTransport?,
         convId: String,
         hashes: List<String>,
     ) {
         if (hashes.isEmpty() || convId == SharedConstants.SELF_NOTE_ID) return
-        val chunks = hashes.distinct().chunked(LxmfReadReceiptCodec.MAX_BATCH_HASHES)
+        val cleanPeer = LxmaUriCodec.normalizeDestHashHex(convId) ?: return
+        val validHashes = ReadReceiptDeliveryPolicy.normalizeValidTargetHashes(hashes)
+        if (validHashes.isEmpty()) return
+        val nowMs = System.currentTimeMillis()
+        if (router == null || transport == null) {
+            DesktopReadReceiptDispatcher.enqueuePendingReadReceipts(messagesDao, cleanPeer, validHashes, nowMs, attempts = 0, nextRetryMs = nowMs)
+            return
+        }
         scope.launch {
-            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(convId) }.getOrNull() ?: return@launch
-            val nowMs = System.currentTimeMillis()
-            val hint = resolveRecipientIdentity(convId, transport)
-            withPeerLockIfSmall(convId, serialize = true) {
-                for (chunk in chunks) {
-                    val fields = LxmfReadReceiptCodec.encodeReadReceiptFields(chunk, nowMs)
-                    if (fields.isEmpty()) continue
+            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(cleanPeer) }.getOrNull() ?: return@launch
+            val hint = resolveRecipientIdentity(cleanPeer, transport)
+            withPeerLockIfSmall(cleanPeer, serialize = true) {
+                DesktopReadReceiptDispatcher.sendReadReceipts(messagesDao, cleanPeer, validHashes, nowMs) { _, fields ->
                     router.sendMessage(
                         destinationHash16 = destBytes,
                         fields = fields,
                         recipientIdentityHint = hint,
-                    )
+                        allowPropagatedFallback = true,
+                    ).outcome
                 }
             }
         }

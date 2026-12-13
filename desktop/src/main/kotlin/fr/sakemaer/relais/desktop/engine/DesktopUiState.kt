@@ -1,5 +1,7 @@
 package fr.sakemaer.relais.desktop.engine
 
+import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedAppSettings
 import fr.sakemaer.relais.shared.core.SharedCallRecord
@@ -32,6 +34,7 @@ data class DesktopUiState(
     val activeMessages: List<SharedMessage> = emptyList(),
     val activeGroupMembers: List<SharedGroupMember> = emptyList(),
     val activeTypingSummary: SharedTypingSummary? = null,
+    val activePeerRoute: PeerRouteInfo? = null,
     val interfaces: List<SharedInterfaceConfig> = emptyList(),
     val announces: List<SharedAnnounce> = emptyList(),
     val nomadBookmarks: List<SharedNomadBookmark> = emptyList(),

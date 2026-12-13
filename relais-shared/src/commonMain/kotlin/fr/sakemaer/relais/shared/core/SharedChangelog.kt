@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.10",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Desktop Route & Hop Header, Persistent Read Receipts & Single-Instance Lock",
+                fr = "Route et sauts sur Bureau, file d’accusés de lecture et verrou d’instance unique",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added the live transport type and hop count subtitle (Local, Internet, BLE, LoRa) under the contact name in Desktop conversations, with automatic Reticulum path lookup on open.",
+                    fr = "Ajout de l’indicateur de type de connexion et du nombre de sauts (Local, Internet, BLE, LoRa) sous le nom du contact sur Bureau, avec recherche de route automatique à l’ouverture.",
+                ),
+                SharedLocalizedText(
+                    en = "Added persistent read-receipt retry queuing and opportunistic-safe batching on Desktop (sharing ReadReceiptDeliveryPolicy with Android) so read receipts are never lost across offline periods or reconnects.",
+                    fr = "Ajout d’une file de réessai persistante et d’envois groupés sur Bureau (partageant ReadReceiptDeliveryPolicy avec Android) pour ne jamais perdre d’accusé de lecture lors d’une déconnexion ou d’un redémarrage.",
+                ),
+                SharedLocalizedText(
+                    en = "Added a Desktop single-instance file lock to prevent duplicate instances from competing over SQLite or LAN UDP sockets.",
+                    fr = "Ajout d’un verrou d’instance unique sur Bureau pour éviter que deux processus concurrents n’entrent en conflit sur la base SQLite ou les ports UDP LAN.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.9",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -349,24 +371,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added Hero shared-element animations for conversation avatars and titles (list -> chat -> contact/group info) as well as photo thumbnails -> full-screen lightbox.",
                     fr = "Ajout des animations Hero sur les avatars et titres (liste -> discussion -> fiche contact/groupe) ainsi que sur l’ouverture plein écran des photos.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.22",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Unified Contact Telemetry & Non-GPS Sensors",
-                fr = "Télémétrie complète et capteurs sans GPS",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Accepted non-GPS LXMF telemetry packets (battery-only laptops/servers, CPU, RAM, storage, temperature, humidity, pressure, light, and radio RSSI/SNR).",
-                    fr = "Prise en charge de la télémétrie LXMF sans GPS (batterie seule pour ordinateurs/serveurs, CPU, RAM, stockage, température, humidité, pression, luminosité et signal radio RSSI/SNR).",
-                ),
-                SharedLocalizedText(
-                    en = "Replaced the location action on Contact Details with a dedicated Telemetry screen, adding a vertical details menu in the map toolbar when extra sensor telemetry is present.",
-                    fr = "Remplacement du bouton position sur la fiche contact par un écran Télémétrie unifié, avec un menu détails vertical sur la carte lorsque d’autres capteurs sont disponibles.",
                 ),
             ),
         ),
