@@ -1,0 +1,323 @@
+{
+  "hub": {
+    "title": "Comparer Relais : WhatsApp, Signal, Telegram, SMS et RCS",
+    "description": "Comparatif factuel entre Relais, WhatsApp, Signal, Telegram, SMS et RCS : compte, chiffrement, métadonnées, hors-ligne et sources officielles.",
+    "canonical": "https://relais.sakemaer.fr/fr/comparer/",
+    "alt_canonical": "https://relais.sakemaer.fr/compare/",
+    "alt_href": "/compare/",
+    "crumb_label": "Comparer",
+    "kicker": "Comparatif factuel",
+    "h1": "Relais face aux autres messageries",
+    "sub": "Pas de croyances ni de slogans marketing. Chaque ligne s'appuie sur les livres blancs officiels, normes GSMA/3GPP/IETF et le code source public.",
+    "verified_badge": "Faits vérifiés sur les documents officiels et normes publiées",
+    "matrix_headers": ["Critère", "Relais", "WhatsApp", "Signal", "Telegram", "SMS", "RCS"],
+    "matrix_rows": [
+      {
+        "criterion": "Compte / Numéro de téléphone",
+        "cells": [
+          { "tone": "yes", "badge": "Aucun", "detail": "Clés locales" },
+          { "tone": "no", "badge": "Numéro requis", "detail": "SIM obligatoire" },
+          { "tone": "no", "badge": "Numéro requis", "detail": "Masqué par défaut" },
+          { "tone": "no", "badge": "Numéro requis", "detail": "Ou ID Fragment" },
+          { "tone": "no", "badge": "Numéro SIM", "detail": "Lié opérateur" },
+          { "tone": "no", "badge": "Numéro SIM", "detail": "IMS opérateur" }
+        ]
+      },
+      {
+        "criterion": "Chiffrement E2EE 1:1 par défaut",
+        "cells": [
+          { "tone": "yes", "badge": "Toujours actif", "detail": "Reticulum" },
+          { "tone": "yes", "badge": "Toujours actif", "detail": "Protocole Signal" },
+          { "tone": "yes", "badge": "Toujours actif", "detail": "PQXDH + Ratchet" },
+          { "tone": "partial", "badge": "Cloud par défaut", "detail": "E2EE optionnel" },
+          { "tone": "no", "badge": "Aucun", "detail": "En clair sur SMSC" },
+          { "tone": "partial", "badge": "Variable", "detail": "Selon MLS / app" }
+        ]
+      },
+      {
+        "criterion": "Chiffrement E2EE des groupes",
+        "cells": [
+          { "tone": "yes", "badge": "Toujours actif", "detail": "Pair à pair RNS" },
+          { "tone": "yes", "badge": "Toujours actif", "detail": "Sender Keys" },
+          { "tone": "yes", "badge": "Toujours actif", "detail": "Groupes privés" },
+          { "tone": "no", "badge": "Cloud serveur", "detail": "Pas d'E2EE groupe" },
+          { "tone": "no", "badge": "Aucun", "detail": "MMS non chiffré" },
+          { "tone": "partial", "badge": "Variable", "detail": "Déploiement MLS" }
+        ]
+      },
+      {
+        "criterion": "Fonctionne sans Internet",
+        "cells": [
+          { "tone": "yes", "badge": "Oui", "detail": "Wi-Fi, BLE, LoRa" },
+          { "tone": "no", "badge": "Non", "detail": "Internet requis" },
+          { "tone": "no", "badge": "Non", "detail": "Internet requis" },
+          { "tone": "no", "badge": "Non", "detail": "Internet requis" },
+          { "tone": "partial", "badge": "Antenne GSM", "detail": "Réseau requis" },
+          { "tone": "no", "badge": "Non", "detail": "Données IP / Wi-Fi" }
+        ]
+      },
+      {
+        "criterion": "Relais auto-hébergeables",
+        "cells": [
+          { "tone": "yes", "badge": "Oui", "detail": "rnsd / lxmd + IFAC" },
+          { "tone": "no", "badge": "Non", "detail": "Serveurs Meta" },
+          { "tone": "no", "badge": "Non", "detail": "Clients figés" },
+          { "tone": "no", "badge": "Non", "detail": "Serveurs fermés" },
+          { "tone": "no", "badge": "Non", "detail": "Opérateurs télécom" },
+          { "tone": "no", "badge": "Non", "detail": "Opérateur / Éditeur" }
+        ]
+      },
+      {
+        "criterion": "Transparence Open Source",
+        "cells": [
+          { "tone": "yes", "badge": "Complète", "detail": "App + protocole" },
+          { "tone": "no", "badge": "Fermé", "detail": "Propriétaire" },
+          { "tone": "yes", "badge": "Ouvert", "detail": "GPLv3 + AGPLv3" },
+          { "tone": "partial", "badge": "Partielle", "detail": "Serveur fermé" },
+          { "tone": "no", "badge": "Spec télécom", "detail": "Cœur propriétaire" },
+          { "tone": "partial", "badge": "Spec ouverte", "detail": "Apps variables" }
+        ]
+      },
+      {
+        "criterion": "Plateformes disponibles",
+        "cells": [
+          { "tone": "info", "badge": "Android + 3 PC", "detail": "Pas d'iOS encore" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Web inclus" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Apps natives" },
+          { "tone": "info", "badge": "iOS, Android, PC", "detail": "Web inclus" },
+          { "tone": "info", "badge": "Natif téléphone", "detail": "SIM requise" },
+          { "tone": "info", "badge": "Android & iOS 18+", "detail": "Selon opérateur" }
+        ]
+      }
+    ],
+    "matrix_note": "Précision : le maillage Bluetooth LE et la radio LoRa RNode (USB/BT) sont disponibles sur Android ; la version ordinateur gère le Wi-Fi local, les relais TCP/IFAC et les nœuds de propagation.",
+    "cards_title": "Comparatifs détaillés par service",
+    "read_more": "Voir le comparatif",
+    "sources_title": "Documents de référence utilisés pour ces comparatifs",
+    "sources": [
+      { "label": "Manuel officiel Reticulum Network Stack", "publisher": "Reticulum", "url": "https://markqvist.github.io/Reticulum/manual/" },
+      { "label": "WhatsApp Security Whitepaper (Encryption Overview)", "publisher": "Meta / WhatsApp", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
+      { "label": "Spécifications Signal Protocol, PQXDH & Sealed Sender", "publisher": "Signal Messenger", "url": "https://signal.org/docs/" },
+      { "label": "FAQ officielle Telegram (Cloud vs Secret Chats)", "publisher": "Telegram", "url": "https://telegram.org/faq" },
+      { "label": "Norme 3GPP TS 23.040 (SMS) & NIST SP 800-63B", "publisher": "3GPP / NIST", "url": "https://pages.nist.gov/800-63-3/sp800-63b.html" },
+      { "label": "GSMA RCS Universal Profile 3.0 & chiffrement MLS", "publisher": "GSMA", "url": "https://www.gsma.com/newsroom/resources/rcs-encryption-a-leap-towards-secure-and-interoperable-messaging/" }
+    ]
+  },
+
+  "pages": [
+    {
+      "slug": "whatsapp",
+      "alt_slug": "whatsapp",
+      "name": "WhatsApp",
+      "card_summary": "Comparer chiffrement Signal, numéro Meta obligatoire, métadonnées, sauvegardes et mode hors-ligne.",
+      "title": "Relais vs WhatsApp : Chiffrement, Données & Hors-Ligne",
+      "description": "Comparatif factuel entre Relais et WhatsApp : protocole Signal, compte téléphone Meta, métadonnées, sauvegardes cloud et fonctionnement hors-ligne.",
+      "h1": "Relais vs WhatsApp",
+      "sub": "WhatsApp chiffre le contenu des échanges avec le protocole Signal et touche des milliards de personnes, mais impose un numéro de téléphone, les serveurs de Meta et une connexion Internet. Relais privilégie l'absence de compte et l'autonomie hors-réseau.",
+      "headers": ["Critère", "Relais", "WhatsApp"],
+      "rows": [
+        { "criterion": "Inscription & Identité", "relais": { "tone": "yes", "badge": "Aucun compte", "detail": "Paire de clés locale X25519 + Ed25519, sans numéro ni e-mail." }, "other": { "tone": "no", "badge": "Numéro requis", "detail": "L'inscription et l'annuaire reposent sur un numéro de téléphone." } },
+        { "criterion": "Chiffrement messages & appels", "relais": { "tone": "yes", "badge": "E2EE par défaut", "detail": "Chiffrement Reticulum sur discussions 1:1, groupes, fichiers et appels LXST." }, "other": { "tone": "yes", "badge": "E2EE par défaut", "detail": "Protocole Signal (Curve25519, AES-256, HMAC-SHA256) sur chats et appels." } },
+        { "criterion": "Forward Secrecy", "relais": { "tone": "partial", "badge": "Par lien + Ratchets", "detail": "Clés éphémères X25519 par lien plus ratchets optionnels par contact." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Renouvellement automatique de clé à chaque message (X3DH + Double Ratchet)." } },
+        { "criterion": "Métadonnées & Serveurs", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Aucun annuaire central. En Wi-Fi local ou radio, aucune IP Internet exposée ; relais rnsd/lxmd privés possibles." }, "other": { "tone": "no", "badge": "Serveurs centraux Meta", "detail": "Meta achemine tout le trafic et collecte numéro, appareil, IP et graphe de contacts." } },
+        { "criterion": "Sauvegardes chiffrées", "relais": { "tone": "yes", "badge": "Fichier local PBKDF2", "detail": "Export manuel .relaisbackup chiffré, sans envoi vers un cloud tiers." }, "other": { "tone": "partial", "badge": "Optionnel en E2EE", "detail": "Les sauvegardes iCloud/Google Drive nécessitent d'activer le chiffrement E2EE (OPAQUE/HSM)." } },
+        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne en Wi-Fi local, et sur Android via Bluetooth Mesh ou radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet indispensable", "detail": "Impossible d'envoyer un message sans accès aux serveurs Meta." } },
+        { "criterion": "Ouverture du code source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et pile Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "no", "badge": "Propriétaire fermé", "detail": "Applications clientes et serveurs WhatsApp entièrement fermés." } },
+        { "criterion": "Systèmes supportés", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Android 8.0+, Linux, macOS, Windows. Pas d'app iOS pour le moment." }, "other": { "tone": "yes", "badge": "Tous OS + iOS", "detail": "Android, iOS, Windows, macOS et WhatsApp Web." } }
+      ],
+      "competitor_strengths": [
+        "Chiffrement de bout en bout par défaut via le protocole Signal sur messages, groupes et appels vidéo.",
+        "Rotation de clé par message (Double Ratchet) et sauvegardes cloud chiffrées en option.",
+        "Adoption quasi universelle sur iPhone et Android avec appels vidéo de groupe."
+      ],
+      "relais_strengths": [
+        "Zéro numéro de téléphone, carte SIM ou compte d'entreprise demandé.",
+        "Continue de fonctionner sans Internet via Wi-Fi local, Bluetooth Android ou radio LoRa.",
+        "Code entièrement ouvert avec possibilité d'héberger son propre relais familial privé."
+      ],
+      "when_other": "Gardez WhatsApp pour joindre facilement vos proches équipés d'iPhone ou passer des appels vidéo classiques sur Internet.",
+      "when_relais": "Utilisez Relais pour échanger sans numéro de téléphone, rester joignable hors-réseau ou garder la maîtrise complète de vos relais.",
+      "faq_items": [
+        { "q": "Le chiffrement du contenu sur WhatsApp est-il inférieur à Relais ?", "a": "Non. WhatsApp utilise le protocole Signal (X3DH et Double Ratchet), dont la rotation par message est plus poussée que Reticulum. La différence porte sur l'identité par téléphone, les métadonnées Meta, le code fermé et l'usage hors-ligne." },
+        { "q": "Meta peut-il lire les messages WhatsApp ?", "a": "Selon le livre blanc WhatsApp, les messages personnels et groupes sont chiffrés de bout en bout, tandis que Meta traite les métadonnées d'acheminement (numéros, appareils, IP, horaires)." },
+        { "q": "Puis-je remplacer WhatsApp avec des contacts sur iPhone ?", "a": "Pas encore directement : Relais tourne aujourd'hui sur Android, Linux, macOS et Windows sans version iOS." }
+      ],
+      "sources": [
+        { "label": "WhatsApp Security Whitepaper", "publisher": "WhatsApp / Meta", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
+        { "label": "Politique de confidentialité WhatsApp", "publisher": "WhatsApp", "url": "https://www.whatsapp.com/legal/privacy-policy" },
+        { "label": "Manuel Reticulum Network Stack", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "signal",
+      "alt_slug": "signal",
+      "name": "Signal",
+      "card_summary": "Comparer PQXDH, Sealed Sender et identifiants Signal face au réseau décentralisé Relais.",
+      "title": "Relais vs Signal : Cryptographie, Métadonnées & Mesh",
+      "description": "Comparaison technique honnête entre Relais et Signal : PQXDH et Double Ratchet vs Reticulum, inscription téléphone, Sealed Sender et hors-ligne.",
+      "h1": "Relais vs Signal",
+      "sub": "Signal reste la référence cryptographique des messageries cloud grâce à PQXDH, Double Ratchet et Sealed Sender. Relais répond à un besoin complémentaire : aucune inscription téléphonique, aucun serveur obligatoire et liaisons Wi-Fi, Bluetooth ou radio sans Internet.",
+      "headers": ["Critère", "Relais", "Signal"],
+      "rows": [
+        { "criterion": "Inscription obligatoire", "relais": { "tone": "yes", "badge": "Aucun numéro", "detail": "Génération de clés locale immédiate sans inscription ni SMS." }, "other": { "tone": "no", "badge": "Numéro requis", "detail": "Un numéro est requis pour créer le compte (masqué dans les chats grâce aux noms d'utilisateur)." } },
+        { "criterion": "Échange de clés", "relais": { "tone": "partial", "badge": "Courbes classiques", "detail": "X25519 + Ed25519 + HKDF-SHA256 + AES-256-CBC/HMAC-SHA256." }, "other": { "tone": "yes", "badge": "PQXDH post-quantique", "detail": "Hybride X25519 + ML-KEM (Kyber) contre la collecte future." } },
+        { "criterion": "Confidentialité persistante", "relais": { "tone": "partial", "badge": "Par lien + Ratchets", "detail": "Clés éphémères X25519 par lien et ratchets optionnels par contact." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Clé unique éphémère par message avec auto-guérison après compromission." } },
+        { "criterion": "Protection des métadonnées", "relais": { "tone": "yes", "badge": "Pas d'annuaire central", "detail": "Zéro serveur en local/radio ; relais rnsd/lxmd privés auto-hébergeables." }, "other": { "tone": "yes", "badge": "Sealed Sender + SGX", "detail": "Sealed Sender cache l'expéditeur au serveur ; découverte par enclaves SGX." } },
+        { "criterion": "Architecture & Fédération", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Relais publics ou privés isolés par IFAC, plus liens directs P2P." }, "other": { "tone": "no", "badge": "Opérateur unique", "detail": "Serveur AGPLv3 ouvert mais clients officiels reliés uniquement aux serveurs Signal." } },
+        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Sans Internet en Wi-Fi local, et sur Android en Bluetooth Mesh ou radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet requis", "detail": "Tout message et appel transite par les serveurs Signal sur Internet." } },
+        { "criterion": "Licences Open Source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et cœur Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3", "detail": "Clients et serveur ouverts, audités de façon indépendante." } },
+        { "criterion": "Plateformes & Appels", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Appels audio FDX/PTT ; pas encore d'iOS ni d'appels vidéo." }, "other": { "tone": "yes", "badge": "iOS, Android, PC", "detail": "Support iPhone natif et appels audio/vidéo de groupe chiffrés." } }
+      ],
+      "competitor_strengths": [
+        "Protocole cryptographique supérieur sur Internet : PQXDH post-quantique (ML-KEM) et Double Ratchet par message.",
+        "Sealed Sender réduit fortement les métadonnées côté serveur et les noms d'utilisateur masquent le numéro dans les discussions.",
+        "Fondation à but non lucratif avec application iOS et appels vidéo de groupe."
+      ],
+      "relais_strengths": [
+        "Zéro numéro de téléphone même à l'inscription : aucun lien SIM ou opérateur.",
+        "Reste opérationnel quand Internet coupe, sur Wi-Fi local, Bluetooth Android ou radio LoRa.",
+        "Permet d'héberger son propre relais privé chiffré par IFAC sans dépendre d'un serveur unique."
+      ],
+      "when_other": "Choisissez Signal pour vos échanges quotidiens sur Internet avec iPhone et Android lorsque la sécurité PQXDH et Sealed Sender priment.",
+      "when_relais": "Choisissez Relais si vous voulez zéro inscription téléphonique, un relais familial auto-hébergé ou communiquer sans Internet.",
+      "faq_items": [
+        { "q": "Signal fonctionne-t-il sans numéro de téléphone grâce aux noms d'utilisateur ?", "a": "Les noms d'utilisateur permettent de masquer votre numéro dans les échanges, mais un numéro de téléphone reste obligatoire pour créer un compte Signal." },
+        { "q": "Pourquoi Relais n'utilise-t-il pas Double Ratchet ni PQXDH ?", "a": "Reticulum est conçu pour tenir dans des paquets de 500 octets sur liaisons radio lentes comme LoRa (1 à 12 kbps), où des pré-clés post-quantiques satureraient la bande passante." },
+        { "q": "Puis-je héberger mon propre serveur Signal ?", "a": "Le code serveur AGPLv3 est public, mais les clients Signal officiels n'autorisent pas de changer de serveur, contrairement aux relais libres Reticulum dans Relais." }
+      ],
+      "sources": [
+        { "label": "Signal Technical Specifications & PQXDH", "publisher": "signal.org", "url": "https://signal.org/docs/specifications/pqxdh/" },
+        { "label": "Technology Preview: Sealed Sender", "publisher": "signal.org", "url": "https://signal.org/blog/sealed-sender/" },
+        { "label": "Phone Number Privacy and Usernames", "publisher": "signal.org", "url": "https://signal.org/blog/phone-number-privacy-usernames/" },
+        { "label": "Manuel Reticulum Network Stack", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "telegram",
+      "alt_slug": "telegram",
+      "name": "Telegram",
+      "card_summary": "Comparer Cloud Chats Telegram et Secret Chats optionnels face au E2EE permanent de Relais.",
+      "title": "Relais vs Telegram : Cloud Chats, Groupes & Secret Chats",
+      "description": "Comparatif objectif Relais vs Telegram : chiffrement cloud vs Secret Chats, groupes, transparence serveur, inscription et usage hors-ligne.",
+      "h1": "Relais vs Telegram",
+      "sub": "Telegram brille par ses grands canaux publics, ses bots et sa synchronisation instantanée dans le cloud. Par défaut, ses discussions et groupes sont stockés avec des clés gérées par ses serveurs et non chiffrés de bout en bout.",
+      "headers": ["Critère", "Relais", "Telegram"],
+      "rows": [
+        { "criterion": "Chiffrement 1:1 par défaut", "relais": { "tone": "yes", "badge": "E2EE permanent", "detail": "Chaque message, média et appel est chiffré de bout en bout par défaut." }, "other": { "tone": "partial", "badge": "Secret Chats manuels", "detail": "Les Cloud Chats classiques sont client-serveur ; l'E2EE nécessite un Secret Chat 1:1 par appareil." } },
+        { "criterion": "Chiffrement des groupes", "relais": { "tone": "yes", "badge": "Groupes E2EE", "detail": "Tous les groupes privés sont chiffrés de bout en bout automatiquement." }, "other": { "tone": "no", "badge": "Non E2EE", "detail": "La FAQ Telegram confirme que groupes, supergroupes et canaux reposent sur le chiffrement cloud serveur." } },
+        { "criterion": "Inscription", "relais": { "tone": "yes", "badge": "Sans compte", "detail": "Généré localement : aucun numéro, e-mail ni numéro payant." }, "other": { "tone": "no", "badge": "Téléphone ou Fragment", "detail": "L'inscription exige un numéro (ou numéro anonyme Fragment) ; @pseudo optionnel ensuite." } },
+        { "criterion": "Protocole cryptographique", "relais": { "tone": "yes", "badge": "Standard Reticulum", "detail": "X25519, Ed25519, HKDF-SHA256, AES-256-CBC et HMAC-SHA256." }, "other": { "tone": "partial", "badge": "MTProto 2.0", "detail": "Protocole maison ; Secret Chats en Diffie-Hellman et AES 256 bits." } },
+        { "criterion": "Historique multi-appareils", "relais": { "tone": "partial", "badge": "Sauvegarde manuelle", "detail": "Export chiffré .relaisbackup protégé par phrase secrète." }, "other": { "tone": "yes", "badge": "Synchro cloud directe", "detail": "Les Cloud Chats se synchronisent immédiatement entre mobile, PC et navigateur." } },
+        { "criterion": "Transparence serveur", "relais": { "tone": "yes", "badge": "Ouvert & auto-hébergé", "detail": "Pas de serveur central propriétaire ; relais IFAC hébergeables partout." }, "other": { "tone": "no", "badge": "Serveurs fermés", "detail": "Client Desktop ouvert, mais code serveur Telegram entièrement fermé." } },
+        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne en Wi-Fi local, Bluetooth Mesh Android et radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet obligatoire", "detail": "Dépend entièrement des serveurs cloud Telegram." } },
+        { "criterion": "Échelle communautaire", "relais": { "tone": "partial", "badge": "Privé & petites équipes", "detail": "Conçu pour proches, groupes privés et nœuds NomadNet." }, "other": { "tone": "yes", "badge": "Jusqu'à 200 000", "detail": "Canaux publics massifs, supergroupes et écosystème de bots." } }
+      ],
+      "competitor_strengths": [
+        "Synchronisation cloud instantanée sur iOS, Android, ordinateur et Web avec gros partage de fichiers.",
+        "Canaux publics, groupes jusqu'à 200 000 membres et bots très complets.",
+        "Mode Secret Chat disponible en 1:1 avec messages éphémères."
+      ],
+      "relais_strengths": [
+        "Chiffrement de bout en bout systématique pour les échanges privés comme pour les groupes.",
+        "Aucune base cloud conservant votre historique ni code serveur fermé.",
+        "Continue de fonctionner hors-réseau en Wi-Fi local, Bluetooth Android ou LoRa."
+      ],
+      "when_other": "Utilisez Telegram pour suivre des communautés publiques, grands canaux ou bots lorsque l'accès cloud compte plus que le chiffrement de bout en bout.",
+      "when_relais": "Utilisez Relais pour des discussions privées et groupes fermés où aucun serveur ne doit pouvoir déchiffrer vos messages.",
+      "faq_items": [
+        { "q": "Les conversations normales de Telegram sont-elles chiffrées de bout en bout ?", "a": "Non. D'après la FAQ officielle Telegram, les Cloud Chats ordinaires et tous les groupes sont chiffrés entre vous et les serveurs Telegram afin d'autoriser la synchro multi-appareils. Seuls les Secret Chats manuels sont chiffrés de bout en bout." },
+        { "q": "Pourquoi les Secret Chats Telegram ne s'affichent-ils pas sur PC si lancés sur mobile ?", "a": "Car leurs clés ne vivent que sur les deux appareils précis qui ont ouvert la session." },
+        { "q": "Relais peut-il gérer une communauté de 10 000 abonnés ?", "a": "Non. Relais cible les échanges privés et groupes de taille humaine avec chiffrement pair à pair." }
+      ],
+      "sources": [
+        { "label": "FAQ officielle Telegram (Secret Chats & Sécurité)", "publisher": "telegram.org", "url": "https://telegram.org/faq" },
+        { "label": "Documentation MTProto & Secret Chats Telegram", "publisher": "core.telegram.org", "url": "https://core.telegram.org/api/end-to-end" },
+        { "label": "Manuel Reticulum Network Stack", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "sms",
+      "alt_slug": "sms",
+      "name": "SMS",
+      "card_summary": "Comparer le SMS opérateur (3GPP TS 23.040) face aux messages et appels chiffrés Relais.",
+      "title": "Relais vs SMS : Chiffrement, Risques SIM & Hors-Réseau",
+      "description": "Comparatif factuel Relais vs SMS (3GPP TS 23.040) : absence d'E2EE, SMSC en clair, risques SS7/SIM-swap, coûts et réseau sans carte SIM.",
+      "h1": "Relais vs SMS",
+      "sub": "Le SMS reste universel sur le moindre téléphone mobile sans installer d'application. Mais selon la norme 3GPP TS 23.040, le SMS ne propose aucun chiffrement de bout en bout et cesse de fonctionner dès que l'antenne ou la carte SIM manque.",
+      "headers": ["Critère", "Relais", "SMS (3GPP TS 23.040)"],
+      "rows": [
+        { "criterion": "Chiffrement de bout en bout", "relais": { "tone": "yes", "badge": "E2EE permanent", "detail": "Messages, médias, positions et appels vocaux chiffrés de bout en bout." }, "other": { "tone": "no", "badge": "Aucun (en clair SMSC)", "detail": "La norme SMS ne prévoit pas d'E2EE : les textes passent en clair sur les SMSC opérateurs." } },
+        { "criterion": "Signalisation & Risques SIM", "relais": { "tone": "yes", "badge": "Sans SIM ni numéro", "detail": "Identité par clés locales à l'abri du SIM-swap et des détournements SS7." }, "other": { "tone": "no", "badge": "Exposé SS7 / SIM-swap", "detail": "Le NIST SP 800-63B classe le SMS comme canal restreint face aux failles SS7/Diameter et SIM-swap." } },
+        { "criterion": "Coût & Dépendance forfait", "relais": { "tone": "yes", "badge": "Gratuit, sans SIM", "detail": "Aucun abonnement mobile, hors-forfait ni coût d'itinérance." }, "other": { "tone": "no", "badge": "Forfait opérateur actif", "detail": "Exige une carte SIM active ; les SMS internationaux ou en roaming peuvent être facturés." } },
+        { "criterion": "Fonctionnement hors-couverture", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Passe sans antenne mobile via Wi-Fi local ou Bluetooth/LoRa sur Android." }, "other": { "tone": "no", "badge": "Antenne GSM requise", "detail": "Inutilisable en zone blanche ou lors d'une panne réseau opérateur." } },
+        { "criterion": "Médias & Appels", "relais": { "tone": "yes", "badge": "Photos, fichiers, Opus", "detail": "Photos sans EXIF, pièces jointes, notes vocales, cartes et appels vocaux chiffrés." }, "other": { "tone": "no", "badge": "Texte 160 caractères", "detail": "Texte court uniquement (ou MMS non chiffrés et compressés)." } },
+        { "criterion": "Protection contre le spam", "relais": { "tone": "yes", "badge": "Fermé par défaut", "detail": "Seuls vos contacts approuvés peuvent vous écrire ou vous appeler." }, "other": { "tone": "no", "badge": "Numéro ouvert", "detail": "Tout expéditeur connaissant ou composant le numéro peut envoyer du phishing." } },
+        { "criterion": "Joignabilité sans app", "relais": { "tone": "no", "badge": "App requise", "detail": "Vos contacts doivent utiliser Relais ou un client compatible (Sideband, Columba, MeshChat)." }, "other": { "tone": "yes", "badge": "Universel d'origine", "detail": "Préinstallé sur chaque téléphone, même basique, sans téléchargement." } }
+      ],
+      "competitor_strengths": [
+        "Fonctionne sur quasiment tous les téléphones existants sans installer la moindre application.",
+        "Passe sur le signal cellulaire basique même lorsque les données mobiles sont désactivées."
+      ],
+      "relais_strengths": [
+        "Remplace le texte en clair par un chiffrement de bout en bout systématique pour écrits, fichiers et appels.",
+        "Fonctionne sans carte SIM, sur tablette Wi-Fi ou ordinateur, sans frais internationaux.",
+        "Permet de communiquer en zone blanche grâce au Wi-Fi direct ou aux liaisons Android BLE/LoRa."
+      ],
+      "when_other": "Gardez le SMS uniquement en secours pour contacter quelqu'un qui n'a qu'un numéro classique sur réseau cellulaire.",
+      "when_relais": "Utilisez Relais pour vos échanges privés, vos appareils sans SIM, vos déplacements à l'étranger et les zones sans réseau mobile.",
+      "faq_items": [
+        { "q": "Pourquoi le NIST restreint-il l'usage du SMS pour l'authentification ?", "a": "La norme NIST SP 800-63B restreint les codes par SMS car le protocole n'est pas chiffré de bout en bout et reste exposé au SIM-swapping, à la portabilité frauduleuse et à l'écoute SS7/Diameter." },
+        { "q": "Un opérateur peut-il voir le contenu d'un SMS ?", "a": "Oui. Les SMS standards transitent en clair au sein du SMSC de l'opérateur pour l'acheminement et la livraison inter-réseaux." },
+        { "q": "Relais fonctionne-t-il sans carte SIM ?", "a": "Oui. Tout smartphone, tablette ou PC équipé de Wi-Fi (ou Bluetooth / LoRa sous Android) utilise Relais sans aucune carte SIM." }
+      ],
+      "sources": [
+        { "label": "3GPP TS 23.040 : Technical realization of SMS", "publisher": "3GPP", "url": "https://portal.3gpp.org/desktopmodules/Specifications/SpecificationDetails.aspx?specificationId=747" },
+        { "label": "NIST SP 800-63B Digital Identity Guidelines", "publisher": "NIST", "url": "https://pages.nist.gov/800-63-3/sp800-63b.html" },
+        { "label": "Manuel Reticulum Network Stack", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    },
+    {
+      "slug": "rcs",
+      "alt_slug": "rcs",
+      "name": "RCS",
+      "card_summary": "Comparer GSMA RCS Universal Profile 3.0 (MLS, repli SMS, opérateur) et Relais.",
+      "title": "Relais vs RCS : Norme GSMA UP 3.0 MLS, SIM & Repli SMS",
+      "description": "Comparatif factuel Relais vs RCS : chiffrement MLS de GSMA Universal Profile 3.0, repli en SMS clair, ancrage SIM/IMS et autonomie hors-ligne.",
+      "h1": "Relais vs RCS",
+      "sub": "Le RCS modernise la messagerie native des smartphones et la norme GSMA Universal Profile 3.0 introduit un standard de chiffrement MLS. Toutefois, le RCS reste lié au numéro SIM, aux serveurs opérateurs et peut basculer en SMS non chiffré.",
+      "headers": ["Critère", "Relais", "RCS (GSMA Universal Profile)"],
+      "rows": [
+        { "criterion": "Chiffrement de bout en bout", "relais": { "tone": "yes", "badge": "E2EE inconditionnel", "detail": "Toujours chiffré de bout en bout sans jamais revenir en clair." }, "other": { "tone": "partial", "badge": "Dépend d'UP 3.0 / app", "detail": "GSMA UP 3.0 (mars 2025) définit un E2EE croisé via IETF MLS (RFC 9420), soumis au déploiement OS/opérateur ; le RCS Business n'est pas E2EE." } },
+        { "criterion": "Repli en cas d'incompatibilité", "relais": { "tone": "yes", "badge": "Jamais en clair", "detail": "Les messages chiffrés patientent sur les nœuds de propagation." }, "other": { "tone": "no", "badge": "Bascule SMS possible", "detail": "Si un interlocuteur ou opérateur ne suit pas, le fil bascule vers du SMS/MMS non chiffré." } },
+        { "criterion": "Identité & Réseau", "relais": { "tone": "yes", "badge": "Clés souveraines", "detail": "Sans SIM, sans opérateur ni numéro de téléphone." }, "other": { "tone": "no", "badge": "SIM + IMS opérateur", "detail": "Identité liée au numéro mobile authentifié par SIM (3GPP AKA) et serveurs opérateurs/éditeurs." } },
+        { "criterion": "Métadonnées d'acheminement", "relais": { "tone": "yes", "badge": "Réduites & auto-hébergées", "detail": "Aucun annuaire télécom ; relais privés sous votre contrôle." }, "other": { "tone": "no", "badge": "Visibles côté réseau", "detail": "Numéros, horaires, tailles et IP d'accès restent visibles aux serveurs RCS/IMS." } },
+        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne sans Internet sur Wi-Fi local, Bluetooth Android et LoRa RNode." }, "other": { "tone": "no", "badge": "Serveurs IP requis", "detail": "Exige des données mobiles ou un Wi-Fi relié aux serveurs RCS." } },
+        { "criterion": "Usage ordinateur autonome", "relais": { "tone": "yes", "badge": "Linux, macOS, Windows", "detail": "Applications desktop autonomes, sans dépendre du téléphone." }, "other": { "tone": "partial", "badge": "Relié au mobile", "detail": "Passe par l'appairage avec le téléphone (Google Messages Web ou Continuité Apple)." } },
+        { "criterion": "Intégration native mobile", "relais": { "tone": "no", "badge": "App à installer", "detail": "Nécessite Relais (ou un client compatible Reticulum) des deux côtés." }, "other": { "tone": "yes", "badge": "Messages natif", "detail": "Intégré directement dans Google Messages sur Android et Messages depuis iOS 18." } }
+      ],
+      "competitor_strengths": [
+        "Déjà présent dans l'application Messages d'origine sur Android et iOS 18+ pour les numéros mobiles.",
+        "GSMA Universal Profile 3.0 standardise enfin le chiffrement E2EE inter-plateformes grâce au protocole IETF MLS (RFC 9420).",
+        "Apporte indicateurs de saisie, accusés de lecture et médias HD dans la messagerie opérateur."
+      ],
+      "relais_strengths": [
+        "Aucun repli silencieux vers du SMS non chiffré : le niveau de protection ne varie pas selon l'opérateur.",
+        "Autonome sur PC Linux, macOS, Windows et tablettes Wi-Fi sans carte SIM ni téléphone relié.",
+        "Fonctionne en réseau local et hors-réseau via Wi-Fi direct, Bluetooth Android et radio LoRa."
+      ],
+      "when_other": "Utilisez RCS avec vos contacts qui restent exclusivement dans l'application Messages native liée à leur numéro mobile.",
+      "when_relais": "Utilisez Relais dès que vous voulez un chiffrement constant sans repli SMS, aucune dépendance SIM/opérateur, un vrai client PC indépendant ou du hors-ligne.",
+      "faq_items": [
+        { "q": "Les échanges RCS entre Android et iPhone sont-ils déjà tous chiffrés de bout en bout ?", "a": "La GSMA a publié Universal Profile 3.0 (basé sur MLS RFC 9420) en mars 2025 pour permettre cet E2EE croisé, mais son activation réelle dépend des mises à jour d'iOS, des applications et des opérateurs, contrairement aux extensions propriétaires Google Messages limitées entre utilisateurs Google Messages." },
+        { "q": "Les messages professionnels RCS (entreprises) sont-ils E2EE ?", "a": "Non. Les spécifications GSMA prévoient le chiffrement MLS pour les échanges personnels, tandis que le RCS Business Messaging (A2P) reste chiffré uniquement en transit serveur." },
+        { "q": "Puis-je utiliser RCS sur un PC Linux sans smartphone ?", "a": "Non. Le RCS repose sur un numéro mobile lié à une carte SIM et un enregistrement IMS." }
+      ],
+      "sources": [
+        { "label": "GSMA : Annonce RCS Universal Profile 3.0 (MLS E2EE)", "publisher": "gsma.com", "url": "https://www.gsma.com/newsroom/resources/rcs-encryption-a-leap-towards-secure-and-interoperable-messaging/" },
+        { "label": "Spécifications officielles GSMA RCS Universal Profile 3.0", "publisher": "gsma.com", "url": "https://www.gsma.com/solutions-and-impact/technologies/networks/gsma_resources/gsma-rcs-universal-profile-3-0-specifications/" },
+        { "label": "IETF RFC 9420 : Messaging Layer Security (MLS)", "publisher": "rfc-editor.org", "url": "https://www.rfc-editor.org/rfc/rfc9420" },
+        { "label": "Manuel Reticulum Network Stack", "publisher": "markqvist.github.io", "url": "https://markqvist.github.io/Reticulum/manual/" }
+      ]
+    }
+  ]
+}

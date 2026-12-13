@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE}}</title>
+  <meta name="description" content="{{DESCRIPTION}}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="theme-color" content="#070d0e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6fafa" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="{{CANONICAL}}">
+{{HREFLANG_LINKS}}
+
+  <!-- Open Graph & Twitter Card -->
+  <meta property="og:type" content="{{OG_TYPE}}">
+  <meta property="og:site_name" content="Relais">
+  <meta property="og:locale" content="{{OG_LOCALE}}">
+  <meta property="og:locale:alternate" content="{{OG_LOCALE_ALT}}">
+  <meta property="og:title" content="{{TITLE}}">
+  <meta property="og:description" content="{{DESCRIPTION}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  <meta property="og:image" content="{{OG_IMAGE}}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{OG_IMAGE_ALT}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{TITLE}}">
+  <meta name="twitter:description" content="{{DESCRIPTION}}">
+  <meta name="twitter:image" content="{{OG_IMAGE}}">
+
+  <!-- Icons & Web App Manifest -->
+  <link rel="icon" href="/assets/img/relais-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="/manifest.webmanifest">
+
+  <!-- Fonts & Styles -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+{{EXTRA_HEAD}}
+  <link rel="stylesheet" href="/assets/styles.css">
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("relais-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <script type="application/ld+json">{{JSON_LD}}</script>
+  <script defer src="/assets/app.js"></script>
+</head>
+<body data-home-href="{{HOME_HREF}}" data-dl-href="{{DOWNLOAD_HREF}}">
+  <div class="bg-backdrop" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">{{SKIP_TO_CONTENT}}</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-lockup" href="{{HOME_HREF}}">
+        <img src="/assets/img/relais-icon.svg" alt="Relais" width="32" height="32">
+        <span>Relais</span>
+      </a>
+
+      <nav id="nav-links" class="nav-links" aria-label="{{NAV_ARIA_LABEL}}">
+        <a href="{{HOME_HREF}}#features">{{NAV_FEATURES}}</a>
+        <a href="{{HOW_IT_WORKS_HREF}}">{{NAV_HOW_IT_WORKS}}</a>
+        <a href="{{COMPARE_HREF}}">{{NAV_COMPARE}}</a>
+        <a href="{{DOWNLOAD_HREF}}">{{NAV_DOWNLOAD}}</a>
+        <a href="{{HOME_HREF}}#faq">{{NAV_FAQ}}</a>
+        <a href="https://github.com/kevin-sakemaer/relais" target="_blank" rel="noopener">{{NAV_GITHUB}}</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="cmdk-open-btn" class="cmdk-trigger" type="button" aria-label="{{CMDK_BTN}}">
+          <span>{{CMDK_BTN}}</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+        <a class="lang-pill" href="{{ALT_HREF}}" hreflang="{{ALT_LANG}}" lang="{{ALT_LANG}}">{{ALT_LABEL}}</a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="{{THEME_TOGGLE_LABEL}}" title="{{THEME_TOGGLE_LABEL}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a class="btn btn-primary btn-sm" href="{{DOWNLOAD_HREF}}" data-home-dl>{{NAV_DOWNLOAD}}</a>
+        <button id="mobile-menu-btn" class="icon-btn mobile-menu-btn" type="button" aria-label="{{MENU_TOGGLE_LABEL}}" aria-expanded="false" aria-controls="nav-links">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+{{PAGE_CONTENT}}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="brand-lockup" style="margin-bottom:10px;">
+          <img src="/assets/img/relais-icon.svg" alt="Relais" width="26" height="26">
+          <span>Relais</span>
+        </div>
+        <p style="margin:0 0 8px;">{{FOOTER_TAGLINE}}</p>
+        <p style="margin:0;font-size:0.8rem;">{{FOOTER_ATTRIBUTION}}</p>
+      </div>
+
+      <div class="footer-col">
+        <h3>{{FOOTER_COL_EXPLORE}}</h3>
+        <ul>
+          <li><a href="{{HOME_HREF}}">{{FOOTER_HOME}}</a></li>
+          <li><a href="{{HOW_IT_WORKS_HREF}}">{{NAV_HOW_IT_WORKS}}</a></li>
+          <li><a href="{{COMPARE_HREF}}">{{FOOTER_COMPARE_ALL}}</a></li>
+          <li><a href="{{DOWNLOAD_HREF}}">{{NAV_DOWNLOAD}}</a></li>
+          <li><a href="https://github.com/kevin-sakemaer/relais" target="_blank" rel="noopener">{{NAV_GITHUB}}</a></li>
+          <li><a href="https://github.com/kevin-sakemaer/relais/releases" target="_blank" rel="noopener">{{FOOTER_RELEASES}}</a></li>
+          <li><a href="https://github.com/kevin-sakemaer/relais/issues" target="_blank" rel="noopener">{{FOOTER_ISSUES}}</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h3>{{FOOTER_COL_COMPARE}}</h3>
+        <ul>
+          {{FOOTER_COMPARE_LINKS_HTML}}
+          <li><a href="{{ALT_HREF}}" hreflang="{{ALT_LANG}}" lang="{{ALT_LANG}}">{{FOOTER_SWITCH_LANG}}</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Command Palette -->
+  <div id="cmdk-backdrop" class="cmdk-backdrop" hidden>
+    <div class="cmdk-dialog" role="dialog" aria-modal="true" aria-label="{{CMDK_BTN}}">
+      <div class="cmdk-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <input id="cmdk-input" type="search" placeholder="{{CMDK_PLACEHOLDER}}" autocomplete="off">
+      </div>
+      <div class="cmdk-list">{{CMDK_ITEMS_HTML}}</div>
+    </div>
+  </div>
+</body>
+</html>
