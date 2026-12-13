@@ -26,8 +26,8 @@ class OpenSourceNoticesAndVersionTest {
     fun formatAppVersionDisplayNormalizesAndFallsBackCleanly() {
         assertEquals("0.1.0", formatAppVersionDisplay("0.1.0"))
         assertEquals("0.1.0", formatAppVersionDisplay("  0.1.0  "))
-        assertEquals("0.3.4", formatAppVersionDisplay(null))
-        assertEquals("0.3.4", formatAppVersionDisplay("   "))
+        assertEquals("0.3.5", formatAppVersionDisplay(null))
+        assertEquals("0.3.5", formatAppVersionDisplay("   "))
         assertEquals("0.2.0-beta", formatAppVersionDisplay("0.2.0-beta"))
     }
 

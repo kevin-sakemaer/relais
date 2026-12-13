@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +57,7 @@ import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
 import fr.sakemaer.relais.features.settings.domain.model.formatAppVersionDisplay
 import fr.sakemaer.relais.features.settings.domain.repository.ApkShareGateway
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +132,7 @@ fun SettingsScreen(
                 .padding(pad)
                 .verticalScroll(rememberScrollState()),
         ) {
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             SharedActionRow(
                 leadingContent = {
                     RelaisAvatar(name = displayName.ifBlank { "R" }, idHint = lxmfDestHex.ifBlank { "local" }, size = 48.dp)
@@ -152,7 +152,7 @@ fun SettingsScreen(
                 onClick = onOpenMyQr,
                 modifier = rowMod,
             )
-            HorizontalDivider()
+            SharedSectionDivider()
 
             SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Shield, contentDescription = null) },
@@ -203,8 +203,8 @@ fun SettingsScreen(
                 modifier = rowMod,
             )
 
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider()
+            Spacer(Modifier.height(4.dp))
+            SharedSectionDivider()
             SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Hub, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = { Text(stringResource(R.string.settings_advanced), color = MaterialTheme.colorScheme.primary) },
@@ -212,7 +212,7 @@ fun SettingsScreen(
                 onClick = onOpenAdvanced,
                 modifier = rowMod,
             )
-            HorizontalDivider()
+            SharedSectionDivider()
             SharedActionRow(
                 leadingContent = { Icon(Icons.Default.NewReleases, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_changelog)) },

@@ -279,4 +279,38 @@ class DesktopHoverAndCursorTest {
             assertEquals(peerDest, openedId)
         }
     }
+
+    @Test
+    fun actionRowScreensUseSharedSectionDividerWithVerticalBreathingRoom() {
+        val root = resolveRepoRoot()
+        val uiComponents = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components")
+        val uiScreens = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens")
+        val appFeatures = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features")
+
+        val interactionSrc = File(uiComponents, "RelaisDesktopInteraction.kt").readText()
+        assertTrue(interactionSrc.contains("fun SharedSectionDivider("))
+        assertTrue(interactionSrc.contains("verticalPadding: Dp = 8.dp"))
+        assertTrue(interactionSrc.contains("HorizontalDivider(modifier = modifier.padding(vertical = verticalPadding))"))
+
+        val strictDividerFiles = listOf(
+            File(appFeatures, "messaging/presentation/ConversationActionsSheet.kt"),
+            File(appFeatures, "messaging/presentation/MessageActionsSheet.kt"),
+            File(appFeatures, "contacts/presentation/ContactProfileScreen.kt"),
+            File(appFeatures, "settings/presentation/SettingsScreen.kt"),
+            File(appFeatures, "groups/presentation/GroupInfoScreen.kt"),
+            File(appFeatures, "settings/presentation/ShareApkSheet.kt"),
+            File(uiScreens, "SharedPickersAndOverlays.kt"),
+        )
+        for (file in strictDividerFiles) {
+            val src = file.readText()
+            assertTrue("${file.name} must use SharedSectionDivider(", src.contains("SharedSectionDivider("))
+            assertFalse(
+                "${file.name} must not place bare HorizontalDivider() flush against SharedActionRow",
+                src.contains("HorizontalDivider()"),
+            )
+        }
+
+        val licensesSrc = File(uiScreens, "SharedSettingsSubScreens.kt").readText()
+        assertTrue(licensesSrc.contains("SharedSectionDivider("))
+    }
 }

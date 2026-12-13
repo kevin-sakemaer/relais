@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -38,6 +37,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.features.messaging.domain.partitionAndSortConversations
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 
 fun buildPartitionedConversations(
@@ -140,7 +140,7 @@ fun ConversationActionsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -153,9 +153,9 @@ fun ConversationActionsSheet(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            HorizontalDivider()
+            SharedSectionDivider()
 
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             if (!item.isArchived) {
                 SharedActionRow(
                     headlineContent = {

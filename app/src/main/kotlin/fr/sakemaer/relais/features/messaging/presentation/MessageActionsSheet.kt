@@ -11,7 +11,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -28,6 +27,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedQuickReactionBar
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,7 +44,7 @@ fun MessageActionsSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 20.dp)) {
             if (MessageReactionPolicy.canAddReactionToMessage(message.outgoing)) {
                 val mySelected = reactions
                     .filter { it.senderHash.equals(myDestHash, ignoreCase = true) }
@@ -62,11 +62,11 @@ fun MessageActionsSheet(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                 )
-                HorizontalDivider()
+                SharedSectionDivider()
             }
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.action_reply)) },
                 leadingContent = { Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null) },

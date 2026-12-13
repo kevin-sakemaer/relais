@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -43,6 +42,7 @@ import fr.sakemaer.relais.features.groups.domain.model.GroupModel
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.presentation.OutboundLiveLocationCard
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -97,7 +97,7 @@ fun GroupInfoScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     RelaisAvatar(
@@ -118,7 +118,7 @@ fun GroupInfoScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                HorizontalDivider()
+                SharedSectionDivider()
             }
 
             if (activeOutboundLiveSession != null) {
@@ -126,9 +126,9 @@ fun GroupInfoScreen(
                     OutboundLiveLocationCard(
                         session = activeOutboundLiveSession,
                         onStop = onStopLiveLocation,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
                     )
-                    HorizontalDivider()
+                    SharedSectionDivider()
                 }
             }
 
@@ -137,7 +137,7 @@ fun GroupInfoScreen(
                     headlineContent = { Text(stringResource(R.string.group_rename)) },
                     leadingContent = { Icon(Icons.Default.Edit, contentDescription = null) },
                     onClick = { showRename = true },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
             if (availableContactsToAdd.isNotEmpty()) {
@@ -146,11 +146,11 @@ fun GroupInfoScreen(
                         headlineContent = { Text(stringResource(R.string.group_add_member)) },
                         leadingContent = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
                         onClick = { showAddMember = true },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
             }
-            item(key = "div2") { HorizontalDivider() }
+            item(key = "div2") { SharedSectionDivider() }
 
             items(members, key = { it.memberDestHash }) { m ->
                 val isSelf = m.memberDestHash.equals(myDestHash, ignoreCase = true)
@@ -172,14 +172,14 @@ fun GroupInfoScreen(
             }
 
             item(key = "leave") {
-                HorizontalDivider()
+                SharedSectionDivider()
                 SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.group_leave), color = MaterialTheme.colorScheme.error) },
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     },
                     onClick = onLeaveGroup,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
             }
         }

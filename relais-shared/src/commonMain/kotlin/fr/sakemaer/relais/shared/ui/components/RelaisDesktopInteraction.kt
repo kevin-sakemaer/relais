@@ -1,9 +1,11 @@
 package fr.sakemaer.relais.shared.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +19,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -110,4 +113,16 @@ fun SharedActionRow(
             .handCursor(enabled)
             .clickable(enabled = enabled, onClick = onClick),
     )
+}
+
+/**
+ * Canonical horizontal section divider with vertical breathing room so rounded [SharedActionRow]
+ * ripples and hovers never sit flush against the divider line.
+ */
+@Composable
+fun SharedSectionDivider(
+    modifier: Modifier = Modifier,
+    verticalPadding: Dp = 8.dp,
+) {
+    HorizontalDivider(modifier = modifier.padding(vertical = verticalPadding))
 }

@@ -67,6 +67,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 
@@ -232,7 +233,7 @@ fun SharedGroupInfoPane(
                 )
             }
             item(key = "leave") {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SharedSectionDivider()
                 SharedActionRow(
                     headlineContent = { Text(tr("group_leave"), color = MaterialTheme.colorScheme.error) },
                     leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },

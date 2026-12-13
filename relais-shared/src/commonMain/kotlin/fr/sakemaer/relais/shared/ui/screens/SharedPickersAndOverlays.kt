@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +38,7 @@ import fr.sakemaer.relais.shared.core.SharedMessageRequest
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.shared.ui.components.SharedSelfNoteAvatar
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -82,7 +82,7 @@ fun SharedContactsPickerPane(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             if (!forCallOnly) {
                 item(key = "new_group") {
                     SharedActionRow(headlineContent = { Text(tr("contacts_new_group")) }, leadingContent = { Icon(Icons.Default.GroupAdd, null) }, onClick = onNewGroup, modifier = rowMod)
@@ -93,7 +93,7 @@ fun SharedContactsPickerPane(
                 item(key = "my_qr") {
                     SharedActionRow(headlineContent = { Text(tr("contacts_my_qr")) }, leadingContent = { Icon(Icons.Default.QrCode, null) }, onClick = onShowMyQr, modifier = rowMod)
                 }
-                item(key = "div") { HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp)) }
+                item(key = "div") { SharedSectionDivider() }
             }
             if (onSelectSelfNote != null && (query.isBlank() || selfTitle.lowercase().contains(query.trim().lowercase()))) {
                 item(key = "self_note") {
