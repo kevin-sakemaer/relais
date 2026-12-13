@@ -74,6 +74,7 @@ class LxstCallEngine(
     suspend fun announceTelephony(preferredInterfaceId: String? = null): Boolean {
         val nameHash = RnsDestination.nameHash(LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)
         val dstStamp = transport.getOrCreateDestinationStamp(telephonyDestHash, localIdentity.publicKey, nameHash)
+        if (transport.stampConfig.stampDestinations && dstStamp == null) return false
         val pkt = RnsDestination.buildAnnouncePacket(
             identity = localIdentity,
             appName = LxstConstants.APP_NAME,

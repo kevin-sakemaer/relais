@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.9",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Linux Wi-Fi LAN AutoInterface, Desktop RNS 1.6.2 Sync Parity & Route Upgrades",
+                fr = "AutoInterface Wi-Fi Linux, synchro Bureau RNS 1.6.2 et persistance des routes",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added Linux predictable Wi-Fi interface support (wlp*/wlo*/wlx*) to AutoInterface while ignoring virtual container/VM bridges (virbr*, docker*, veth*, br-*), and fixed IPv4 LAN fallback receiver liveness alongside a local rnsd daemon.",
+                    fr = "Prise en charge des interfaces Wi-Fi Linux (wlp*/wlo*/wlx*) dans AutoInterface en ignorant les ponts virtuels (virbr*, docker*, veth*, br-*), et maintien fiable du repli LAN IPv4 lorsque rnsd occupe le port IPv6.",
+                ),
+                SharedLocalizedText(
+                    en = "Brought Desktop to RNS 1.6.2 parity with persistent SQLite destination stamp caching, periodic re-announces, automatic propagation sync, backup propagation nodes, and immediate LAN peer discovery announces.",
+                    fr = "Alignement du client Bureau sur RNS 1.6.2 avec cache SQLite des tampons d’annonce, ré-annonces périodiques, synchronisation automatique du relais de propagation, relais de secours et annonces dès détection d’un pair local.",
+                ),
+                SharedLocalizedText(
+                    en = "Persisted shorter LAN/hub route upgrades directly into SQLite, prevented emitting invalid unstamped announces when stamps are required, and scaled multi-hop Direct Link timeouts smoothly.",
+                    fr = "Mise à jour persistante en base SQLite des meilleures routes locales ou Internet découvertes, blocage des annonces non estampillées lorsque RNS 1.6.2 l’exige et adaptation du délai de lien direct multi-sauts.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.8",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -345,34 +367,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Replaced the location action on Contact Details with a dedicated Telemetry screen, adding a vertical details menu in the map toolbar when extra sensor telemetry is present.",
                     fr = "Remplacement du bouton position sur la fiche contact par un écran Télémétrie unifié, avec un menu détails vertical sur la carte lorsque d’autres capteurs sont disponibles.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.21",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Reliable Incoming & Missed Call History",
-                fr = "Correction de l’historique des appels reçus",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Fixed missing incoming, declined, missed, and busy call records when hanging up or resetting call state immediately, and recorded accurate talk duration.",
-                    fr = "Correction des appels entrants, refusés, manqués ou occupés qui n’apparaissaient pas dans l’historique lors d’un raccrochage rapide, avec calcul exact de la durée d’appel.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.20",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "Automatic Route & Hop Lookup in Conversations",
-                fr = "Découverte automatique de route et de sauts",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Automatically requests the Reticulum path when opening a 1:1 conversation that has no active route yet, resolving live transport type (Local, Internet, BLE, LoRa) and hop count.",
-                    fr = "Interroge automatiquement le réseau Reticulum à l’ouverture d’une conversation 1:1 sans route active pour afficher le type de transport (Local, Internet, BLE, LoRa) et le nombre de sauts.",
                 ),
             ),
         ),

@@ -118,20 +118,22 @@ class JvmAutoInterface(
                     endpoint = ipv4Ep,
                     scope = scope,
                     socketBinder = socketBinder,
-                    isRunning = { running.get() && online.get() },
+                    isRunning = { running.get() && ipv4Lan.isBound },
                     onInboundFrame = { frame -> acceptInboundFrame(frame) },
                     onPeerDiscovered = { peerIp -> onPeerDiscovered?.invoke(peerIp) },
                 )
                 if (v6Ok || v4Ok) {
-                    if (!online.get()) {
-                        boundAtMs = System.currentTimeMillis()
-                        online.set(true)
-                    }
-                    runDiscoveryBeaconLoop(netIfAndAddr?.first, netIfAndAddr?.second, ipv4Ep, boundToken)
-                    teardownBoundSockets()
-                } else {
-                    teardownBoundSockets()
+                    if (!online.get()) { boundAtMs = System.currentTimeMillis(); online.set(true) }
+                    runDiscoveryBeaconLoop(
+                        boundNetIf = netIfAndAddr?.first?.takeIf { v6Ok },
+                        boundAddr = netIfAndAddr?.second?.takeIf { v6Ok },
+                        boundV4 = ipv4Ep?.takeIf { v4Ok },
+                        boundToken = boundToken,
+                        retryV6OnAppear = !v6Ok && netIfAndAddr == null,
+                        retryV4OnAppear = !v4Ok && ipv4Ep == null,
+                    )
                 }
+                teardownBoundSockets()
                 if (running.get()) {
                     withTimeoutOrNull(1_000L) { networkChangeSignal.receive() }
                 }
@@ -243,26 +245,25 @@ class JvmAutoInterface(
         boundAddr: Inet6Address?,
         boundV4: AutoInterfaceIpv4Lan.BoundV4Endpoint?,
         boundToken: Any?,
+        retryV6OnAppear: Boolean,
+        retryV4OnAppear: Boolean,
     ) {
         val group = InetAddress.getByName(AutoInterfaceCodec.deriveMulticastGroupAddress(groupId))
         val expectedIp = boundAddr?.hostAddress?.let { AutoInterfaceCodec.normalizeLinkLocalIpv6(it) }.orEmpty()
         val localToken = if (expectedIp.isNotEmpty()) AutoInterfaceCodec.computeDiscoveryToken(groupId, expectedIp) else null
         while (running.get() && online.get()) {
-            if (!readyToBind()) break
-            if (networkToken() != boundToken) break
-            if (boundNetIf != null && boundAddr != null) {
-                val cur = findActiveIpv6LinkLocal() ?: break
-                val curIp = AutoInterfaceCodec.normalizeLinkLocalIpv6(cur.second.hostAddress.orEmpty())
-                if (cur.first.name != boundNetIf.name || curIp != expectedIp) break
-            } else if (findActiveIpv6LinkLocal() != null) {
-                break
-            }
-            if (boundV4 != null) {
-                val curV4 = ipv4Lan.findActiveIpv4() ?: break
-                if (curV4.netIf.name != boundV4.netIf.name || curV4.localAddr.hostAddress != boundV4.localAddr.hostAddress) break
-            } else if (ipv4Lan.findActiveIpv4() != null) {
-                break
-            }
+            if (!readyToBind() || networkToken() != boundToken) break
+            val curV6 = findActiveIpv6LinkLocal()
+            val curV4 = ipv4Lan.findActiveIpv4()
+            if (AutoInterfaceCodec.shouldRebindOnInterfaceChange(
+                    boundNetIf?.name, expectedIp.ifEmpty { null },
+                    curV6?.first?.name, curV6?.second?.hostAddress?.let(AutoInterfaceCodec::normalizeLinkLocalIpv6),
+                    retryV6OnAppear,
+                    boundV4?.netIf?.name, boundV4?.localAddr?.hostAddress,
+                    curV4?.netIf?.name, curV4?.localAddr?.hostAddress,
+                    retryV4OnAppear,
+                )
+            ) break
 
             val ms = mcastSocket
             if (ms != null && localToken != null) {

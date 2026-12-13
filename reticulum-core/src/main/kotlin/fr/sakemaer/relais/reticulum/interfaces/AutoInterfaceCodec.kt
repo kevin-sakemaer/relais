@@ -19,14 +19,39 @@ object AutoInterfaceCodec {
     const val ANNOUNCE_INTERVAL_MS = 2_000L
     const val FRAME_DEDUP_TTL_MS = 2_000L
 
-    private val ALLOWED_LAN_PREFIXES = listOf("wlan", "eth", "en", "ap", "swlan", "usb", "rndis", "ncm", "br")
-    private val IGNORED_IFACE_PREFIXES = listOf("lo", "rmnet", "r_rmnet", "ccmni", "tun", "tap", "wg", "dummy", "p2p", "v4-", "ip6tnl", "sit", "gre")
+    private val ALLOWED_LAN_PREFIXES = listOf("wl", "eth", "en", "ap", "swlan", "usb", "rndis", "ncm", "br")
+    private val IGNORED_IFACE_PREFIXES = listOf("lo", "rmnet", "r_rmnet", "ccmni", "tun", "tap", "wg", "dummy", "p2p", "v4-", "ip6tnl", "sit", "gre", "virbr", "docker", "veth", "br-")
 
     fun isEligibleLanInterfaceName(name: String): Boolean {
         val clean = name.trim().lowercase()
         if (clean.isEmpty()) return false
         if (IGNORED_IFACE_PREFIXES.any { clean.startsWith(it) }) return false
         return ALLOWED_LAN_PREFIXES.any { clean.startsWith(it) }
+    }
+
+    fun shouldRebindOnInterfaceChange(
+        boundV6Name: String?,
+        boundV6Ip: String?,
+        curV6Name: String?,
+        curV6Ip: String?,
+        retryV6OnAppear: Boolean,
+        boundV4Name: String?,
+        boundV4Ip: String?,
+        curV4Name: String?,
+        curV4Ip: String?,
+        retryV4OnAppear: Boolean,
+    ): Boolean {
+        if (boundV6Name != null && boundV6Ip != null) {
+            if (curV6Name == null || curV6Name != boundV6Name || curV6Ip != boundV6Ip) return true
+        } else if (retryV6OnAppear && curV6Name != null) {
+            return true
+        }
+        if (boundV4Name != null && boundV4Ip != null) {
+            if (curV4Name == null || curV4Name != boundV4Name || curV4Ip != boundV4Ip) return true
+        } else if (retryV4OnAppear && curV4Name != null) {
+            return true
+        }
+        return false
     }
 
     /**

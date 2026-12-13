@@ -29,6 +29,7 @@ class RnsTransport(
     val stampConfig: RnsStampConfig = RnsStampConfig.DISABLED,
     val stampStore: DestinationStampStore? = null,
     private val localTransportIdHash: ByteArray = RelaisCryptoPrimitives.randomBytes(RnsConstants.TRUNCATED_HASH_BYTES),
+    private val destinationStampTimeoutMs: Long = 90_000L,
 ) {
     data class InboundDataPacket(
         val packet: RnsPacket,
@@ -168,7 +169,7 @@ class RnsTransport(
                 material = material,
                 targetCost = stampConfig.destinationTargetValue,
                 stampSize = RnsConstants.STAMP_LENGTH,
-                timeoutMs = 45_000L,
+                timeoutMs = destinationStampTimeoutMs,
             ) ?: return@withLock null
             val elapsedMs = System.currentTimeMillis() - startMs
             destinationStamps[destHex] = generated.stamp

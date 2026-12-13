@@ -33,9 +33,13 @@ internal class AutoInterfaceIpv4Lan(
     private val lastReverseMs = ConcurrentHashMap<String, Long>()
     private val jobs = ArrayList<Job>()
 
+    @Volatile
     private var discoverySocket: DatagramSocket? = null
+    @Volatile
     private var dataSocket: DatagramSocket? = null
+    @Volatile
     private var boundEndpoint: BoundV4Endpoint? = null
+    @Volatile
     private var localToken: ByteArray? = null
 
     @Volatile

@@ -57,9 +57,10 @@ class LxmfRouter(
     @Volatile private var lastLocalPathReplyMs: Long = 0L
     private val lastPeerActivityMs = ConcurrentHashMap<String, Long>()
 
-    private fun log(msg: String) {
-        onLog?.invoke(msg)
-    }
+    private fun log(msg: String) { onLog?.invoke(msg) }
+
+    internal fun cachedPathDirectLinkTimeoutMs(hops: Int, directLinkTimeoutMs: Long): Long =
+        minOf(directLinkTimeoutMs, maxOf(5_000L, hops.coerceAtLeast(1) * 2_000L))
 
     fun setDisplayName(name: String, newStampCost: Int? = stampCost) {
         displayName = name.trim().ifBlank { "Relais Node" }
@@ -90,6 +91,10 @@ class LxmfRouter(
         val appData = LxmaUriCodec.encodeAnnounceAppData(displayName, stampCost)
         val nameHash = RnsDestination.nameHash(LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
         val dstStamp = transport.getOrCreateDestinationStamp(deliveryDestHash, identity.publicKey, nameHash)
+        if (transport.stampConfig.stampDestinations && dstStamp == null) {
+            log("Skipping announce: destination stamp unavailable")
+            return false
+        }
         val pkt = RnsDestination.buildAnnouncePacket(
             identity = identity,
             appName = LxmfConstants.APP_NAME,
@@ -223,7 +228,7 @@ class LxmfRouter(
 
             val cachedPath = transport.pathTable.getPath(destinationHash16)
             if (cachedPath != null) {
-                val firstTimeout = minOf(directLinkTimeoutMs, 5_000L)
+                val firstTimeout = cachedPathDirectLinkTimeoutMs(cachedPath.hops, directLinkTimeoutMs)
                 if (attemptDirectDelivery(firstTimeout)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
                 }
@@ -368,14 +373,9 @@ class LxmfRouter(
                 } else {
                     log("RX resource unpackDirect returned null (${data.size}B)")
                 }
-            }.apply {
-                onLog = { log(it) }
-            }
+            }.apply { onLog = { log(it) } }
             val prevClosed = link.onClosed
-            link.onClosed = {
-                resourceReceiver.cancel()
-                prevClosed?.invoke()
-            }
+            link.onClosed = { resourceReceiver.cancel(); prevClosed?.invoke() }
             link.onPacketWithRaw = { packet, plaintext ->
                 runCatching { link.provePacket(packet) }
                 val msg = LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }
@@ -385,9 +385,7 @@ class LxmfRouter(
                     _inboundMessages.tryEmit(msg)
                 }
             }
-            link.onResourcePacket = { ctx, payload ->
-                resourceReceiver.handlePacket(ctx, payload)
-            }
+            link.onResourcePacket = { ctx, payload -> resourceReceiver.handlePacket(ctx, payload) }
         }
     }
 

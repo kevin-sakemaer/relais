@@ -7,6 +7,7 @@ import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
@@ -18,6 +19,7 @@ import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.reticulum.nomad.NomadNetClient
+import fr.sakemaer.relais.reticulum.rns.DestinationStampStore
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import fr.sakemaer.relais.reticulum.rns.RnsStampConfig
@@ -34,6 +36,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopNodeEngine(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -59,8 +62,23 @@ class DesktopNodeEngine(
     private var tickerJob: Job? = null
     private var announceJob: Job? = null
     private var inboundJob: Job? = null
+    private val syncingProp = AtomicBoolean(false)
+    @Volatile private var lastAnnounceMs: Long = 0L
+    @Volatile private var lastPropSyncAttemptMs: Long = 0L
+    @Volatile private var lastLanPeerAnnounceMs: Long = 0L
 
     var onStateUpdated: (() -> Unit)? = null
+
+    private fun createStampStore(): DestinationStampStore = object : DestinationStampStore {
+        override fun loadStamp(destHashHex: String): ByteArray? {
+            val raw = identityDao.getSetting("rns_dst_stamp_${destHashHex.lowercase()}").orEmpty()
+            return if (raw.length == 28) runCatching { RelaisCryptoPrimitives.hexToBytes(raw) }.getOrNull() else null
+        }
+
+        override fun saveStamp(destHashHex: String, stamp14: ByteArray, value: Double) {
+            identityDao.putSetting("rns_dst_stamp_${destHashHex.lowercase()}", RelaisCryptoPrimitives.toHexLower(stamp14))
+        }
+    }
 
     suspend fun startIfReady() = startMutex.withLock {
         if (transport != null && router != null) return@withLock
@@ -72,11 +90,24 @@ class DesktopNodeEngine(
         val t = RnsTransport(
             scope = scope,
             stampConfig = RnsStampConfig.RETICULUM_1_6_2,
+            stampStore = createStampStore(),
             localTransportIdHash = id.identityHash,
-        )
+        ).apply {
+            pathTable.onPathUpdated = { destHex, entry ->
+                if (entry != null) {
+                    runCatching { identityDao.updateAnnounceRoute(destHex, entry.hops, entry.interfaceId, entry.timestampMs) }
+                    onStateUpdated?.invoke()
+                }
+            }
+        }
+        val savedPn = identityDao.getSetting("selected_propagation_node").orEmpty()
         val r = LxmfRouter(t, id, row.displayName).apply {
-            val savedPn = identityDao.getSetting("selected_propagation_node").orEmpty()
-            if (savedPn.length == 32) propagationNodeDestHash = RelaisCryptoPrimitives.hexToBytes(savedPn)
+            if (savedPn.length == 32) {
+                val pnBytes = RelaisCryptoPrimitives.hexToBytes(savedPn)
+                propagationNodeDestHash = pnBytes
+                rememberAnnouncedIdentity(savedPn, pnBytes, t)
+            }
+            backupPropagationNodesProvider = { resolveBackupPropagationNodes(this, t) }
             start()
         }
         val c = LxstCallEngine(t, id) { callerIdHex ->
@@ -142,11 +173,26 @@ class DesktopNodeEngine(
         }
         tickerJob?.cancel()
         tickerJob = scope.launch {
-            r.announce(); c.announceTelephony()
+            delay(1_200L)
+            val pn = r.propagationNodeDestHash
+            if (pn != null && t.pathTable.recallPropagationStampCostExact(pn) == null) {
+                runCatching { t.requestPath(pn) }
+            }
             while (isActive) {
-                delay(15_000L)
-                flushOutboundQueue()
+                if (hasAnyOnlineInterface()) {
+                    val now = System.currentTimeMillis()
+                    if (NodeMaintenancePolicy.shouldPeriodicReannounce(now, lastAnnounceMs)) {
+                        announceNow()
+                    }
+                    flushOutboundQueue()
+                    if (NodeMaintenancePolicy.shouldSyncPropagation(now, lastPropSyncAttemptMs, isForegroundUi = true)) {
+                        syncPropagationNow()
+                    }
+                } else {
+                    flushOutboundQueue()
+                }
                 onStateUpdated?.invoke()
+                delay(10_000L)
             }
         }
         onStateUpdated?.invoke()
@@ -161,18 +207,74 @@ class DesktopNodeEngine(
         if (!enableNetworkSockets) return
         for (cfg in identityDao.getInterfaces().filter { it.enabled }) {
             val iface: RnsInterface = if (cfg.type == "AUTO_LAN") {
-                JvmAutoInterface(id = cfg.id, name = cfg.name, groupId = cfg.groupId, scope = scope)
+                JvmAutoInterface(
+                    id = cfg.id,
+                    name = cfg.name,
+                    groupId = cfg.groupId,
+                    scope = scope,
+                    onPeerDiscovered = { _ -> onLanPeerDiscovered(cfg.id) },
+                )
             } else {
                 TcpClientInterface(
                     id = cfg.id, name = cfg.name, host = cfg.host, port = cfg.port,
                     ifacNetName = cfg.ifacNetName, ifacPassphrase = cfg.ifacPassphrase, scope = scope,
-                    onConnected = { scope.launch { delay(400); router?.announce(it); callEngine?.announceTelephony(it) } },
+                    onConnected = { ifaceId -> onTcpInterfaceConnected(ifaceId) },
                 )
             }
             t.registerInterface(iface)
             activeInterfaces.add(iface)
             scope.launch { iface.start() }
         }
+    }
+
+    private fun hasAnyOnlineInterface(): Boolean =
+        transport?.getRegisteredInterfaces()?.any { it.isOnline } == true
+
+    private fun onLanPeerDiscovered(ifaceId: String) {
+        val r = router ?: return
+        val now = System.currentTimeMillis()
+        if (now - lastLanPeerAnnounceMs < 5_000L) return
+        lastLanPeerAnnounceMs = now
+        scope.launch {
+            runCatching { r.announce(preferredInterfaceId = ifaceId) }
+            runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }
+            flushOutboundQueue()
+            onStateUpdated?.invoke()
+        }
+    }
+
+    private fun onTcpInterfaceConnected(ifaceId: String) {
+        val r = router ?: return
+        scope.launch {
+            delay(300L)
+            val sent = runCatching { r.announce(preferredInterfaceId = ifaceId) }.getOrDefault(false)
+            if (sent) {
+                lastAnnounceMs = System.currentTimeMillis()
+                runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }
+            }
+            flushOutboundQueue()
+            syncPropagationNow()
+        }
+    }
+
+    private fun resolveBackupPropagationNodes(r: LxmfRouter, t: RnsTransport): List<ByteArray> {
+        val primaryHex = r.propagationNodeDestHash?.let(RelaisCryptoPrimitives::toHexLower)
+        val announces = identityDao.listAnnounces(100).filter { it.aspect == "lxmf.propagation" }
+        val chosen = NodeMaintenancePolicy.selectBackupPropagationHexes(primaryHex, announces.map { it.destHash to it.hops })
+        val pkByHex = announces.associateBy({ it.destHash.lowercase() }, { it.publicKeyHex })
+        return chosen.map { hex ->
+            RelaisCryptoPrimitives.hexToBytes(hex).also { rememberAnnouncedIdentity(hex, it, t, pkByHex[hex]) }
+        }
+    }
+
+    private fun rememberAnnouncedIdentity(
+        destHex: String,
+        destBytes: ByteArray,
+        t: RnsTransport,
+        knownPkHex: String? = identityDao.listAnnounces(200).firstOrNull { it.destHash.equals(destHex, ignoreCase = true) }?.publicKeyHex,
+    ) {
+        val pk = knownPkHex?.takeIf { it.length == 128 } ?: return
+        runCatching { t.pathTable.rememberIdentity(destBytes, RnsIdentity.fromPublicKey(RelaisCryptoPrimitives.hexToBytes(pk))) }
     }
 
     private fun seedKnownContactsIntoPathTable(t: RnsTransport) {
@@ -187,21 +289,31 @@ class DesktopNodeEngine(
     }
 
     suspend fun announceNow() {
-        router?.announce(); callEngine?.announceTelephony()
+        val r = router ?: return
+        identityDao.getLocalIdentityRow()?.displayName?.let { r.setDisplayName(it) }
+        val sent = runCatching { r.announce() }.getOrDefault(false)
+        if (sent) lastAnnounceMs = System.currentTimeMillis()
+        runCatching { callEngine?.announceTelephony() }
     }
 
     suspend fun syncPropagationNow() {
         val r = router ?: return
         val pn = r.propagationNodeDestHash ?: return
-        if (isSyncingPropagation) return
+        if (!hasAnyOnlineInterface() || !syncingProp.compareAndSet(false, true)) return
+        lastPropSyncAttemptMs = System.currentTimeMillis()
         isSyncingPropagation = true
         onStateUpdated?.invoke()
-        runCatching {
-            val res = PropagationSyncClient(r).syncMessages(pn)
-            lastSyncSummary = if (res.success) "Synced ${res.fetchedCount} msgs" else (res.error ?: "Sync failed")
-        }.onFailure { lastSyncSummary = it.message ?: "Sync error" }
-        isSyncingPropagation = false
-        onStateUpdated?.invoke()
+        try {
+            val maxKb = transport?.pathTable?.recallPropagationTransferLimitKb(pn) ?: 512
+            runCatching {
+                val res = PropagationSyncClient(r).syncMessages(pn, maxTransferKb = maxKb)
+                lastSyncSummary = if (res.success) "Synced ${res.fetchedCount} msgs" else (res.error ?: "Sync failed")
+            }.onFailure { lastSyncSummary = it.message ?: "Sync error" }
+        } finally {
+            isSyncingPropagation = false
+            syncingProp.set(false)
+            onStateUpdated?.invoke()
+        }
     }
 
     suspend fun sendTextOrMedia(
@@ -215,41 +327,15 @@ class DesktopNodeEngine(
         mediaDurationMs: Long = 0L,
         replyTo: SharedMessage? = null,
     ) {
-        val r = router ?: return
-        val t = transport ?: return
+        val r = router ?: return; val t = transport ?: return
         outbound.sendTextOrMedia(
-            router = r,
-            transport = t,
-            convId = convId,
-            isGroup = isGroup,
-            body = body,
-            kind = kind,
-            plainBytes = plainBytes,
-            attName = attName,
-            attMime = attMime,
-            mediaDurationMs = mediaDurationMs,
-            replyTo = replyTo,
-            onStateUpdated = onStateUpdated,
+            r, t, convId, isGroup, body, kind, plainBytes, attName, attMime, mediaDurationMs, replyTo, onStateUpdated,
         )
     }
 
-    suspend fun flushOutboundQueue() {
-        val r = router ?: return
-        val t = transport ?: return
-        outbound.flushOutboundQueue(r, t, onStateUpdated)
-    }
-
-    fun sendTyping(convId: String, active: Boolean) {
-        val r = router ?: return
-        val t = transport ?: return
-        outbound.sendTyping(scope, r, t, convId, active)
-    }
-
-    fun sendReadReceipts(convId: String, hashes: List<String>) {
-        val r = router ?: return
-        val t = transport ?: return
-        outbound.sendReadReceipts(scope, r, t, convId, hashes)
-    }
+    suspend fun flushOutboundQueue() { val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
+    fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
+    fun sendReadReceipts(convId: String, hashes: List<String>) { val r = router ?: return; val t = transport ?: return; outbound.sendReadReceipts(scope, r, t, convId, hashes) }
 
     fun startCall(destHash: String) {
         val eng = callEngine ?: return

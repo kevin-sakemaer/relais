@@ -3,16 +3,24 @@ package fr.sakemaer.relais.reticulum
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.AutoInterfaceCodec
+import fr.sakemaer.relais.reticulum.interfaces.AutoInterfaceIpv4Lan
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
+import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.rns.PathTable
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
+import fr.sakemaer.relais.reticulum.rns.RnsStampConfig
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,6 +34,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class DirectLanRoutingPriorityTest {
@@ -255,5 +269,135 @@ class DirectLanRoutingPriorityTest {
         assertEquals(RnsInterface.Kind.AUTO_LAN, t.getInterfaceKind("auto_lan"))
         assertEquals(null, t.getInterfaceKind("unknown_iface"))
         t.shutdown()
+    }
+
+    @Test
+    fun linuxWifiPrefixesAreEligibleAndVirtualBridgesAreIgnored() {
+        for (name in listOf("wlp2s0", "wlo1", "wlx001122334455", "wlan0", "br0")) {
+            assertTrue("Expected LAN interface '$name' to be eligible", AutoInterfaceCodec.isEligibleLanInterfaceName(name))
+        }
+        for (ignored in listOf("virbr0", "docker0", "veth1a2b", "br-1234abcd")) {
+            assertFalse("Expected virtual bridge '$ignored' to be ignored", AutoInterfaceCodec.isEligibleLanInterfaceName(ignored))
+        }
+    }
+
+    @Test
+    fun autoInterfaceRebindPolicyKeepsIpv4AliveWhenIpv6BindFailed() {
+        assertFalse(
+            AutoInterfaceCodec.shouldRebindOnInterfaceChange(
+                boundV6Name = null, boundV6Ip = null,
+                curV6Name = "wlp2s0", curV6Ip = "fe80::1",
+                retryV6OnAppear = false,
+                boundV4Name = "wlp2s0", boundV4Ip = "192.168.1.10",
+                curV4Name = "wlp2s0", curV4Ip = "192.168.1.10",
+                retryV4OnAppear = false,
+            ),
+        )
+        assertTrue(
+            AutoInterfaceCodec.shouldRebindOnInterfaceChange(
+                boundV6Name = null, boundV6Ip = null,
+                curV6Name = "wlp2s0", curV6Ip = "fe80::1",
+                retryV6OnAppear = true,
+                boundV4Name = "wlp2s0", boundV4Ip = "192.168.1.10",
+                curV4Name = "wlp2s0", curV4Ip = "192.168.1.10",
+                retryV4OnAppear = false,
+            ),
+        )
+        assertTrue(
+            AutoInterfaceCodec.shouldRebindOnInterfaceChange(
+                boundV6Name = null, boundV6Ip = null,
+                curV6Name = null, curV6Ip = null,
+                retryV6OnAppear = false,
+                boundV4Name = "wlp2s0", boundV4Ip = "192.168.1.10",
+                curV4Name = "wlp2s0", curV4Ip = "192.168.1.25",
+                retryV4OnAppear = false,
+            ),
+        )
+        assertTrue(
+            AutoInterfaceCodec.shouldRebindOnInterfaceChange(
+                boundV6Name = null, boundV6Ip = null,
+                curV6Name = null, curV6Ip = null,
+                retryV6OnAppear = false,
+                boundV4Name = "wlp2s0", boundV4Ip = "192.168.1.10",
+                curV4Name = null, curV4Ip = null,
+                retryV4OnAppear = false,
+            ),
+        )
+    }
+
+    @Test
+    fun ipv4LanReceivesFramesWhenIsBoundWithoutExternalOnlineFlag() = runBlocking {
+        val discPort = DatagramSocket(0).use { it.localPort }
+        val dataPort = DatagramSocket(0).use { it.localPort }
+        val loAddr = InetAddress.getByName("127.0.0.1") as Inet4Address
+        val loIf = NetworkInterface.getByInetAddress(loAddr)
+        val ipv4Lan = AutoInterfaceIpv4Lan(groupId = "reticulum", discoveryPort = discPort, dataPort = dataPort)
+        val running = AtomicBoolean(true)
+        val online = AtomicBoolean(false)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val received = CompletableDeferred<ByteArray>()
+        try {
+            val bound = ipv4Lan.bindAndLaunch(
+                endpoint = AutoInterfaceIpv4Lan.BoundV4Endpoint(loIf, loAddr, loAddr),
+                scope = scope,
+                socketBinder = null,
+                isRunning = { running.get() && ipv4Lan.isBound && !online.get() },
+                onInboundFrame = { frame -> received.complete(frame) },
+                onPeerDiscovered = {},
+            )
+            assertTrue(bound)
+            delay(50L)
+            val payload = "relais-v4-frame".toByteArray(Charsets.UTF_8)
+            DatagramSocket().use { sender ->
+                sender.send(DatagramPacket(payload, payload.size, loAddr, dataPort))
+            }
+            val got = withTimeout(2_000L) { received.await() }
+            assertArrayEquals(payload, got)
+        } finally {
+            running.set(false)
+            ipv4Lan.teardown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun stampedAnnounceAbortsInsteadOfSendingUnstampedWhenStampUnavailable() = runBlocking {
+        val t = RnsTransport(
+            stampConfig = RnsStampConfig(stampDestinations = true, destinationTargetValue = 40.0),
+            destinationStampTimeoutMs = 50L,
+        )
+        val wire = BridgedInterface("tcp_hub", RnsInterface.Kind.TCP_CLIENT)
+        val sink = BridgedInterface("sink", RnsInterface.Kind.TCP_CLIENT)
+        wire.peer = sink
+        sink.peer = wire
+        t.registerInterface(wire)
+
+        val id = RnsIdentity.generate()
+        val router = LxmfRouter(t, id, "Alice")
+        val callEngine = LxstCallEngine(t, id) { true }
+        try {
+            assertFalse(router.announce())
+            assertFalse(callEngine.announceTelephony())
+            assertEquals(0L, wire.txBytes)
+        } finally {
+            router.stop()
+            t.shutdown()
+        }
+    }
+
+    @Test
+    fun cachedPathDirectLinkTimeoutScalesWithHopCount() = runBlocking {
+        val t = RnsTransport()
+        val router = LxmfRouter(t, RnsIdentity.generate(), "Alice")
+        try {
+            assertEquals(5_000L, router.cachedPathDirectLinkTimeoutMs(1, 10_000L))
+            assertEquals(5_000L, router.cachedPathDirectLinkTimeoutMs(2, 10_000L))
+            assertEquals(8_000L, router.cachedPathDirectLinkTimeoutMs(4, 10_000L))
+            assertEquals(10_000L, router.cachedPathDirectLinkTimeoutMs(9, 10_000L))
+            assertEquals(18_000L, router.cachedPathDirectLinkTimeoutMs(9, 20_000L))
+        } finally {
+            router.stop()
+            t.shutdown()
+        }
     }
 }
