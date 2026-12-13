@@ -130,7 +130,7 @@ class DesktopAppController(
                     onlineInterfaces = online.map { cfg -> cfg.name },
                     pendingQueueCount = messagesDao.countPendingQueue(),
                     inboundMessageSeq = inboundSeq,
-                    activePropagationNodeHex = settings.selectedPropagationNodeHex,
+                    activePropagationNodeHex = engine.activePropagationHex(),
                     isSyncingPropagation = engine.isSyncingPropagation,
                     lastSyncSummary = engine.lastSyncSummary,
                     callSnapshot = callSnap,
@@ -337,11 +337,7 @@ class DesktopAppController(
         scope.launch { engine.reloadInterfaces(); refresh() }
     }
     fun deleteInterface(id: String) { identityDao.deleteInterface(id); scope.launch { engine.reloadInterfaces(); refresh() } }
-    fun selectPropNode(hex: String) {
-        identityDao.putSetting("selected_propagation_node", hex)
-        engine.router?.propagationNodeDestHash = RelaisCryptoPrimitives.hexToBytes(hex)
-        refresh()
-    }
+    fun setPropagationConfig(mode: String, manualHex: String) { engine.setPropagationConfig(mode, manualHex); refresh() }
     fun syncPropagation() { scope.launch { engine.syncPropagationNow() } }
     fun announceNow() { scope.launch { engine.announceNow(); showToast("Announce sent") } }
     fun selectCallProfile(profile: LxstCallProfile) { identityDao.putSetting("default_call_profile", profile.id.toString()); engine.selectCallProfile(profile); refresh() }

@@ -8,7 +8,6 @@ import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
-import fr.sakemaer.relais.reticulum.lxmf.PropagationSyncClient
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
 import fr.sakemaer.relais.data.db.ConversationPrefsAndMediaDao
@@ -134,9 +133,7 @@ class RelaisNodeEngineCoordinator(
                 locationActiveForLive = locNeeded
                 refreshForegroundNotification()
             },
-            onSendTelemetry = { session, tel ->
-                outboundDispatcher.sendLiveTelemetry(router, t, session.conversationId, session.isGroup, tel)
-            },
+            onSendTelemetry = { session, tel -> outboundDispatcher.sendLiveTelemetry(router, t, session.conversationId, session.isGroup, tel) },
         )
 
         announceJob?.cancel()
@@ -148,9 +145,7 @@ class RelaisNodeEngineCoordinator(
                 if (aspect == "lxmf.delivery" && name.isNotBlank()) {
                     contactsDao.updateAnnouncedNameIfKnown(ann.destHashHex, name)
                 }
-                if (aspect == "lxmf.propagation" && router.propagationNodeDestHash == null) {
-                    maybeAutoSelectPropagationNode()
-                }
+                if (aspect == "lxmf.propagation") maybeAutoSelectPropagationNode()
                 outboundDispatcher.flushQueue(router, t, RelaisRuntimeState.snapshot.value.propagationLimitKb, ann.destHashHex)
             }
         }
@@ -291,25 +286,27 @@ class RelaisNodeEngineCoordinator(
         val r = lxmfRouter ?: return
         identityDao.getLocalIdentityRow()?.displayName?.let { r.setDisplayName(it) }
         val sent = runCatching { r.announce() }.getOrDefault(false)
-        if (sent) {
-            lastAnnounceMs = System.currentTimeMillis()
-        }
+        if (sent) lastAnnounceMs = System.currentTimeMillis()
         runCatching { callCoordinator.announceTelephony() }
     }
 
     suspend fun syncPropagationNow() {
         val r = lxmfRouter ?: return
-        val pn = r.propagationNodeDestHash ?: return
+        val t = transport ?: return
         if (!driversManager.hasAnyOnline()) return
         lastPropSyncAttemptMs = System.currentTimeMillis()
         propSyncMutex.withLock {
-            val limit = RelaisRuntimeState.snapshot.value.propagationLimitKb
-            val res = runCatching { PropagationSyncClient(r).syncMessages(pn, maxTransferKb = limit) }.getOrNull()
-            Log.i(TAG, "Propagation sync ok=${res?.success} fetched=${res?.fetchedCount ?: 0} err=${res?.error}")
-            if (res?.success == true) {
-                RelaisRuntimeState.update { it.copy(lastSyncMs = System.currentTimeMillis()) }
-            }
+            val res = propagationSelector.syncWithAutoFailover(
+                r, t, activeScope(), { RelaisRuntimeState.snapshot.value.propagationLimitKb }, { Log.i(TAG, it) },
+            )
+            if (res?.success == true) RelaisRuntimeState.update { it.copy(lastSyncMs = System.currentTimeMillis()) }
         }
+    }
+
+    fun onPropagationConfigChanged() {
+        propagationSelector.resetFailoverState()
+        maybeAutoSelectPropagationNode()
+        activeScope().launch { syncPropagationNow() }
     }
 
     fun maybeAutoSelectPropagationNode() {

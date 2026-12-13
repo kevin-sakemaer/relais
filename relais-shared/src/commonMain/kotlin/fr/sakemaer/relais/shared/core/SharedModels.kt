@@ -175,6 +175,7 @@ data class SharedAppSettings(
     val themeModeCode: String = "system",
     val dynamicColors: Boolean = false,
     val defaultCallProfile: LxstCallProfile = LxstCallProfile.DEFAULT,
+    val propagationMode: String = "auto",
     val selectedPropagationNodeHex: String = "",
     val privacy: SharedPrivacySettings = SharedPrivacySettings(),
 )

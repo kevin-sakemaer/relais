@@ -15,7 +15,6 @@ import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
-import fr.sakemaer.relais.reticulum.lxmf.PropagationSyncClient
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
@@ -32,11 +31,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopNodeEngine(
@@ -52,6 +54,7 @@ class DesktopNodeEngine(
     private val startMutex = Mutex()
     private val activeInterfaces = ArrayList<RnsInterface>()
     private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault)
+    private val propagationSelector = DesktopPropagationSelector(identityDao)
     private val routeTracker = DesktopRouteTracker()
 
     @Volatile var transport: RnsTransport? = null; private set
@@ -102,14 +105,9 @@ class DesktopNodeEngine(
                 }
             }
         }
-        val savedPn = identityDao.getSetting("selected_propagation_node").orEmpty()
         val r = LxmfRouter(t, id, row.displayName).apply {
-            if (savedPn.length == 32) {
-                val pnBytes = RelaisCryptoPrimitives.hexToBytes(savedPn)
-                propagationNodeDestHash = pnBytes
-                rememberAnnouncedIdentity(savedPn, pnBytes, t)
-            }
-            backupPropagationNodesProvider = { resolveBackupPropagationNodes(this, t) }
+            propagationSelector.configureAndSelect(this, t, scope)
+            backupPropagationNodesProvider = { propagationSelector.resolveBackupNodes(this, t) }
             start()
         }
         val c = LxstCallEngine(t, id) { callerIdHex ->
@@ -154,9 +152,8 @@ class DesktopNodeEngine(
         announceJob = scope.launch {
             t.announces.collect { evt ->
                 val (aspect, _) = inboundHandler.handleAnnounce(evt, t)
-                if (aspect == "lxmf.propagation" && r.propagationNodeDestHash == null) {
-                    r.propagationNodeDestHash = evt.announce.destinationHash
-                    identityDao.putSetting("selected_propagation_node", evt.announce.destHashHex)
+                if (aspect == "lxmf.propagation") {
+                    propagationSelector.onPropagationAnnounce(r, t, scope)
                 }
                 flushOutboundQueue()
                 onStateUpdated?.invoke()
@@ -259,24 +256,12 @@ class DesktopNodeEngine(
         }
     }
 
-    private fun resolveBackupPropagationNodes(r: LxmfRouter, t: RnsTransport): List<ByteArray> {
-        val primaryHex = r.propagationNodeDestHash?.let(RelaisCryptoPrimitives::toHexLower)
-        val announces = identityDao.listAnnounces(100).filter { it.aspect == "lxmf.propagation" }
-        val chosen = NodeMaintenancePolicy.selectBackupPropagationHexes(primaryHex, announces.map { it.destHash to it.hops })
-        val pkByHex = announces.associateBy({ it.destHash.lowercase() }, { it.publicKeyHex })
-        return chosen.map { hex ->
-            RelaisCryptoPrimitives.hexToBytes(hex).also { rememberAnnouncedIdentity(hex, it, t, pkByHex[hex]) }
-        }
-    }
+    fun activePropagationHex(): String = propagationSelector.activePropagationHex(router)
 
-    private fun rememberAnnouncedIdentity(
-        destHex: String,
-        destBytes: ByteArray,
-        t: RnsTransport,
-        knownPkHex: String? = identityDao.listAnnounces(200).firstOrNull { it.destHash.equals(destHex, ignoreCase = true) }?.publicKeyHex,
-    ) {
-        val pk = knownPkHex?.takeIf { it.length == 128 } ?: return
-        runCatching { t.pathTable.rememberIdentity(destBytes, RnsIdentity.fromPublicKey(RelaisCryptoPrimitives.hexToBytes(pk))) }
+    fun setPropagationConfig(mode: String, manualHex: String) {
+        propagationSelector.setModeAndNode(mode, manualHex, router, transport, scope)
+        onStateUpdated?.invoke()
+        scope.launch { syncPropagationNow() }
     }
 
     private fun seedKnownContactsIntoPathTable(t: RnsTransport) {
@@ -299,22 +284,24 @@ class DesktopNodeEngine(
     }
 
     suspend fun syncPropagationNow() {
-        val r = router ?: return
-        val pn = r.propagationNodeDestHash ?: return
+        val r = router ?: return; val t = transport ?: return
         if (!hasAnyOnlineInterface() || !syncingProp.compareAndSet(false, true)) return
-        lastPropSyncAttemptMs = System.currentTimeMillis()
-        isSyncingPropagation = true
-        onStateUpdated?.invoke()
         try {
-            val maxKb = transport?.pathTable?.recallPropagationTransferLimitKb(pn) ?: 512
-            runCatching {
-                val res = PropagationSyncClient(r).syncMessages(pn, maxTransferKb = maxKb)
-                lastSyncSummary = if (res.success) "Synced ${res.fetchedCount} msgs" else (res.error ?: "Sync failed")
-            }.onFailure { lastSyncSummary = it.message ?: "Sync error" }
+            lastPropSyncAttemptMs = System.currentTimeMillis()
+            isSyncingPropagation = true
+            onStateUpdated?.invoke()
+            val res = propagationSelector.syncWithAutoFailover(r, t, scope) ?: return
+            val activeHex = propagationSelector.activePropagationHex(r)
+            lastSyncSummary = if (res.success) {
+                "Synced ${res.fetchedCount} msgs"
+            } else {
+                val err = res.error ?: "Sync failed"
+                if (activeHex.isNotBlank()) "$err (${activeHex.take(8)}…)" else err
+            }
         } finally {
             isSyncingPropagation = false
             syncingProp.set(false)
-            onStateUpdated?.invoke()
+            if (scope.isActive) onStateUpdated?.invoke()
         }
     }
 
@@ -382,9 +369,11 @@ class DesktopNodeEngine(
     fun shutdown() {
         tickerJob?.cancel(); announceJob?.cancel(); inboundJob?.cancel()
         audio.stopCallAudio(); audio.stopVoiceNotePlayback()
-        val toStop = activeInterfaces.toList()
-        activeInterfaces.clear()
-        kotlinx.coroutines.runBlocking { toStop.forEach { runCatching { it.stop() } } }
+        val toStop = activeInterfaces.toList(); activeInterfaces.clear()
+        runBlocking { toStop.forEach { runCatching { it.stop() } } }
         router?.stop(); transport?.shutdown()
+        val engineJob = scope.coroutineContext[Job]
+        scope.cancel()
+        runBlocking { withTimeoutOrNull(1_500L) { engineJob?.join() } }
     }
 }

@@ -74,12 +74,14 @@ fun SharedAdvancedWorkspace(
     defaultProfile: LxstCallProfile,
     nomadBookmarks: List<SharedNomadBookmark>,
     nomadMarkup: String,
+    propagationMode: String = "auto",
+    manualPropagationNodeHex: String = "",
     onNavigateSub: (SharedAdvancedSubRoute) -> Unit,
     onCloseToSettings: () -> Unit,
     onToggleInterface: (String, Boolean) -> Unit,
     onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
     onDeleteInterface: (String) -> Unit,
-    onSelectPropagationNode: (String) -> Unit,
+    onSetPropagationConfig: (mode: String, manualHex: String) -> Unit,
     onSyncPropagationNow: () -> Unit,
     onAnnounceNow: () -> Unit,
     onAddAnnounceAsContact: (SharedAnnounce) -> Unit,
@@ -101,27 +103,16 @@ fun SharedAdvancedWorkspace(
             onSaveTcpInterface = onSaveTcpInterface,
             onDeleteInterface = onDeleteInterface,
         )
-        SharedAdvancedSubRoute.PROPAGATION -> AdvScaffold(tr("adv_propagation"), { onNavigateSub(SharedAdvancedSubRoute.HUB) }) {
-            Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("adv_prop_active"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(runtime.activePropagationNodeHex.ifBlank { tr("adv_prop_mode_auto") }, fontFamily = FontFamily.Monospace)
-                    if (runtime.lastSyncSummary.isNotBlank()) Text(runtime.lastSyncSummary, style = MaterialTheme.typography.bodySmall)
-                    Button(enabled = !runtime.isSyncingPropagation, onClick = onSyncPropagationNow, modifier = Modifier.handCursor(!runtime.isSyncingPropagation)) {
-                        Text(tr(if (runtime.isSyncingPropagation) "adv_prop_syncing" else "adv_sync_now"))
-                    }
-                }
-            }
-            val propNodes = announces.filter { it.aspect == "lxmf.propagation" }
-            propNodes.forEach { node ->
-                SharedActionRow(
-                    headlineContent = { Text(node.displayName.ifBlank { node.destHash.take(12) }) },
-                    supportingContent = { Text("${node.hops} hops · ${node.viaInterface}") },
-                    onClick = { onSelectPropagationNode(node.destHash) },
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-                )
-            }
-        }
+        SharedAdvancedSubRoute.PROPAGATION -> SharedPropagationPane(
+            mode = propagationMode,
+            manualNodeHex = manualPropagationNodeHex,
+            runtime = runtime,
+            announces = announces,
+            onSetPropagationConfig = onSetPropagationConfig,
+            onSyncPropagationNow = onSyncPropagationNow,
+            onCopyText = onCopyText,
+            onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
+        )
         SharedAdvancedSubRoute.ANNOUNCES -> Scaffold(
             topBar = {
                 TopAppBar(
@@ -353,7 +344,7 @@ fun SharedAdvancedHubScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AdvScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun AdvScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(

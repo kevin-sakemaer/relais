@@ -185,13 +185,13 @@ class RelaisProfileAndSettingsQueryRepository(
         if (nodeHex.length == 32) {
             identityDao.putSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE, nodeHex)
         }
-        engineCoordinator.maybeAutoSelectPropagationNode()
+        engineCoordinator.onPropagationConfigChanged()
     }
 
     override suspend fun selectManualPropagationNode(nodeHex: String) = withContext(Dispatchers.IO) {
         identityDao.putSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, "manual")
         identityDao.putSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE, nodeHex)
-        engineCoordinator.maybeAutoSelectPropagationNode()
+        engineCoordinator.onPropagationConfigChanged()
     }
 
     override suspend fun syncPropagationNow() {
