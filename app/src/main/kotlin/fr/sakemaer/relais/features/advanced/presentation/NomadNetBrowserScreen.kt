@@ -18,7 +18,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.reticulum.nomad.MicronParser
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.advanced.domain.model.AnnounceModel
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,10 +109,10 @@ fun NomadNetBrowserScreen(
                         Text(stringResource(R.string.adv_nomad_nodes), style = MaterialTheme.typography.titleSmall)
                     }
                     items(nomadAnnounces, key = { it.destHash }) { a ->
-                        ListItem(
+                        SharedActionRow(
                             headlineContent = { Text(a.displayName.ifBlank { a.destHash.take(12) }) },
                             supportingContent = { Text(a.destHash) },
-                            modifier = Modifier.clickable { load("${a.destHash}:/page/index.mu") },
+                            onClick = { load("${a.destHash}:/page/index.mu") },
                         )
                     }
                 } else {

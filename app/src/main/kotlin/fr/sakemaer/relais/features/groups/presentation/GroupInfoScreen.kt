@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.features.groups.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +42,7 @@ import fr.sakemaer.relais.features.groups.domain.model.GroupMemberModel
 import fr.sakemaer.relais.features.groups.domain.model.GroupModel
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.presentation.OutboundLiveLocationCard
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -133,18 +133,20 @@ fun GroupInfoScreen(
             }
 
             item(key = "rename") {
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.group_rename)) },
                     leadingContent = { Icon(Icons.Default.Edit, contentDescription = null) },
-                    modifier = Modifier.clickable { showRename = true },
+                    onClick = { showRename = true },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
             if (availableContactsToAdd.isNotEmpty()) {
                 item(key = "add_member") {
-                    ListItem(
+                    SharedActionRow(
                         headlineContent = { Text(stringResource(R.string.group_add_member)) },
                         leadingContent = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
-                        modifier = Modifier.clickable { showAddMember = true },
+                        onClick = { showAddMember = true },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                     )
                 }
             }
@@ -171,12 +173,13 @@ fun GroupInfoScreen(
 
             item(key = "leave") {
                 HorizontalDivider()
-                ListItem(
+                SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.group_leave), color = MaterialTheme.colorScheme.error) },
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                     },
-                    modifier = Modifier.clickable(onClick = onLeaveGroup),
+                    onClick = onLeaveGroup,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                 )
             }
         }
@@ -208,10 +211,10 @@ fun GroupInfoScreen(
             text = {
                 LazyColumn(modifier = Modifier.height(240.dp)) {
                     items(availableContactsToAdd, key = { it.destHash }) { c ->
-                        ListItem(
+                        SharedActionRow(
                             headlineContent = { Text(c.displayName) },
                             leadingContent = { RelaisAvatar(name = c.displayName, idHint = c.destHash, size = 34.dp) },
-                            modifier = Modifier.clickable {
+                            onClick = {
                                 showAddMember = false
                                 onAddContactToGroup(c.destHash)
                             },

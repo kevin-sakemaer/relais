@@ -1,17 +1,14 @@
 package fr.sakemaer.relais.features.messaging.presentation
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -19,18 +16,11 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MarkEmailUnread
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,10 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.groups.domain.model.GroupModel
@@ -50,8 +37,9 @@ import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
-import fr.sakemaer.relais.ui.components.RelaisAvatar
-import fr.sakemaer.relais.ui.components.SelfNoteAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedConversationRowContent
+import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import java.text.SimpleDateFormat
@@ -118,44 +106,34 @@ fun ChatsListScreen(
         }
 
         if (pendingRequestsCount > 0) {
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.message_requests_banner_title), fontWeight = FontWeight.Medium) },
                 supportingContent = { Text(stringResource(R.string.message_requests_banner_count, pendingRequestsCount)) },
                 leadingContent = { Icon(Icons.Default.MarkEmailUnread, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 trailingContent = { Badge { Text(pendingRequestsCount.toString()) } },
-                modifier = Modifier.clickable(onClick = onOpenRequests),
+                onClick = onOpenRequests,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
             )
         }
 
         if (archivedCount > 0) {
-            ListItem(
+            SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.archived_chats_title), fontWeight = FontWeight.Medium) },
                 supportingContent = { Text(stringResource(R.string.archived_chats_count, archivedCount)) },
                 leadingContent = { Icon(Icons.Default.Archive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                 trailingContent = if (archivedUnreadCount > 0) {
                     { Badge { Text(archivedUnreadCount.toString()) } }
                 } else null,
-                modifier = Modifier.clickable(onClick = onOpenArchived),
+                onClick = onOpenArchived,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
             )
         }
 
         if (items.isEmpty() && pendingGroupInvites.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.empty_chats_title), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = stringResource(R.string.empty_chats_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            SharedEmptyState(
+                title = stringResource(R.string.empty_chats_title),
+                body = stringResource(R.string.empty_chats_body),
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -225,98 +203,25 @@ internal fun ConversationListRow(
     onLongClick: () -> Unit = {},
     isSelected: Boolean = false,
 ) {
-    val preview = formatPreview(item.lastMessage)
+    val typingText = item.typingSummary?.let { formatTypingIndicatorText(it) }
+    val preview = if (typingText != null) "" else formatPreview(item.lastMessage)
     val timeStr = item.lastMessage?.timestampMs?.let { formatShortTime(it) }.orEmpty()
-    ListItem(
-        colors = ListItemDefaults.colors(
-            containerColor = if (isSelected) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-            } else {
-                Color.Transparent
-            },
-        ),
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (item.isGroup) {
-                    Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
-                Text(
-                    text = item.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (item.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier.weight(1f, fill = false).relaisSharedTitle(item.id),
-                )
-                if (item.isPinned) {
-                    Icon(
-                        imageVector = Icons.Default.PushPin,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (item.isMuted) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (item.isSharingLiveLocation) {
-                    Icon(
-                        imageVector = Icons.Default.MyLocation,
-                        contentDescription = stringResource(R.string.location_sharing_badge_cd),
-                        modifier = Modifier.size(15.dp),
-                        tint = Color(0xFF22A06B),
-                    )
-                }
-            }
-        },
-        supportingContent = {
-            if (item.typingSummary != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (item.typingSummary.allVoice) {
-                        Icon(
-                            imageVector = Icons.Default.Mic,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Text(
-                        text = formatTypingIndicatorText(item.typingSummary),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontStyle = FontStyle.Italic,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else if (preview.isNotEmpty()) {
-                Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        leadingContent = {
-            if (item.isSelfNote) {
-                SelfNoteAvatar(modifier = Modifier.relaisSharedAvatar(item.id))
-            } else {
-                RelaisAvatar(name = item.title, idHint = item.id, modifier = Modifier.relaisSharedAvatar(item.id))
-            }
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (timeStr.isNotEmpty()) {
-                    Text(timeStr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (item.unreadCount > 0) {
-                    Badge { Text(item.unreadCount.toString()) }
-                }
-            }
-        },
+    SharedConversationRowContent(
+        id = item.id,
+        title = item.title,
+        isGroup = item.isGroup,
+        isSelfNote = item.isSelfNote,
+        isPinned = item.isPinned,
+        isMuted = item.isMuted,
+        isSharingLiveLocation = item.isSharingLiveLocation,
+        isSelected = isSelected,
+        previewText = preview,
+        typingText = typingText,
+        isVoiceTyping = item.typingSummary?.allVoice == true,
+        timeLabel = timeStr,
+        unreadCount = item.unreadCount,
+        avatarModifier = Modifier.relaisSharedAvatar(item.id),
+        titleModifier = Modifier.relaisSharedTitle(item.id),
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
     )
 }

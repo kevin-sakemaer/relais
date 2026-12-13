@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.features.contacts.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 
 @Composable
@@ -104,13 +103,13 @@ internal fun IntroducePickDialog(
                 LazyColumn(modifier = Modifier.height(220.dp)) {
                     items(candidates, key = { it.destHash }) { c ->
                         val chosen = selectedDest == c.destHash
-                        ListItem(
+                        SharedActionRow(
                             headlineContent = { Text(c.displayName) },
                             leadingContent = { RelaisAvatar(name = c.displayName, idHint = c.destHash, size = 36.dp) },
                             trailingContent = if (chosen) {
                                 { Text("✓", color = MaterialTheme.colorScheme.primary) }
                             } else null,
-                            modifier = Modifier.clickable { selectedDest = c.destHash },
+                            onClick = { selectedDest = c.destHash },
                         )
                     }
                 }

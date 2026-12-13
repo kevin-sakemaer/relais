@@ -1,6 +1,5 @@
 package fr.sakemaer.relais.features.settings.presentation
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,7 +12,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -25,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +64,7 @@ fun ShareApkSheet(
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                     items(contacts, key = { it.destHash }) { contact ->
-                        ListItem(
+                        SharedActionRow(
                             leadingContent = { RelaisAvatar(contact.displayName, size = 38.dp) },
                             headlineContent = {
                                 Text(contact.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -77,17 +76,21 @@ fun ShareApkSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
-                            modifier = Modifier.clickable(enabled = !isBusy) { onSelectContact(contact) },
+                            enabled = !isBusy,
+                            onClick = { onSelectContact(contact) },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
                         )
                     }
                 }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            ListItem(
+            SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Share, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_share_apk_other)) },
                 supportingContent = { Text(stringResource(R.string.settings_share_apk_other_sub)) },
-                modifier = Modifier.clickable(enabled = !isBusy, onClick = onShareOther),
+                enabled = !isBusy,
+                onClick = onShareOther,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
             )
         }
     }

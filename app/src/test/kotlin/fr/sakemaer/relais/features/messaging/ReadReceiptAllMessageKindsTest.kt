@@ -451,14 +451,20 @@ class ReadReceiptAllMessageKindsTest {
 
         val repoRoot = findRepoRoot()
         val mainSrc = File(repoRoot, "app/src/main/kotlin/fr/sakemaer/relais")
+        val sharedConvComponentsSrc = File(
+            repoRoot,
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components/SharedConversationComponents.kt",
+        ).readText()
         val bubbleSrc = File(mainSrc, "features/messaging/presentation/MessageBubble.kt").readText()
         val infoSrc = File(mainSrc, "features/messaging/presentation/MessageInfoDialog.kt").readText()
 
         assertTrue(bubbleSrc.contains("MessageStatusDisplayPolicy.resolveOutgoingIndicator("))
-        assertTrue(bubbleSrc.contains("CircleShape"))
-        assertTrue(bubbleSrc.contains("MaterialTheme.colorScheme.primary"))
-        assertTrue(bubbleSrc.contains("MaterialTheme.colorScheme.onPrimary"))
         assertTrue(bubbleSrc.contains("OutgoingStatusIndicator.READ"))
+        assertTrue(bubbleSrc.contains("SharedOutgoingStatusIcon("))
+        assertTrue(sharedConvComponentsSrc.contains("CircleShape"))
+        assertTrue(sharedConvComponentsSrc.contains("MaterialTheme.colorScheme.primary"))
+        assertTrue(sharedConvComponentsSrc.contains("MaterialTheme.colorScheme.onPrimary"))
+        assertTrue(sharedConvComponentsSrc.contains("SharedOutgoingTick.READ"))
         assertTrue(infoSrc.contains("message.outgoing && message.peerReadAtMs > 0L"))
     }
 }

@@ -50,6 +50,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.features.messaging.presentation.formatMediaDurationMs
 import fr.sakemaer.relais.features.messaging.presentation.formatMediaSizeBytes
+import fr.sakemaer.relais.shared.ui.components.handCursor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -207,7 +208,11 @@ internal fun MediaListRow(
                 }
             }
         } else null,
-        modifier = Modifier.combinedClickable(onClick = onOpen, onLongClick = { onSave?.invoke() }),
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .handCursor()
+            .combinedClickable(onClick = onOpen, onLongClick = { onSave?.invoke() }),
     )
 }
 

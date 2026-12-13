@@ -16,7 +16,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -32,6 +31,7 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,7 +128,7 @@ fun AdvancedTechnicalIdentityScreen(
 
 @Composable
 private fun CopyableHexRow(label: String, value: String, onCopy: (String) -> Unit) {
-    ListItem(
+    SharedActionRow(
         headlineContent = { Text(label) },
         supportingContent = { Text(value, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) },
         trailingContent = {
@@ -136,6 +136,7 @@ private fun CopyableHexRow(label: String, value: String, onCopy: (String) -> Uni
                 Icon(Icons.Default.ContentCopy, contentDescription = stringResource(R.string.action_copy))
             }
         },
-        modifier = Modifier.clickable { onCopy(value) },
+        onClick = { onCopy(value) },
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
     )
 }
