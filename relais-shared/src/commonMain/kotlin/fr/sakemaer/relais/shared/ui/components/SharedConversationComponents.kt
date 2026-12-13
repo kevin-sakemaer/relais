@@ -35,8 +35,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.sakemaer.relais.features.messaging.domain.ReplyQuotePolicy
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
+import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
 import fr.sakemaer.relais.shared.ui.theme.tr
+import java.util.Locale
 
 val SHARED_QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
 
@@ -71,6 +74,45 @@ fun sharedMessageBubbleShape(outgoing: Boolean): RoundedCornerShape = RoundedCor
     topEnd = 18.dp,
     bottomStart = if (outgoing) 18.dp else 4.dp,
     bottomEnd = if (outgoing) 4.dp else 18.dp,
+)
+
+/**
+ * Formats a localized non-empty reply preview for text, media, voice notes, files, locations, or cards.
+ */
+fun formatSharedReplyPreview(
+    kindCode: String,
+    body: String,
+    attachmentName: String,
+    languageTag: String = Locale.getDefault().language,
+): String = ReplyQuotePolicy.formatPreview(
+    kindCode = kindCode,
+    body = body,
+    attachmentName = attachmentName,
+    photoLabel = SharedStringsCatalog.resolve("msg_info_type_image", languageTag),
+    videoLabel = SharedStringsCatalog.resolve("bubble_video", languageTag),
+    voiceNoteLabel = SharedStringsCatalog.resolve("bubble_voice_note", languageTag),
+    fileLabel = SharedStringsCatalog.resolve("bubble_file", languageTag),
+    locationLabel = SharedStringsCatalog.resolve("bubble_location", languageTag),
+    contactCardLabel = SharedStringsCatalog.resolve("bubble_contact_card", languageTag),
+    fallbackLabel = SharedStringsCatalog.resolve("action_reply", languageTag),
+)
+
+@Composable
+fun sharedReplyPreviewText(
+    kindCode: String,
+    body: String,
+    attachmentName: String,
+): String = ReplyQuotePolicy.formatPreview(
+    kindCode = kindCode,
+    body = body,
+    attachmentName = attachmentName,
+    photoLabel = tr("msg_info_type_image"),
+    videoLabel = tr("bubble_video"),
+    voiceNoteLabel = tr("bubble_voice_note"),
+    fileLabel = tr("bubble_file"),
+    locationLabel = tr("bubble_location"),
+    contactCardLabel = tr("bubble_contact_card"),
+    fallbackLabel = tr("action_reply"),
 )
 
 /**

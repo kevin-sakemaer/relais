@@ -75,6 +75,7 @@ fun SharedMessageBubble(
     senderLabel: String?,
     isPlayingVoice: Boolean,
     imageLoader: (String) -> ImageBitmap?,
+    displayReplyQuote: String = message.replyQuote,
     isHighlighted: Boolean = false,
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onToggleVoicePlay: () -> Unit,
@@ -130,10 +131,10 @@ fun SharedMessageBubble(
                     if (!senderLabel.isNullOrBlank() && !message.outgoing) {
                         Text(senderLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
-                    if (message.replyQuote.isNotBlank()) {
+                    if (displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
                         SharedReplyQuoteBlock(
-                            quoteText = message.replyQuote,
-                            onClick = { onJumpToReply(message.replyToHash, message.replyQuote) },
+                            quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
+                            onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
                         )
                     }
 

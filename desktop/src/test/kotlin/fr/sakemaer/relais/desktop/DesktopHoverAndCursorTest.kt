@@ -340,6 +340,12 @@ class DesktopHoverAndCursorTest {
         assertTrue(androidConvSrc.contains("onSwipeReply = { replyTarget = it }"))
         assertTrue(swipeSrc.contains("ReplySwipePolicy.shouldTriggerReply("))
 
+        val desktopOutboundSrc = File(root, "desktop/src/main/kotlin/fr/sakemaer/relais/desktop/engine/DesktopOutboundDispatcher.kt").readText()
+        val composerSrc = File(appMessaging, "ComposerBar.kt").readText()
+        assertTrue(desktopOutboundSrc.contains("formatSharedReplyPreview("))
+        assertTrue(androidConvSrc.contains("formatSharedReplyPreview("))
+        assertTrue(composerSrc.contains("sharedReplyPreviewText("))
+
         val peerDest = "22".repeat(16)
         val thread = buildList {
             add(
@@ -356,7 +362,21 @@ class DesktopHoverAndCursorTest {
                     peerReadAtMs = 1_734_100_005_000L,
                 ),
             )
-            for (i in 1..16) {
+            add(
+                SharedMessage(
+                    messageHash = "m_img",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "",
+                    kind = SharedMessageKind.IMAGE,
+                    attachmentName = "sunset.jpg",
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    timestampMs = 1_734_100_000_500L,
+                ),
+            )
+            for (i in 2..16) {
                 add(
                     SharedMessage(
                         messageHash = "m$i",
@@ -386,9 +406,24 @@ class DesktopHoverAndCursorTest {
                     timestampMs = 1_734_100_020_000L,
                 ),
             )
+            add(
+                SharedMessage(
+                    messageHash = "m18",
+                    conversationId = peerDest,
+                    isGroup = false,
+                    senderDestHash = peerDest,
+                    outgoing = false,
+                    body = "Reply to media without stored quote",
+                    kind = SharedMessageKind.TEXT,
+                    deliveryState = SharedDeliveryState.DELIVERED,
+                    replyToHash = "m_img",
+                    replyQuote = "",
+                    timestampMs = 1_734_100_021_000L,
+                ),
+            )
         }
 
-        DesktopComposeUiTest(width = 800, height = 460, density = Density(2f)).runTest {
+        DesktopComposeUiTest(width = 800, height = 720, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
                     Surface(modifier = Modifier.fillMaxSize()) {
@@ -425,6 +460,8 @@ class DesktopHoverAndCursorTest {
                 }
             }
             waitForIdle()
+            onNodeWithText("Original target body zero").assertDoesNotExist()
+            onNodeWithText("📷 Photo").assertExists()
             onNodeWithText("Original target quote preview").performClick()
             waitForIdle()
             onNodeWithText("Original target body zero").assertExists()

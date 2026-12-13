@@ -48,6 +48,9 @@ import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
+import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
+import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
+import fr.sakemaer.relais.shared.ui.theme.tr
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import kotlinx.coroutines.delay
@@ -220,7 +223,7 @@ fun ConversationScreen(
                         onSendText(
                             txt,
                             rt?.messageHash.orEmpty(),
-                            rt?.let { it.body.ifBlank { it.attachmentName } }?.take(180).orEmpty(),
+                            rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty(),
                         )
                         draft = ""
                         replyTarget = null
@@ -255,6 +258,18 @@ fun ConversationScreen(
                             senderNames[senderKey] ?: senderKey.take(8)
                         } else null
                         val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
+                        val resolvedReplyQuote = when {
+                            msg.replyQuote.isNotBlank() -> msg.replyQuote
+                            msg.replyToHash.isNotBlank() -> {
+                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
+                                if (target != null) {
+                                    sharedReplyPreviewText(target.messageKind.name, target.body, target.attachmentName)
+                                } else {
+                                    tr("action_reply")
+                                }
+                            }
+                            else -> ""
+                        }
                         MessageBubble(
                             message = msg,
                             peerLabel = title,
@@ -280,6 +295,7 @@ fun ConversationScreen(
                             onOpenLocation = onOpenLocationViewer,
                             onAddSharedContact = onAddSharedContact,
                             onOpenUrl = onOpenUrl,
+                            displayReplyQuote = resolvedReplyQuote,
                             isHighlighted = highlightedMessageHash == msg.messageHash,
                             onJumpToReply = { replyHash, replyQuote ->
                                 val hasLeading = typingSummary != null

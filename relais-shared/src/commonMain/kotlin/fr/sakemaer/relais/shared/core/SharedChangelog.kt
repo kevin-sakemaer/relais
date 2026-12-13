@@ -33,8 +33,8 @@ object SharedChangelog {
                     fr = "Alignement des bulles Bureau sur le style Android : forme asymétrique avec encoche, couleurs entrantes, pastilles de réactions et badge circulaire Lu prioritaire sur tout réessai.",
                 ),
                 SharedLocalizedText(
-                    en = "Added tap-to-jump navigation with brief message highlight when tapping any reply quote on both Android and Desktop, plus Android swipe gestures (swipe right on incoming messages to reply, swipe left on your own messages to self-reply).",
-                    fr = "Ajout de la navigation par appui sur le message cité avec surbrillance temporaire sur Android et Bureau, ainsi que du geste de réponse par glissement sur Android (droite pour répondre à un contact, gauche pour s’auto-répondre).",
+                    en = "Added tap-to-jump navigation with brief message highlight when tapping any reply quote on both Android and Desktop, visible reply labels/emojis for photos, videos, voice notes, files, locations, and contact cards, plus Android swipe gestures (swipe right on incoming messages to reply, swipe left on your own messages to self-reply).",
+                    fr = "Ajout de la navigation par appui sur le message cité avec surbrillance temporaire sur Android et Bureau, d’aperçus visibles pour les réponses aux photos, vidéos, notes vocales, fichiers, positions et fiches contact, ainsi que du geste de réponse par glissement sur Android (droite pour répondre à un contact, gauche pour s’auto-répondre).",
                 ),
             ),
         ),

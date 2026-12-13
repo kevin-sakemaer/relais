@@ -46,6 +46,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.components.SharedReplyQuoteBlock
 import fr.sakemaer.relais.shared.ui.components.SharedSwipeToReplyRow
 import fr.sakemaer.relais.shared.ui.components.sharedMessageBubbleShape
+import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -73,6 +74,7 @@ fun MessageBubble(
     onOpenLocation: (lat: Double, lon: Double, isLive: Boolean) -> Unit,
     onAddSharedContact: (destHash: String, name: String, pk: String) -> Unit,
     onOpenUrl: (String) -> Unit = {},
+    displayReplyQuote: String = message.replyQuote,
     isHighlighted: Boolean = false,
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onSwipeReply: (MessageModel) -> Unit = {},
@@ -130,11 +132,11 @@ fun MessageBubble(
                     }
                 }
 
-                if (message.replyQuote.isNotBlank()) {
+                if (displayReplyQuote.isNotBlank() || message.replyToHash.isNotBlank()) {
                     SharedReplyQuoteBlock(
-                        quoteText = message.replyQuote,
+                        quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
                         modifier = Modifier.padding(bottom = 4.dp),
-                        onClick = { onJumpToReply(message.replyToHash, message.replyQuote) },
+                        onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
                     )
                 }
 

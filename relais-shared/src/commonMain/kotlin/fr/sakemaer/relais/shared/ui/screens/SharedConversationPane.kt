@@ -54,6 +54,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.handCursor
+import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -139,7 +140,7 @@ fun SharedConversationPane(
             Column(modifier = Modifier.fillMaxWidth()) {
                 replyTarget?.let { target ->
                     SharedReplyComposerBanner(
-                        replyPreview = target.body.ifBlank { target.attachmentName },
+                        replyPreview = sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName),
                         onCancel = { replyTarget = null },
                     )
                 }
@@ -203,11 +204,24 @@ fun SharedConversationPane(
                 ) {
                     items(messages, key = { it.messageHash }) { msg ->
                         val senderLabel = if (isGroup && !msg.outgoing) senderNameResolver(msg.senderDestHash) else null
+                        val resolvedReplyQuote = when {
+                            msg.replyQuote.isNotBlank() -> msg.replyQuote
+                            msg.replyToHash.isNotBlank() -> {
+                                val target = messages.firstOrNull { it.messageHash.equals(msg.replyToHash, ignoreCase = true) }
+                                if (target != null) {
+                                    sharedReplyPreviewText(target.kind.name, target.body, target.attachmentName)
+                                } else {
+                                    tr("action_reply")
+                                }
+                            }
+                            else -> ""
+                        }
                         SharedMessageBubble(
                             message = msg,
                             senderLabel = senderLabel,
                             isPlayingVoice = playingMessageHash == msg.messageHash,
                             imageLoader = imageLoader,
+                            displayReplyQuote = resolvedReplyQuote,
                             isHighlighted = highlightedMessageHash == msg.messageHash,
                             onJumpToReply = { replyHash, replyQuote ->
                                 val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
