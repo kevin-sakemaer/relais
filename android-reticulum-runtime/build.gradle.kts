@@ -36,7 +36,6 @@ dependencies {
     api(project(":relais-core"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.zxing.core)
-    implementation(libs.concentus)
     implementation(libs.androidx.core.ktx)
 
     testImplementation(kotlin("test"))

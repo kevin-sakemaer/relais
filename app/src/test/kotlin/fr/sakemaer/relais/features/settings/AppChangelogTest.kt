@@ -66,11 +66,13 @@ class AppChangelogTest {
         val settingsSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/settings/presentation/SettingsScreen.kt").readText()
         val overlaySrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/ui/RelaisOverlayHost.kt").readText()
         val gradleSrc = File(root, "app/build.gradle.kts").readText()
+        val versionPropsSrc = File(root, "version.properties").readText()
 
         assertTrue(settingsSrc.contains("onOpenChangelog"))
         assertTrue(settingsSrc.contains("R.string.settings_changelog"))
         assertTrue(overlaySrc.contains("SettingsSubRoute.CHANGELOG"))
         assertTrue(overlaySrc.contains("ChangelogScreen("))
-        assertTrue(gradleSrc.contains("""versionName = "${AppChangelog.latestVersion}""""))
+        assertTrue(gradleSrc.contains("version.properties"))
+        assertTrue(versionPropsSrc.contains("versionName=${AppChangelog.latestVersion}"))
     }
 }

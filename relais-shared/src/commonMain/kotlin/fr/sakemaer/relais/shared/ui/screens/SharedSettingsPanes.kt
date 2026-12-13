@@ -53,9 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.shared.core.SharedAppSettings
-import fr.sakemaer.relais.shared.core.SharedCatalogData
+import fr.sakemaer.relais.shared.core.SharedChangelog
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedContact
+import fr.sakemaer.relais.shared.core.SharedOpenSourceNotices
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
@@ -134,11 +135,11 @@ fun SharedSettingsWorkspace(
             onImportBackup = onImportBackup,
         )
         SharedSettingsSubRoute.LICENSES -> SettingsSubScaffold(tr("settings_licenses"), { onNavigateSub(SharedSettingsSubRoute.MAIN) }) {
-            SharedCatalogData.openSourceLibraries.forEach { lib ->
+            SharedOpenSourceNotices.desktopLibraries.forEach { lib ->
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${lib.name} (${lib.version})", style = MaterialTheme.typography.titleSmall)
-                        Text("${lib.author} · ${lib.spdxLicense}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("${lib.author} · ${lib.license.spdxLabel}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(lib.description, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -146,7 +147,7 @@ fun SharedSettingsWorkspace(
         }
         SharedSettingsSubRoute.CHANGELOG -> SettingsSubScaffold(tr("settings_changelog"), { onNavigateSub(SharedSettingsSubRoute.MAIN) }) {
             val lang = LocalSharedLanguageTag.current
-            SharedCatalogData.changelog.forEach { rel ->
+            SharedChangelog.releases.forEach { rel ->
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("v${rel.version} · ${rel.date}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

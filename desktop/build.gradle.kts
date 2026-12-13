@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.File
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -45,7 +46,14 @@ compose.desktop {
         mainClass = "fr.sakemaer.relais.desktop.MainKt"
 
         nativeDistributions {
-            val appVersion = "0.3.2"
+            val relaisVersionProps = Properties().apply {
+                val file = rootProject.file("version.properties")
+                require(file.isFile) { "Missing version.properties at repository root" }
+                file.inputStream().use { load(it) }
+            }
+            val appVersion = relaisVersionProps.getProperty("versionName")?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: error("Missing versionName in version.properties")
             val macSafeVersion = if (appVersion.startsWith("0.")) "1." + appVersion.removePrefix("0.") else appVersion
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Relais"

@@ -1,4 +1,4 @@
-package fr.sakemaer.relais.shared.core
+package fr.sakemaer.relais.core.backup
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import java.io.ByteArrayInputStream
@@ -6,7 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 
-data class SharedBackupContactEntry(
+data class BackupContactEntry(
     val destHash: String,
     val displayName: String,
     val identityHash: String,
@@ -14,37 +14,36 @@ data class SharedBackupContactEntry(
     val trustState: String,
 )
 
-data class SharedBackupGroupMember(
+data class BackupGroupMemberEntry(
     val destHash: String,
     val displayName: String,
     val publicKeyHex: String,
 )
 
-data class SharedBackupGroupEntry(
+data class BackupGroupEntry(
     val groupId: String,
     val name: String,
-    val members: List<SharedBackupGroupMember>,
+    val members: List<BackupGroupMemberEntry>,
 )
 
-data class SharedBackupPayload(
+data class RelaisBackupPayload(
     val displayName: String,
     val privateKeyHex: String,
-    val contacts: List<SharedBackupContactEntry>,
-    val groups: List<SharedBackupGroupEntry>,
+    val contacts: List<BackupContactEntry>,
+    val groups: List<BackupGroupEntry>,
 )
 
 /**
- * Passphrase-encrypted backup format (`RELBAK1:` + 16B salt + `BLKVAULT1`),
- * wire-compatible with Android Relais `.relaisbackup` files.
+ * Pure Kotlin passphrase-encrypted backup format (`RELBAK1:` + 16B salt + `BLKVAULT1`).
  */
-object SharedBackupCodec {
+object RelaisBackupCodec {
 
     private val MAGIC = "RELBAK1:".toByteArray(Charsets.US_ASCII)
     private const val SALT_BYTES = 16
     private const val PAYLOAD_VERSION = 1
 
     fun encrypt(
-        payload: SharedBackupPayload,
+        payload: RelaisBackupPayload,
         passphrase: CharArray,
         pbkdf2Iterations: Int = RelaisCryptoPrimitives.DEFAULT_PBKDF2_ITERATIONS,
     ): ByteArray {
@@ -68,7 +67,7 @@ object SharedBackupCodec {
         encryptedBytes: ByteArray,
         passphrase: CharArray,
         pbkdf2Iterations: Int = RelaisCryptoPrimitives.DEFAULT_PBKDF2_ITERATIONS,
-    ): SharedBackupPayload? {
+    ): RelaisBackupPayload? {
         if (passphrase.isEmpty()) return null
         if (encryptedBytes.size <= MAGIC.size + SALT_BYTES) return null
         for (i in MAGIC.indices) {
@@ -91,7 +90,7 @@ object SharedBackupCodec {
         }
     }
 
-    private fun encodeBinary(p: SharedBackupPayload): ByteArray {
+    private fun encodeBinary(p: RelaisBackupPayload): ByteArray {
         val baos = ByteArrayOutputStream()
         DataOutputStream(baos).use { out ->
             out.writeInt(PAYLOAD_VERSION)
@@ -120,57 +119,54 @@ object SharedBackupCodec {
         return baos.toByteArray()
     }
 
-    private fun decodeBinary(raw: ByteArray): SharedBackupPayload? = runCatching {
+    private fun decodeBinary(raw: ByteArray): RelaisBackupPayload? = runCatching {
         DataInputStream(ByteArrayInputStream(raw)).use { inp ->
-            if (inp.readInt() != PAYLOAD_VERSION) return null
+            val version = inp.readInt()
+            if (version != PAYLOAD_VERSION) return null
             val displayName = readStr(inp)
-            val privKeyHex = readStr(inp)
+            val privHex = readStr(inp)
             val contactCount = inp.readInt().coerceIn(0, 50_000)
-            val contacts = ArrayList<SharedBackupContactEntry>(contactCount)
+            val contacts = ArrayList<BackupContactEntry>(contactCount)
             repeat(contactCount) {
-                contacts.add(
-                    SharedBackupContactEntry(
-                        destHash = readStr(inp),
-                        displayName = readStr(inp),
-                        identityHash = readStr(inp),
-                        publicKeyHex = readStr(inp),
-                        trustState = readStr(inp),
-                    ),
+                contacts += BackupContactEntry(
+                    destHash = readStr(inp),
+                    displayName = readStr(inp),
+                    identityHash = readStr(inp),
+                    publicKeyHex = readStr(inp),
+                    trustState = readStr(inp),
                 )
             }
             val groupCount = inp.readInt().coerceIn(0, 10_000)
-            val groups = ArrayList<SharedBackupGroupEntry>(groupCount)
+            val groups = ArrayList<BackupGroupEntry>(groupCount)
             repeat(groupCount) {
                 val gid = readStr(inp)
-                val gname = readStr(inp)
+                val gName = readStr(inp)
                 val memberCount = inp.readInt().coerceIn(0, 1_000)
-                val members = ArrayList<SharedBackupGroupMember>(memberCount)
+                val members = ArrayList<BackupGroupMemberEntry>(memberCount)
                 repeat(memberCount) {
-                    members.add(
-                        SharedBackupGroupMember(
-                            destHash = readStr(inp),
-                            displayName = readStr(inp),
-                            publicKeyHex = readStr(inp),
-                        ),
+                    members += BackupGroupMemberEntry(
+                        destHash = readStr(inp),
+                        displayName = readStr(inp),
+                        publicKeyHex = readStr(inp),
                     )
                 }
-                groups.add(SharedBackupGroupEntry(gid, gname, members))
+                groups += BackupGroupEntry(gid, gName, members)
             }
-            SharedBackupPayload(displayName, privKeyHex, contacts, groups)
+            RelaisBackupPayload(displayName, privHex, contacts, groups)
         }
     }.getOrNull()
 
     private fun writeStr(out: DataOutputStream, value: String) {
-        val b = value.toByteArray(Charsets.UTF_8)
-        out.writeInt(b.size)
-        out.write(b)
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        out.writeInt(bytes.size)
+        out.write(bytes)
     }
 
     private fun readStr(inp: DataInputStream): String {
         val len = inp.readInt()
-        require(len in 0..(1024 * 1024)) { "Invalid backup string length: $len" }
-        val buf = ByteArray(len)
-        inp.readFully(buf)
-        return String(buf, Charsets.UTF_8)
+        require(len in 0..16_777_216) { "Invalid backup string length: $len" }
+        val bytes = ByteArray(len)
+        inp.readFully(bytes)
+        return String(bytes, Charsets.UTF_8)
     }
 }

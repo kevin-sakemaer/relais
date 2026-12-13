@@ -1,6 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.w3c.dom.Element
+import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 
 plugins {
@@ -11,6 +12,40 @@ plugins {
 }
 
 val generatedStringsDir = layout.buildDirectory.dir("generated/relaisStrings/commonMain/kotlin")
+val generatedBuildVersionDir = layout.buildDirectory.dir("generated/relaisVersion/commonMain/kotlin")
+
+val generateRelaisBuildVersion by tasks.registering {
+    val versionPropsFile = rootProject.layout.projectDirectory.file("version.properties")
+    val outFile = generatedBuildVersionDir.map { it.file("fr/sakemaer/relais/shared/core/RelaisBuildVersion.kt") }
+    inputs.file(versionPropsFile)
+    outputs.dir(generatedBuildVersionDir)
+
+    doLast {
+        val props = Properties().apply {
+            versionPropsFile.asFile.inputStream().use { load(it) }
+        }
+        val versionName = props.getProperty("versionName")?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: error("Missing versionName in version.properties")
+        val versionCode = props.getProperty("versionCode")?.trim()
+            ?.toIntOrNull()
+            ?: error("Missing or invalid versionCode in version.properties")
+        val out = outFile.get().asFile
+        out.parentFile.mkdirs()
+        out.writeText(
+            """
+            package fr.sakemaer.relais.shared.core
+
+            /** Generated from root version.properties (single source of truth for Android, Desktop, scripts & packaging). */
+            object RelaisBuildVersion {
+                const val VERSION_NAME: String = "$versionName"
+                const val VERSION_CODE: Int = $versionCode
+            }
+            """.trimIndent() + "\n",
+            Charsets.UTF_8,
+        )
+    }
+}
 
 val generateSharedStrings by tasks.registering {
     val enXml = rootProject.layout.projectDirectory.file("app/src/main/res/values/strings.xml")
@@ -110,6 +145,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(generatedStringsDir)
+            kotlin.srcDir(generatedBuildVersionDir)
             dependencies {
                 api(project(":relais-core"))
                 api(project(":reticulum-core"))
@@ -119,8 +155,6 @@ kotlin {
                 implementation(compose.materialIconsExtended)
                 implementation(compose.ui)
                 implementation(libs.kotlinx.coroutines.core)
-                implementation(libs.concentus)
-                implementation(libs.zxing.core)
             }
         }
         commonTest.dependencies {
@@ -136,6 +170,7 @@ kotlin {
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateSharedStrings)
+    dependsOn(generateRelaisBuildVersion)
 }
 
 android {

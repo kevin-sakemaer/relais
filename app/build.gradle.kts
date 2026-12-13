@@ -14,6 +14,18 @@ val relaisLocalProperties = Properties().apply {
     if (file.isFile) file.inputStream().use { load(it) }
 }
 
+val relaisVersionProperties = Properties().apply {
+    val file = rootProject.file("version.properties")
+    require(file.isFile) { "Missing version.properties at repository root" }
+    file.inputStream().use { load(it) }
+}
+val relaisVersionName = relaisVersionProperties.getProperty("versionName")?.trim()
+    ?.takeIf { it.isNotEmpty() }
+    ?: error("Missing versionName in version.properties")
+val relaisVersionCode = relaisVersionProperties.getProperty("versionCode")?.trim()
+    ?.toIntOrNull()
+    ?: error("Missing or invalid versionCode in version.properties")
+
 fun signingProp(envName: String, propName: String): String? =
     System.getenv(envName)?.takeIf { it.isNotBlank() }
         ?: relaisLocalProperties.getProperty(propName)?.takeIf { it.isNotBlank() }
@@ -37,8 +49,8 @@ android {
         applicationId = "fr.sakemaer.relais"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.3.2"
+        versionCode = relaisVersionCode
+        versionName = relaisVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

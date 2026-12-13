@@ -84,6 +84,7 @@ class NodeMaintenanceAndDeliveryTest {
         val engine = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisNodeEngineCoordinator.kt").readText()
         val service = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisNodeService.kt").readText()
         val gradle = File(root, "app/build.gradle.kts").readText()
+        val versionProps = File(root, "version.properties").readText()
 
         assertTrue(bubble.contains(".offset(y = (-6).dp)"))
         assertTrue(bubble.contains(".clickable(enabled = canToggle) { onToggleReaction(message.messageHash, emoji, mine) }"))
@@ -96,7 +97,8 @@ class NodeMaintenanceAndDeliveryTest {
         assertTrue(service.contains("networkSwitched"))
         assertTrue(service.contains("onConnectivityLost()"))
 
-        assertTrue(gradle.contains("versionCode = 37"))
-        assertTrue(gradle.contains("""versionName = "0.3.2""""))
+        assertTrue(gradle.contains("version.properties"))
+        assertTrue(versionProps.contains("versionCode=37"))
+        assertTrue(versionProps.contains("versionName=0.3.2"))
     }
 }

@@ -1,10 +1,10 @@
 package fr.sakemaer.relais.desktop.audio
 
+import fr.sakemaer.relais.reticulum.audio.ConcentusOpusCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.reticulum.lxst.OpusFrameRepacker
-import fr.sakemaer.relais.shared.core.SharedOggOpusCodec
-import fr.sakemaer.relais.shared.core.SharedOpusCodec
+import fr.sakemaer.relais.reticulum.media.OggOpusContainer
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.sound.sampled.AudioFormat
@@ -21,8 +21,8 @@ class DesktopAudioPipeline {
     private val muted = AtomicBoolean(false)
     private val transmitAllowed = AtomicBoolean(true)
 
-    @Volatile private var encoder: SharedOpusCodec.StreamEncoder? = null
-    @Volatile private var decoder: SharedOpusCodec.StreamDecoder? = null
+    @Volatile private var encoder: ConcentusOpusCodec.StreamEncoder? = null
+    @Volatile private var decoder: ConcentusOpusCodec.StreamDecoder? = null
     @Volatile private var micLine: TargetDataLine? = null
     @Volatile private var speakerLine: SourceDataLine? = null
     @Volatile private var captureThread: Thread? = null
@@ -37,8 +37,8 @@ class DesktopAudioPipeline {
     fun startCallAudio(profile: LxstCallProfile, onEncodedFrame: (Int, ByteArray) -> Unit) {
         stopCallAudio()
         running.set(true)
-        encoder = SharedOpusCodec.StreamEncoder(sampleRate, 1, profile.bitrateBps)
-        decoder = SharedOpusCodec.StreamDecoder(sampleRate, 1)
+        encoder = ConcentusOpusCodec.StreamEncoder(sampleRate, 1, profile.bitrateBps)
+        decoder = ConcentusOpusCodec.StreamDecoder(sampleRate, 1)
 
         speakerLine = runCatching {
             val info = DataLine.Info(SourceDataLine::class.java, pcmFormat)
@@ -67,7 +67,7 @@ class DesktopAudioPipeline {
     }
 
     fun switchProfile(profile: LxstCallProfile) {
-        encoder = SharedOpusCodec.StreamEncoder(sampleRate, 1, profile.bitrateBps)
+        encoder = ConcentusOpusCodec.StreamEncoder(sampleRate, 1, profile.bitrateBps)
     }
 
     fun onRemoteAudioFrame(codecId: Int, frameBytes: ByteArray) {
@@ -113,17 +113,17 @@ class DesktopAudioPipeline {
         if (!voiceRecActive.compareAndSet(true, false)) return null
         val pcm = synchronized(voiceRecStream) { voiceRecStream.toByteArray() }
         if (pcm.size < 1920) return null
-        val packets = SharedOpusCodec.encodeAllPcm16(pcm, sampleRate, 24_000)
+        val packets = ConcentusOpusCodec.encodeAllPcm16(pcm, sampleRate, 1, 24_000)
         if (packets.isEmpty()) return null
-        val ogg = SharedOggOpusCodec.mux(packets, sampleRate, 1)
+        val ogg = OggOpusContainer.mux(packets, sampleRate, 1)
         val durationMs = (pcm.size.toLong() * 1000L) / (sampleRate * 2L)
         return ogg to durationMs
     }
 
     fun playVoiceNote(oggBytes: ByteArray, onFinished: () -> Unit) {
         stopVoiceNotePlayback()
-        val demuxed = SharedOggOpusCodec.demux(oggBytes) ?: run { onFinished(); return }
-        val pcm = SharedOpusCodec.decodeAllToMonoPcm16(demuxed.packets, sampleRate, demuxed.channels) ?: run { onFinished(); return }
+        val demuxed = OggOpusContainer.demuxWithInfo(oggBytes) ?: run { onFinished(); return }
+        val pcm = ConcentusOpusCodec.decodeAllPacketsToMonoPcm16(demuxed.packets, sampleRate, demuxed.channels) ?: run { onFinished(); return }
         voicePlayActive.set(true)
         Thread({
             runCatching {

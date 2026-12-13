@@ -9,34 +9,16 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+SHARED_CORE_DIR = ROOT / "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core"
 
 
-def read_versions() -> tuple[str, int, str, str]:
-    app_gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-    ver_name_m = re.search(r'versionName\s*=\s*"([^"]+)"', app_gradle)
-    ver_code_m = re.search(r"versionCode\s*=\s*(\d+)", app_gradle)
-    if not ver_name_m or not ver_code_m:
-        raise SystemExit("Unable to parse versionName / versionCode in app/build.gradle.kts")
-    app_version = ver_name_m.group(1).strip()
-    version_code = int(ver_code_m.group(1))
-
-    desktop_gradle = (ROOT / "desktop/build.gradle.kts").read_text(encoding="utf-8")
-    desktop_m = re.search(r'val\s+appVersion\s*=\s*"([^"]+)"', desktop_gradle) or re.search(
-        r'packageVersion\s*=\s*"([^"]+)"', desktop_gradle
-    )
-    if not desktop_m:
-        raise SystemExit("Unable to parse desktop version in desktop/build.gradle.kts")
-    desktop_version = desktop_m.group(1).strip()
-
-    shared_models = (
-        ROOT / "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedModels.kt"
-    ).read_text(encoding="utf-8")
-    shared_m = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', shared_models)
-    if not shared_m:
-        raise SystemExit("Unable to parse APP_VERSION in SharedModels.kt")
-    shared_version = shared_m.group(1).strip()
-
-    return app_version, version_code, desktop_version, shared_version
+def read_versions() -> tuple[str, int]:
+    props_text = (ROOT / "version.properties").read_text(encoding="utf-8")
+    ver_m = re.search(r"^versionName\s*=\s*(.+)$", props_text, re.M)
+    code_m = re.search(r"^versionCode\s*=\s*(\d+)\s*$", props_text, re.M)
+    if not ver_m or not code_m:
+        raise SystemExit("Unable to parse versionName / versionCode in version.properties")
+    return ver_m.group(1).strip(), int(code_m.group(1))
 
 
 def extract_balanced(text: str, open_idx: int) -> tuple[str, int]:
@@ -64,7 +46,7 @@ def extract_balanced(text: str, open_idx: int) -> tuple[str, int]:
                 if depth == 0:
                     return text[open_idx + 1 : i], i + 1
         i += 1
-    raise SystemExit("Unbalanced parentheses while parsing AppChangelog.kt")
+    raise SystemExit("Unbalanced parentheses while parsing SharedChangelog")
 
 
 def unescape_kt_string(raw: str) -> str:
@@ -87,43 +69,48 @@ def parse_localized_text(block: str) -> tuple[str, str]:
 
 
 def find_changelog_entry(version: str) -> dict | None:
-    changelog_src = (
-        ROOT / "app/src/main/kotlin/fr/sakemaer/relais/features/settings/domain/model/AppChangelog.kt"
-    ).read_text(encoding="utf-8")
-
-    pos = 0
-    while True:
-        idx = changelog_src.find("ChangelogRelease(", pos)
-        if idx == -1:
-            return None
-        block, next_pos = extract_balanced(changelog_src, idx + len("ChangelogRelease"))
-        pos = next_pos
-        ver_m = re.search(r'version\s*=\s*"([^"]+)"', block)
-        if not ver_m or ver_m.group(1).strip() != version:
+    sources = [
+        SHARED_CORE_DIR / "SharedChangelog.kt",
+        SHARED_CORE_DIR / "SharedChangelogArchive.kt",
+    ]
+    for src_path in sources:
+        if not src_path.is_file():
             continue
-        date_m = re.search(r'date\s*=\s*"([^"]+)"', block)
-        title_idx = block.find("LocalizedText(")
-        if title_idx == -1:
-            raise SystemExit(f"Changelog entry {version} missing title LocalizedText")
-        title_block, after_title = extract_balanced(block, title_idx + len("LocalizedText"))
-        title_en, title_fr = parse_localized_text(title_block)
-
-        items: list[tuple[str, str]] = []
-        scan = after_title
+        changelog_src = src_path.read_text(encoding="utf-8")
+        pos = 0
         while True:
-            item_idx = block.find("LocalizedText(", scan)
-            if item_idx == -1:
+            idx = changelog_src.find("SharedChangelogEntry(", pos)
+            if idx == -1:
                 break
-            item_block, scan = extract_balanced(block, item_idx + len("LocalizedText"))
-            items.append(parse_localized_text(item_block))
+            block, next_pos = extract_balanced(changelog_src, idx + len("SharedChangelogEntry"))
+            pos = next_pos
+            ver_m = re.search(r'version\s*=\s*"([^"]+)"', block)
+            if not ver_m or ver_m.group(1).strip() != version:
+                continue
+            date_m = re.search(r'date\s*=\s*"([^"]+)"', block)
+            title_idx = block.find("SharedLocalizedText(")
+            if title_idx == -1:
+                raise SystemExit(f"Changelog entry {version} missing title SharedLocalizedText")
+            title_block, after_title = extract_balanced(block, title_idx + len("SharedLocalizedText"))
+            title_en, title_fr = parse_localized_text(title_block)
 
-        return {
-            "version": version,
-            "date": date_m.group(1).strip() if date_m else "",
-            "title_en": title_en,
-            "title_fr": title_fr,
-            "items": items,
-        }
+            items: list[tuple[str, str]] = []
+            scan = after_title
+            while True:
+                item_idx = block.find("SharedLocalizedText(", scan)
+                if item_idx == -1:
+                    break
+                item_block, scan = extract_balanced(block, item_idx + len("SharedLocalizedText"))
+                items.append(parse_localized_text(item_block))
+
+            return {
+                "version": version,
+                "date": date_m.group(1).strip() if date_m else "",
+                "title_en": title_en,
+                "title_fr": title_fr,
+                "items": items,
+            }
+    return None
 
 
 def format_release_notes(version: str, version_code: int, entry: dict | None) -> str:
@@ -159,9 +146,9 @@ def validate_english_notes(entry: dict, notes: str) -> list[str]:
     title_en = entry["title_en"].strip()
     title_fr = entry["title_fr"].strip()
     if not title_en:
-        errors.append("AppChangelog.kt entry missing English title")
+        errors.append("SharedChangelog.kt entry missing English title")
     if any(not en_txt.strip() for en_txt, _ in entry["items"]):
-        errors.append("AppChangelog.kt entry contains an item with empty English text")
+        errors.append("SharedChangelog.kt entry contains an item with empty English text")
     if "### Downloads & Verification" not in notes:
         errors.append("Generated release notes missing English Downloads & Verification section")
     for forbidden in ("### Français", "Artefacts & Vérification", "signé Release"):
@@ -169,6 +156,24 @@ def validate_english_notes(entry: dict, notes: str) -> list[str]:
             errors.append(f"Generated release notes contain non-English boilerplate: '{forbidden}'")
     if title_fr and title_fr != title_en and title_fr in notes:
         errors.append("Generated release notes leaked French changelog title")
+    return errors
+
+
+def check_version_wiring(version_name: str) -> list[str]:
+    errors: list[str] = []
+    for rel_build in ("app/build.gradle.kts", "desktop/build.gradle.kts", "relais-shared/build.gradle.kts"):
+        src = (ROOT / rel_build).read_text(encoding="utf-8")
+        if "version.properties" not in src:
+            errors.append(f"{rel_build} does not load version.properties")
+
+    shared_models = (SHARED_CORE_DIR / "SharedModels.kt").read_text(encoding="utf-8")
+    if "RelaisBuildVersion.VERSION_NAME" not in shared_models:
+        errors.append("SharedModels.kt must reference RelaisBuildVersion.VERSION_NAME")
+
+    metainfo = (ROOT / "packaging/linux/fr.sakemaer.relais.metainfo.xml").read_text(encoding="utf-8")
+    if f'version="{version_name}"' not in metainfo:
+        errors.append(f'packaging/linux/fr.sakemaer.relais.metainfo.xml missing release version="{version_name}"')
+
     return errors
 
 
@@ -181,22 +186,18 @@ def main() -> int:
     parser.add_argument("--version-code", type=int, help="Override versionCode for release note extraction")
     args = parser.parse_args()
 
-    app_ver, ver_code, desktop_ver, shared_ver = read_versions()
+    app_ver, ver_code = read_versions()
     target_ver = args.version.strip() if args.version else app_ver
     target_code = args.version_code if args.version_code is not None else ver_code
     entry = find_changelog_entry(target_ver)
     notes = format_release_notes(target_ver, target_code, entry)
 
     if args.check:
-        errors: list[str] = []
-        if desktop_ver != app_ver:
-            errors.append(f"desktop/build.gradle.kts appVersion ({desktop_ver}) != app/build.gradle.kts ({app_ver})")
-        if shared_ver != app_ver:
-            errors.append(f"SharedModels.APP_VERSION ({shared_ver}) != app/build.gradle.kts ({app_ver})")
+        errors = check_version_wiring(app_ver)
         if entry is None:
-            errors.append(f"AppChangelog.kt has no ChangelogRelease entry for version '{target_ver}'")
+            errors.append(f"SharedChangelog has no SharedChangelogEntry for version '{target_ver}'")
         elif not entry["items"]:
-            errors.append(f"AppChangelog.kt entry '{target_ver}' has empty items list")
+            errors.append(f"SharedChangelog entry '{target_ver}' has empty items list")
         else:
             errors.extend(validate_english_notes(entry, notes))
         if errors:

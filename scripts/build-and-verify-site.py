@@ -22,11 +22,11 @@ BASE_URL = f"https://{CUSTOM_DOMAIN}"
 
 
 def read_app_version() -> tuple[str, int]:
-    gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
-    ver_m = re.search(r'versionName\s*=\s*"([^"]+)"', gradle)
-    code_m = re.search(r"versionCode\s*=\s*(\d+)", gradle)
+    props_text = (ROOT / "version.properties").read_text(encoding="utf-8")
+    ver_m = re.search(r"^versionName\s*=\s*(.+)$", props_text, re.M)
+    code_m = re.search(r"^versionCode\s*=\s*(\d+)\s*$", props_text, re.M)
     if not ver_m or not code_m:
-        raise SystemExit("Unable to read versionName / versionCode from app/build.gradle.kts")
+        raise SystemExit("Unable to read versionName / versionCode from version.properties")
     return ver_m.group(1).strip(), int(code_m.group(1))
 
 
