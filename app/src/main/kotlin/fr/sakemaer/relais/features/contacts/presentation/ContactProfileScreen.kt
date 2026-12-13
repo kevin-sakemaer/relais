@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -52,6 +51,7 @@ import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.presentation.OutboundLiveLocationCard
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -221,10 +221,10 @@ fun ContactProfileScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
-            HorizontalDivider()
+            Spacer(Modifier.height(12.dp))
+            SharedSectionDivider()
 
-            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+            val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.contact_shared_media)) },
                 supportingContent = {
@@ -268,7 +268,7 @@ fun ContactProfileScreen(
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            SharedSectionDivider()
 
             SharedActionRow(
                 headlineContent = {

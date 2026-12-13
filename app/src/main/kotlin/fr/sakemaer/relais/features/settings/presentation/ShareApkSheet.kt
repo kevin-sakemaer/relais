@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,19 +78,19 @@ fun ShareApkSheet(
                             },
                             enabled = !isBusy,
                             onClick = { onSelectContact(contact) },
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            SharedSectionDivider()
             SharedActionRow(
                 leadingContent = { Icon(Icons.Default.Share, contentDescription = null) },
                 headlineContent = { Text(stringResource(R.string.settings_share_apk_other)) },
                 supportingContent = { Text(stringResource(R.string.settings_share_apk_other_sub)) },
                 enabled = !isBusy,
                 onClick = onShareOther,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
     }

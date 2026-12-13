@@ -21,6 +21,20 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.3.5",
+            date = "2026-12-13",
+            title = SharedLocalizedText(
+                en = "Visual Breathing Room in Action Lists & Bottom Sheets",
+                fr = "Espacement amélioré dans les listes d’actions",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Introduced SharedSectionDivider with 8 dp vertical padding and increased vertical row spacing on Android and shared screens so the first action row in Settings, Contact Details, Group Info, Bottom Sheets (chat/message actions, APK share), and pickers no longer sits flush against the divider line.",
+                    fr = "Ajout de SharedSectionDivider avec marge verticale de 8 dp et ajustement de l’espacement des lignes sous Android et les écrans partagés afin que le premier élément des listes (Paramètres, Détails du contact, Infos du groupe, menus contextuels et sélecteurs) ne soit plus collé au trait de séparation.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.3.4",
             date = "2026-12-13",
             title = SharedLocalizedText(
@@ -355,24 +369,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added persistent retry queuing and opportunistic-sized read-receipt batches, plus monotonic delivery-state protection for large media transfers.",
                     fr = "Ajout d’une file de réessai persistante et d’envois opportunistes groupés pour les accusés de lecture, ainsi qu’une protection contre l’écrasement d’état sur les gros médias.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.16",
-            date = "2026-12-12",
-            title = SharedLocalizedText(
-                en = "GPS Accuracy Filtering & Outlier Cleanup",
-                fr = "Filtrage GPS anti-positions aberrantes",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added accuracy, freshness, and GPS-over-network ranking plus 2-fix spike confirmation so erratic cell/Wi-Fi jumps are no longer broadcast during live location sharing.",
-                    fr = "Ajout du filtrage par précision, fraîcheur, priorité GPS et confirmation en 2 points afin d’éviter d’envoyer des sauts aberrants en position en direct.",
-                ),
-                SharedLocalizedText(
-                    en = "Filtered coarse outliers and single-point teleportation spikes out of the 24-hour contact location history map.",
-                    fr = "Nettoyage automatique des points imprécis et pics de téléportation dans l’historique de position sur 24h.",
                 ),
             ),
         ),

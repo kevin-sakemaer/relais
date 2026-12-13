@@ -50,6 +50,7 @@ import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.core.SharedOpenSourceLibrary
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.LocalSharedLanguageTag
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -166,7 +167,7 @@ fun SharedOpenSourceLicensesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
-                HorizontalDivider()
+                SharedSectionDivider(verticalPadding = 6.dp)
             }
             items(libraries, key = { it.name }) { lib ->
                 SharedActionRow(
@@ -183,8 +184,9 @@ fun SharedOpenSourceLicensesScreen(
                         }
                     },
                     onClick = { selectedLibrary = lib },
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                HorizontalDivider()
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
             }
         }
     }

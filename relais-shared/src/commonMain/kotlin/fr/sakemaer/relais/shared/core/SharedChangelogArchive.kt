@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.16",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "GPS Accuracy Filtering & Outlier Cleanup",
+            fr = "Filtrage GPS anti-positions aberrantes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added accuracy, freshness, and GPS-over-network ranking plus 2-fix spike confirmation so erratic cell/Wi-Fi jumps are no longer broadcast during live location sharing.",
+                fr = "Ajout du filtrage par précision, fraîcheur, priorité GPS et confirmation en 2 points afin d’éviter d’envoyer des sauts aberrants en position en direct.",
+            ),
+            SharedLocalizedText(
+                en = "Filtered coarse outliers and single-point teleportation spikes out of the 24-hour contact location history map.",
+                fr = "Nettoyage automatique des points imprécis et pics de téléportation dans l’historique de position sur 24h.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.15",
         date = "2026-12-12",
         title = SharedLocalizedText(
