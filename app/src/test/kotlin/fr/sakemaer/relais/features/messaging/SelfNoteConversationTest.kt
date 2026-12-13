@@ -154,9 +154,15 @@ class SelfNoteConversationTest {
             "RelaisOutboundDispatcher must guard sendSingleMessage against SelfNoteConversation",
             dispatcherSrc.contains("SelfNoteConversation.isSelfNote"),
         )
+        val sharedPickersSrc = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedPickersAndOverlays.kt",
+        ).readText()
         assertTrue(
-            "ContactsPickerSheet must support onSelectSelfNote and R.string.self_note_title",
-            pickerSrc.contains("onSelectSelfNote") && pickerSrc.contains("self_note_title"),
+            "ContactsPickerSheet must delegate onSelectSelfNote to SharedContactsPickerPane with self_note_title",
+            pickerSrc.contains("onSelectSelfNote") &&
+                pickerSrc.contains("SharedContactsPickerPane(") &&
+                sharedPickersSrc.contains("self_note_title"),
         )
         assertTrue(
             "RelaisRootApp must support SelfNoteConversation in share picker and conversation list",

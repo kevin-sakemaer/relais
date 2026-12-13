@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
@@ -116,54 +119,63 @@ fun SharedCallsListPane(
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 items(calls, key = { it.id }) { call ->
-                    val isMissed = call.direction == "MISSED"
-                    val icon = when (call.direction) {
-                        "OUTGOING" -> Icons.AutoMirrored.Filled.CallMade
-                        "MISSED" -> Icons.AutoMirrored.Filled.CallMissed
-                        else -> Icons.AutoMirrored.Filled.CallReceived
-                    }
-                    val dirLabel = when (call.direction) {
-                        "OUTGOING" -> tr("calls_dir_outgoing")
-                        "MISSED" -> tr("calls_dir_missed")
-                        else -> tr("calls_dir_incoming")
-                    }
-                    val dateText = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(call.startedAtMs))
-                    val durText = if (call.durationSec > 0) " · ${call.durationSec / 60}:${"%02d".format(call.durationSec % 60)}" else ""
-                    val label = call.contactLabel.ifBlank { call.peerDestHash.ifBlank { call.peerIdentityHash }.take(12) }
-
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = {
-                            Text(label, color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                        },
-                        supportingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                                Text("$dirLabel · $dateText$durText")
-                            }
-                        },
-                        leadingContent = {
-                            SharedRelaisAvatar(name = label, idHint = call.peerDestHash.ifBlank { call.peerIdentityHash })
-                        },
-                        trailingContent = {
-                            if (call.peerDestHash.isNotBlank()) {
-                                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }, modifier = Modifier.handCursor()) {
-                                    Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .handCursor(call.peerDestHash.isNotBlank())
-                            .clickable(enabled = call.peerDestHash.isNotBlank()) {
-                                onOpenChat(call.peerDestHash)
-                            },
-                    )
+                    SharedCallHistoryRow(call = call, onCallPeer = onCallPeer, onOpenChat = onOpenChat)
                 }
             }
         }
     }
+}
+
+@Composable
+fun SharedCallHistoryRow(
+    call: SharedCallRecord,
+    onCallPeer: (destHash: String, label: String) -> Unit,
+    onOpenChat: (destHash: String) -> Unit,
+) {
+    val isMissed = call.direction == "MISSED"
+    val icon = when (call.direction) {
+        "OUTGOING" -> Icons.AutoMirrored.Filled.CallMade
+        "MISSED" -> Icons.AutoMirrored.Filled.CallMissed
+        else -> Icons.AutoMirrored.Filled.CallReceived
+    }
+    val dirLabel = when (call.direction) {
+        "OUTGOING" -> tr("calls_dir_outgoing")
+        "MISSED" -> tr("calls_dir_missed")
+        else -> tr("calls_dir_incoming")
+    }
+    val dateText = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(call.startedAtMs))
+    val durText = if (call.durationSec > 0) " · ${call.durationSec / 60}:${"%02d".format(call.durationSec % 60)}" else ""
+    val label = call.contactLabel.ifBlank { call.peerDestHash.ifBlank { call.peerIdentityHash }.take(12) }
+
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = {
+            Text(label, color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        },
+        supportingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                Text("$dirLabel · $dateText$durText")
+            }
+        },
+        leadingContent = {
+            SharedRelaisAvatar(name = label, idHint = call.peerDestHash.ifBlank { call.peerIdentityHash })
+        },
+        trailingContent = {
+            if (call.peerDestHash.length == 32) {
+                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }, modifier = Modifier.handCursor()) {
+                    Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
+                }
+            }
+        },
+        modifier = Modifier
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .handCursor(call.peerDestHash.length == 32)
+            .clickable(enabled = call.peerDestHash.length == 32) {
+                onOpenChat(call.peerDestHash)
+            },
+    )
 }
 
 @Composable
@@ -172,25 +184,60 @@ fun SharedActiveCallReturnBanner(
     callSnapshot: LxstCallEngine.CallSnapshot,
     onReturnToCall: () -> Unit,
     onHangup: () -> Unit,
+    modifier: Modifier = Modifier,
+    applyStatusBarsPadding: Boolean = false,
 ) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(callSnapshot.state, callSnapshot.startedAtMs) {
+        while (callSnapshot.state == LxstCallEngine.CallState.ACTIVE) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+
+    val statusSuffix = when (callSnapshot.state) {
+        LxstCallEngine.CallState.ACTIVE -> {
+            val sec = ((nowMs - callSnapshot.startedAtMs).coerceAtLeast(0L) / 1_000L).toInt()
+            " · %02d:%02d".format(sec / 60, sec % 60)
+        }
+        LxstCallEngine.CallState.INCOMING_RINGING -> " · ${tr("calls_incoming")}"
+        LxstCallEngine.CallState.OUTGOING_RINGING -> " · ${tr("calls_outgoing")}"
+        else -> ""
+    }
+
     Surface(
-        onClick = onReturnToCall,
         color = Color(0xFF1F9D55),
         contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth().handCursor(),
+        modifier = modifier
+            .fillMaxWidth()
+            .handCursor()
+            .clickable(onClick = onReturnToCall),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier
+                .let { if (applyStatusBarsPadding) it.statusBarsPadding() else it }
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Default.PhoneInTalk, contentDescription = null, modifier = Modifier.size(18.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(callerLabel.ifBlank { tr("unknown_sender_badge") }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(callSnapshot.statusDetail.ifBlank { tr("calls_ongoing") }, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.9f))
+            Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                text = tr("split_return_to_call_banner", callerLabel.ifBlank { tr("app_name") }) + statusSuffix,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onReturnToCall, modifier = Modifier.handCursor()) {
+                Text(tr("split_return_to_call_action"), color = Color.White)
             }
-            IconButton(onClick = onHangup, modifier = Modifier.handCursor()) {
-                Icon(Icons.Default.CallEnd, contentDescription = tr("calls_hangup"), tint = Color.White)
+            IconButton(onClick = onHangup, modifier = Modifier.size(36.dp).handCursor()) {
+                Icon(
+                    imageVector = Icons.Default.CallEnd,
+                    contentDescription = tr("calls_hangup"),
+                    tint = Color(0xFFFFDAD6),
+                )
             }
         }
     }

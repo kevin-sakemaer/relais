@@ -39,13 +39,16 @@ relais.key.password=<key-password>
 # Launch Desktop app (Linux / macOS / Windows)
 ./gradlew :desktop:run
 
-# Run full unit tests, architecture invariants, Koin graph check, and 100% Kover coverage
+# Run full unit tests, architecture invariants, Koin graph check, and 100% Kover coverage (all 4 modules)
 ./gradlew \
   :relais-core:test \
+  :relais-core:koverVerify \
   :reticulum-core:test \
   :relais-shared:desktopTest \
   :relais-shared:testDebugUnitTest \
+  :relais-shared:koverVerify \
   :android-reticulum-runtime:testDebugUnitTest \
+  :android-reticulum-runtime:koverVerify \
   :app:testDebugUnitTest \
   :app:koverVerify \
   :desktop:test
@@ -80,7 +83,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 All architectural rules are enforced automatically by tests and documented in [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md):
 
-1. **CLEAN *feature-first* architecture**: the `domain/` layer must remain **100% pure Kotlin** (zero `android.*`, `androidx.*`, `java.sql.*`, or `org.maplibre.*` imports) and maintain **100% line coverage** (`:app:koverVerify`).
+1. **CLEAN *feature-first* architecture**: shared pure-Kotlin business logic lives in `:relais-shared/commonMain`; `domain/` must remain **100% pure Kotlin** (zero `android.*`, `androidx.*`, `java.sql.*`, `org.maplibre.*`, `java.awt.*`, or `javax.swing.*` imports) and maintain **100% line coverage** (`:relais-core:koverVerify`, `:relais-shared:koverVerify`, `:android-reticulum-runtime:koverVerify`, and `:app:koverVerify`). See [ARCHITECTURE.md](ARCHITECTURE.md) for the *"Where Does Code Go & Why?"* decision matrix and Canonical Precedence Rule.
 2. **400-line ceiling**: every main `.kt` file across `:relais-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, and `:desktop` must stay `<= 400` lines.
 3. **Iron Rule on tests**:
    - Every bugfix must include an anti-regression test written to fail before the fix.
@@ -99,7 +102,7 @@ The `main` branch is protected by **GitHub Rulesets**: direct pushes, force-push
    git checkout main && git pull --ff-only
    git checkout -b feat/my-feature
    ```
-2. **Verify everything locally BEFORE pushing** (never push unverified changes hoping CI will catch issues): run the complete multi-module Gradle suite (`:app:koverVerify` included), `python3 scripts/extract-release-info.py --check`, `python3 scripts/build-and-verify-site.py --verify`, and `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh`.
+2. **Verify everything locally BEFORE pushing** (never push unverified changes hoping CI will catch issues): run the complete multi-module Gradle suite (all four `:koverVerify` gates included), `python3 scripts/extract-release-info.py --check`, `python3 scripts/build-and-verify-site.py --verify`, and `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh`.
 3. Commit using **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:`, `chore:`).
 4. Push and open a Pull Request filled out using [.github/pull_request_template.md](.github/pull_request_template.md) with concrete verification proof, then watch CI:
    ```bash
@@ -129,11 +132,8 @@ Every Pull Request MUST document **reproducible evidence** proving the change wo
 
 For every user-facing release, keep these files synchronized before opening the PR:
 
-1. `versionCode` (+1) and `versionName` in [app/build.gradle.kts](app/build.gradle.kts)
-2. `appVersion` in [desktop/build.gradle.kts](desktop/build.gradle.kts)
-3. `SharedConstants.APP_VERSION` in [SharedModels.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedModels.kt)
-4. Fallback version in `OpenSourceNotices.kt`
-5. Prepended bilingual (EN/FR) entry for the in-app changelog in [AppChangelog.kt](app/src/main/kotlin/fr/sakemaer/relais/features/settings/domain/model/AppChangelog.kt) and `SharedChangelogAndNotices.kt`
-6. Current-version assertions in `NodeMaintenanceAndDeliveryTest.kt`, `OpenSourceNoticesAndVersionTest.kt`, and `AppChangelogTest.kt`
+1. `versionName` and `versionCode` (+1) in [version.properties](version.properties) (single source of truth auto-injected into `:app`, `:desktop`, `RelaisBuildVersion`, `SharedConstants.APP_VERSION`, Linux packaging, and `site/`).
+2. Prepended bilingual (EN/FR) entry in [SharedChangelog.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelog.kt) (archiving older releases into [SharedChangelogArchive.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelogArchive.kt) if needed to stay `<= 400` lines).
+3. Current-version test assertions in `SharedModulesTest.kt`, `NodeMaintenanceAndDeliveryTest.kt`, `OpenSourceNoticesAndVersionTest.kt`, and `AppChangelogTest.kt` (explicitly justified per the Iron Rule).
 
 Once merged into `main`, [.github/workflows/release.yml](.github/workflows/release.yml) re-runs the full CI verification, builds signed Android APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`), generates `SHA256SUMS.txt` + **English-only** release notes via [scripts/extract-release-info.py](scripts/extract-release-info.py), creates an immutable `v<version>` tag, and publishes the GitHub Release (which automatically triggers [.github/workflows/pages.yml](.github/workflows/pages.yml) to refresh the landing page).

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -58,9 +60,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryExtras
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
+import fr.sakemaer.relais.shared.ui.components.SharedTelemetryEmptyView
+import fr.sakemaer.relais.shared.ui.components.SharedTelemetrySensorsContent
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.Dispatchers
@@ -143,15 +146,24 @@ fun SharedTelemetryDialog(
                     }
                     Text("%.6f, %.6f".format(lat, lon), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    val sensorRows = buildTelemetrySensorRows(latestReading?.extras, selectedPoint?.altitudeM, selectedPoint?.accuracyM)
-                    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (sensorRows.isEmpty()) {
-                            item { Text(tr("telemetry_empty_title"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        } else {
-                            items(sensorRows, key = { it.first }) { (k, v) ->
-                                Card(Modifier.fillMaxWidth()) { ListItem(headlineContent = { Text(k) }, supportingContent = { Text(v) }) }
-                            }
+                    if (domainOverview.hasAnyTelemetry) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            SharedTelemetrySensorsContent(
+                                reading = latestReading,
+                                selectedPoint = selectedPoint,
+                            )
                         }
+                    } else {
+                        SharedTelemetryEmptyView(
+                            contactName = overview.contactName,
+                            onRequestTelemetry = onRefreshTelemetry,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                        )
                     }
                 }
                 if (trackPoints.size > 1 && !showExtraSheet) {
@@ -164,34 +176,6 @@ fun SharedTelemetryDialog(
             }
         }
     }
-}
-
-private fun buildTelemetrySensorRows(
-    extras: ContactTelemetryExtras?,
-    altitudeM: Double?,
-    accuracyM: Double?,
-): List<Pair<String, String>> {
-    if (extras == null && altitudeM == null && accuracyM == null) return emptyList()
-    val out = ArrayList<Pair<String, String>>()
-    extras?.batteryPercent?.let { out += "Battery" to "$it%${if (extras.batteryCharging == true) " (charging)" else ""}" }
-    extras?.batteryTempC?.let { out += "Battery temp" to "%.1f °C".format(it) }
-    altitudeM?.takeIf { it != 0.0 }?.let { out += "Altitude" to "${it.toInt()} m" }
-    accuracyM?.takeIf { it > 0.0 }?.let { out += "Accuracy" to "±${it.toInt()} m" }
-    extras?.speedMps?.takeIf { it > 0.0 }?.let { out += "Speed" to "%.1f km/h".format(it * 3.6) }
-    extras?.bearingDeg?.takeIf { it >= 0.0 }?.let { out += "Bearing" to "${it.toInt()}°" }
-    extras?.rssiDbm?.let { out += "RSSI" to "%.1f dBm".format(it) }
-    extras?.snrDb?.let { out += "SNR" to "%.1f dB".format(it) }
-    extras?.linkQualityPct?.let { out += "Link quality" to "%.1f %%".format(it) }
-    extras?.temperatureC?.let { out += "Temperature" to "%.1f °C".format(it) }
-    extras?.humidityPct?.let { out += "Humidity" to "%.1f %%".format(it) }
-    extras?.pressureHpa?.let { out += "Pressure" to "%.1f hPa".format(it) }
-    extras?.lightLux?.let { out += "Light" to "%.1f lx".format(it) }
-    extras?.cpuLoadPct?.let { out += "CPU" to "%.1f %%".format(it) }
-    extras?.ramUsedPct?.let { out += "RAM" to "%.1f %%".format(it) }
-    extras?.nvmUsedPct?.let { out += "Storage" to "%.1f %%".format(it) }
-    extras?.information?.takeIf { it.isNotBlank() }?.let { out += "Info" to it }
-    extras?.customFields?.forEach { (k, v) -> out += k to v }
-    return out
 }
 
 @Composable

@@ -35,6 +35,7 @@ import fr.sakemaer.relais.features.messaging.presentation.ChatsSearchScreen
 import fr.sakemaer.relais.features.messaging.presentation.ChatsViewModel
 import fr.sakemaer.relais.features.messaging.presentation.ConversationListItemUi
 import fr.sakemaer.relais.service.RelaisRuntimeState
+import fr.sakemaer.relais.shared.ui.shell.SharedSplitEmptyPlaceholder
 import fr.sakemaer.relais.ui.components.ConnectivityStatusPill
 import fr.sakemaer.relais.ui.components.RelaisAnimatedBrandLogo
 import fr.sakemaer.relais.ui.navigation.RelaisMainTab
@@ -159,49 +160,9 @@ internal fun SplitEmptyPlaceholder(
     selectedTab: RelaisMainTab,
     inboundMessageSeq: Long,
     onPrimaryAction: () -> Unit,
-) {
-    Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(32.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            RelaisAnimatedBrandLogo(inboundMessagePulseSeq = inboundMessageSeq)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.split_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(
-                    if (selectedTab == RelaisMainTab.MESSAGES) {
-                        R.string.split_empty_subtitle
-                    } else {
-                        R.string.split_empty_calls_subtitle
-                    },
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(20.dp))
-            FilledTonalButton(onClick = onPrimaryAction) {
-                Text(
-                    stringResource(
-                        if (selectedTab == RelaisMainTab.MESSAGES) {
-                            R.string.contacts_new_chat
-                        } else {
-                            R.string.calls_new_call
-                        },
-                    ),
-                )
-            }
-        }
-    }
-}
+) = SharedSplitEmptyPlaceholder(
+    selectedTab = selectedTab,
+    inboundMessageSeq = inboundMessageSeq,
+    onPrimaryAction = onPrimaryAction,
+    brandLogo = { RelaisAnimatedBrandLogo(inboundMessagePulseSeq = inboundMessageSeq) },
+)

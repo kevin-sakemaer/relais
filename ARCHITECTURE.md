@@ -1,21 +1,21 @@
 # Relais Technical Architecture
 
-This document outlines the multi-module architecture, engineering invariants, Reticulum/LXMF/LXST protocol stack, and automated CI/CD pipelines powering **Relais** (`fr.sakemaer.relais`).
+This document outlines the multi-module architecture, module placement rules (*where goes what and why*), engineering invariants, Reticulum/LXMF/LXST protocol stack, and automated CI/CD pipelines powering **Relais** (`fr.sakemaer.relais`).
 
 ---
 
 ## 1. Multi-Module Overview
 
-Relais is organized into **6 strictly decoupled Gradle modules**, sharing 100% of the cryptography, protocol engine, and Compose Multiplatform UI across Android and Desktop (Linux, macOS, Windows):
+Relais is organized into **6 strictly decoupled Gradle modules**, sharing **100% of the cryptography, wire protocols, core business rules, adaptive navigation state, and shared Compose Multiplatform UI** across Android and Desktop (Linux, macOS, Windows):
 
 ```mermaid
 flowchart TB
-    APP[":app (Android Compose + Koin)"]
-    DESK[":desktop (JVM Desktop Compose)"]
-    SHARED[":relais-shared (Compose Multiplatform UI + i18n)"]
-    RUNTIME[":android-reticulum-runtime (Android Drivers & Audio)"]
-    RNS[":reticulum-core (RNS 1.6.2 · LXMF 1.3.2 · LXST · NomadNet)"]
-    CORE[":relais-core (Crypto X25519 · HKDF · AES-GCM · BlkVault1)"]
+    APP[":app (Android Shell, Drivers UI, MapLibre, Koin DI)"]
+    DESK[":desktop (JVM Desktop Shell, JDBC SQLite, JavaSound)"]
+    SHARED[":relais-shared (KMP Domain, Nav Policy, Compose UI, i18n, Version/Changelog)"]
+    RUNTIME[":android-reticulum-runtime (Android Drivers, Service & Audio)"]
+    RNS[":reticulum-core (RNS 1.6.2 · LXMF 1.3.2 · LXST · NomadNet · Opus · QR)"]
+    CORE[":relais-core (Crypto X25519 · HKDF · AES-GCM · BlkVault1 · RelBak1)"]
 
     APP --> SHARED
     APP --> RUNTIME
@@ -37,46 +37,71 @@ flowchart TB
 
 | Module | Targets | Primary Responsibilities |
 | --- | --- | --- |
-| **`:relais-core`** | Pure Kotlin / JVM | Cryptographic primitives (`Ed25519`, `X25519`, `HKDF-SHA256`, `AES-256-GCM`), streaming chunked vault format (`BLKVAULT1`), and wall-clock abstraction. |
-| **`:reticulum-core`** | Pure Kotlin / JVM | Clean-room Reticulum stack (RNS `1.6.2`, `PathTable`, `RnsLink`, split resources up to 1 GB, `IFAC`), **LXMF `1.3.2`** router & store-and-forward propagation sync, **LXST** voice call signaling (FDX/PTT), and **NomadNet** Micron page client. |
-| **`:relais-shared`** | KMP (`Android` + `Desktop JVM`) | Material 3 design system (`RelaisSharedTheme`), shared avatars/chrome, adaptive 2/3/4-pane split layout policy, Compose Multiplatform screens, Concentus Opus / RFC 7845 Ogg / ZXing QR codecs, encrypted backup codec (`RELBAK1`), and EN/FR string catalog generated from `strings.xml`. |
-| **`:android-reticulum-runtime`** | Android Library | Android hardware & socket drivers (Wi-Fi Multicast `AutoInterface`, BLE Mesh GATT/Advertising, LoRa RNode USB-OTG & Bluetooth SPP, TCP client), `AudioRecord`/`AudioTrack` voice pipeline, Camera2 QR scanner. **Invariant: zero `<uses-permission>` declarations in `AndroidManifest.xml`.** |
-| **`:app`** | Android Application | Jetpack Compose *feature-first* Android app (`fr.sakemaer.relais`), Android Keystore-backed encrypted SQLite, persistent `RelaisNodeService` (`FOREGROUND_SERVICE_REMOTE_MESSAGING` + `stopWithTask="false"`), **MapLibre** maps, notifications, and lock-screen/overlay calls. |
-| **`:desktop`** | JVM Desktop | Linux / macOS / Windows client (`1280×800`), `DesktopNodeEngine`, `javax.sound.sampled` duplex/PTT audio, encrypted SQLite JDBC WAL (`secret-tool` / macOS Keychain / Windows DPAPI), keyboard shortcuts, drag-and-drop, and native installers (`tar.gz`, AppImage, Flatpak, `.dmg`, `.msi`). |
+| **`:relais-core`** | Pure Kotlin / JVM | Cryptographic primitives (`Ed25519`, `X25519`, `HKDF-SHA256`, `AES-256-GCM`), streaming chunked vault format (`BLKVAULT1`), portable encrypted backup codec (`RELBAK1` via `RelaisBackupCodec`), and `WallClock`. |
+| **`:reticulum-core`** | Pure Kotlin / JVM | Clean-room Reticulum stack (`RNS 1.6.2`, `PathTable`, `RnsLink`, split resources up to 1 GB, `IFAC`), **LXMF `1.3.2`** router & propagation sync, **LXST** voice call signaling (FDX/PTT), **NomadNet** Micron client, **Concentus Opus** / **RFC 7845 Ogg** containers, and **ZXing QR matrix** encoding (`QrMatrixCodec`). |
+| **`:relais-shared`** | KMP (`Android` + `Desktop JVM`) | **Single source of truth** across platforms for: (1) build version (`RelaisBuildVersion` generated from `version.properties`), bilingual EN/FR changelog (`SharedChangelog` + `SharedChangelogArchive`), open-source notices (`SharedOpenSourceNotices`), and string catalog (`SharedStringsCatalog` generated from Android `strings.xml`); (2) shared **pure-Kotlin `domain/`** models, policies, and use cases (`features.*.domain.*`); (3) adaptive navigation & split layout policy (`RelaisNavigationState`, `RelaisAdaptiveLayoutPolicy`); (4) Material 3 palette/shapes (`RelaisSharedTheme`), reusable UI primitives (`SharedTelemetrySensorsView`, `SharedMessagingWidgets`, `SharedSplitChrome`), and shared Compose Multiplatform screens (`SharedSettingsSubScreens`, `SharedPickersAndOverlays`, `SharedAdvancedPanes`, `SharedCallsPane`, etc.). |
+| **`:android-reticulum-runtime`** | Android Library | Android hardware & socket drivers (`AutoInterface`, BLE Mesh GATT/Advertising, LoRa RNode USB-OTG & Bluetooth SPP, TCP client), `AudioRecord`/`AudioTrack` voice pipeline, and Camera2/audio helpers. **Invariant: zero `<uses-permission>` declarations in `AndroidManifest.xml`.** |
+| **`:app`** | Android Application | Android-only *feature-first* layer (`fr.sakemaer.relais`), Android Keystore-backed encrypted SQLite (`RelaisDatabaseSchema` + `RelaisVault`), persistent `RelaisNodeService` (`FOREGROUND_SERVICE_REMOTE_MESSAGING` + `stopWithTask="false"`), Koin 4.1.1 DI (`RelaisModules`), **MapLibre** maps, CameraX QR scanner, dynamic colors/edge-to-edge bars, and thin Compose delegates calling `:relais-shared`. |
+| **`:desktop`** | JVM Desktop | Linux / macOS / Windows client (`1280×800`), `DesktopNodeEngine`, `DesktopInboundStorageAdapter` (bridging JDBC SQLite to shared `ProcessInboundLxmfUseCase`), OS keyring (`secret-tool` / macOS Keychain / Windows DPAPI), `javax.sound.sampled` audio, OpenStreetMap tile cache, desktop pointer/hover ergonomics, and native installers (`tar.gz`, AppImage, Flatpak, `.dmg`, `.msi`). |
 
 ---
 
-## 2. Clean Architecture & Structural Invariants
+## 2. Where Does Code Go & Why?
+
+Use this decision matrix before creating any file or adding logic:
+
+| Concern / Artifact Type | Exact Destination | Why It Lives There |
+| --- | --- | --- |
+| **Version (`versionName`, `versionCode`)** | Root [version.properties](version.properties) | Single source of truth auto-injected into `:app`, `:desktop`, `:relais-shared` (`RelaisBuildVersion`), packaging scripts, and `site/`. Prevents multi-file version drift. |
+| **In-app & release Changelog + OSS notices** | [SharedChangelog.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelog.kt), [SharedChangelogArchive.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelogArchive.kt), [SharedOpenSourceNotices.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedOpenSourceNotices.kt) | Shared identically by Android UI, Desktop UI, and `scripts/extract-release-info.py` (which generates English GitHub Release notes). |
+| **UI strings (EN / FR)** | `app/src/main/res/values/strings.xml` & `values-fr/strings.xml` | Android XML resources compile into `R.string.*` and automatically generate `SharedStringsCatalog.kt` in `:relais-shared` (`tr(...)`). |
+| **Cryptography, Vault format & Backups (`RELBAK1`)** | `:relais-core` | Platform-independent security core with zero UI or Android dependencies and 100% Kover line coverage. |
+| **Reticulum / LXMF / LXST / NomadNet / Opus / Ogg / QR codecs** | `:reticulum-core` | Wire-level interoperability layer (Sideband, Columba, MeshChat, NomadNet); zero database or UI coupling. |
+| **Shared business rules, domain policies & inbound use cases** | `relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/features/<feature>/domain/` | Pure Kotlin (`0 android.*`, `0 androidx.*`, `0 java.sql.*`, `0 org.maplibre.*`, `0 java.awt.*`, `0 javax.swing.*`). Executed identically on Android and Desktop via port interfaces (`InboundStoragePort`, etc.) with 100% Kover coverage. |
+| **Adaptive navigation & split-pane policy** | `relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/ui/navigation/` | Keeps Phone/Tablet/Desktop navigation transitions, rail tab selection, and overlay rules unified. |
+| **Cross-platform Compose screens & widgets** | `relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/` | Shared Compose Multiplatform UI components and feature screens used by Desktop directly and by thin delegates in `:app`. |
+| **Android Keystore, SQLite DAOs, Koin DI, MapLibre, CameraX, Foreground Service** | `:app` (UI/DI/Data) & `:android-reticulum-runtime` (radios/audio/service) | Android OS APIs, permissions, Android-only libraries, and hardware lifecycle cannot live in pure KMP code. |
+| **Desktop JDBC SQLite, OS Keyring, JavaSound, File dialogs, Native Installers** | `:desktop` | JVM Desktop I/O adapters implementing the same shared domain/storage contracts. |
+
+### Canonical Precedence Rule (Android vs. Desktop)
+Whenever Android and Desktop diverge in business logic, wire formats, privacy gates, telemetry rules, or UI structure, **Android is the canonical source of truth** — **except** for Desktop pointer/mouse ergonomics introduced for desktop usability:
+- `Modifier.handCursor()`, `SharedActionRow`, `SharedFilterChip` (`hoveredElevation = 0.dp`, zero raw `FilterChip(`), rounded pill header hover, clipped bubble hover, circular quick-reaction buttons, and right-click message context menus (`onSecondaryClick`), enforced automatically by `DesktopHoverAndCursorTest`.
+
+---
+
+## 3. Clean Architecture & Automated Guardrails
 
 ### *Feature-First* Layering (`features/<feature>/`)
-Every feature inside `:app` enforces four unidirectional layers wired via **Koin 4.1.1**:
-- **`domain/`** (**pure Kotlin only** — zero `android.*`, `androidx.*`, `java.sql.*`, or `org.maplibre.*` imports):
+Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN boundaries wired on Android via **Koin 4.1.1**:
+- **`domain/`** (**pure Kotlin only** — zero `android.*`, `androidx.*`, `java.sql.*`, `org.maplibre.*`, `java.awt.*`, or `javax.swing.*` imports):
   - `model/`: immutable domain models & invariants
   - `repository/`: port interfaces
   - `usecase/`: single-responsibility business actions (`1 UseCase = 1 action`)
-- **`data/`**: I/O implementations (`dto/`, one `mapper/` per external boundary, `datasource/`, `repository/`).
+- **`data/`** (`:app`, `:desktop`): I/O implementations (`dto/`, one `mapper/` per external boundary, `datasource/`, `repository/`).
 - **`presentation/`**: immutable UI state, thin ViewModels/Controllers, thin Compose screens with zero direct DB or service imports.
-- **`di/`**: Koin feature modules verified statically by `RelaisKoinGraphVerificationTest`.
+- **`di/`** (`:app`, `:desktop`): Koin modules verified statically by `RelaisKoinGraphVerificationTest`.
 
-### Automated Guardrails
-- **400-line ceiling**: every main `.kt` file across all application and library modules is capped at **400 lines** (enforced by `RelaisArchitectureInvariantsTest`, `RelaisCoreArchitectureInvariantsTest`, and `DesktopArchitectureAndDbTest`), with `architecture/file-size-ratchet.properties` kept empty.
-- **100% Kover domain coverage**: all `fr.sakemaer.relais.features.*.domain.*` classes must maintain **100% line coverage** (`:app:koverVerify`).
-
----
-
-## 3. Single Owners
-
-| Concern | Android (`:app`) | Desktop (`:desktop`) |
-| --- | --- | --- |
-| **Radios & node lifecycle** | `RelaisNodeEngineCoordinator` + `RelaisDriversManager` in `RelaisNodeService` | `DesktopNodeEngine` |
-| **Encrypted DB & vault** | `RelaisDatabaseSchema` (`DB_VERSION >= 6`) + `RelaisVault` | `DesktopDatabase` + `DesktopVault` |
-| **Outbound queue & retries** | `RelaisOutboundDispatcher` + `RelaisOutboundRecovery` | `DesktopNodeEngine.flushOutboundQueue` |
-| **Live location & telemetry** | `LiveLocationCoordinator` + `LocationFixQualityPolicy` | `DesktopAppController` + `DesktopMediaAndTileHelper` |
-| **Voice calls & audio pipeline** | `RelaisCallCoordinator` + `AndroidOpusLxstAudioPipeline` | `LxstCallEngine` + `DesktopAudioPipeline` |
+### Automated Guardrails (Enforced in CI)
+1. **400-line ceiling**: every main `.kt` file across `:relais-core`, `:reticulum-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, and `:desktop` is capped at **400 lines** (enforced by `RelaisArchitectureInvariantsTest`, `RelaisCoreArchitectureInvariantsTest`, `ReticulumCoreArchitectureInvariantsTest`, and `DesktopArchitectureAndDbTest`), with `architecture/file-size-ratchet.properties` kept empty.
+2. **100% Kover domain coverage across 4 modules**: `:relais-core:koverVerify`, `:relais-shared:koverVerify`, `:android-reticulum-runtime:koverVerify`, and `:app:koverVerify` all enforce **100% line coverage** (`CoverageUnit.LINE`).
+3. **Desktop pointer/hover & i18n parity**: `DesktopHoverAndCursorTest` rejects raw `FilterChip(` and requires `handCursor(` / `SharedActionRow(` / `SharedFilterChip(` in every screen under `relais-shared/.../ui/screens/`; `DesktopArchitectureAndDbTest` verifies every `tr("...")` key exists in both EN and FR.
 
 ---
 
-## 4. Cryptography, Protocol Stack & Interoperability
+## 4. Single Owners
+
+| Concern | Shared / Core Contract | Android (`:app` + `:android-reticulum-runtime`) | Desktop (`:desktop`) |
+| --- | --- | --- | --- |
+| **Inbound LXMF & privacy firewall** | `ProcessInboundLxmfUseCase` + `InboundTrustPolicy` (`:relais-shared`) | `RelaisInboundStorageAdapter` -> `RelaisNodeService` | `DesktopInboundStorageAdapter` -> `DesktopInboundHandler` |
+| **Radios & node lifecycle** | `RnsTransport` + `LxmfRouter` (`:reticulum-core`) | `RelaisNodeEngineCoordinator` + `RelaisDriversManager` in `RelaisNodeService` | `DesktopNodeEngine` |
+| **Encrypted DB & vault** | `BlkVault1` + `RelaisBackupCodec` (`:relais-core`) | `RelaisDatabaseSchema` (`DB_VERSION >= 6`) + `RelaisVault` | `DesktopDatabase` + `DesktopVault` |
+| **Outbound queue & retries** | `NodeMaintenancePolicy` (`:relais-shared`) | `RelaisOutboundDispatcher` + `RelaisOutboundRecovery` | `DesktopNodeEngine` |
+| **Telemetry & 24h expiry** | `ContactTelemetryParser` + `ContactLocationTrackBuilder` (`:relais-shared`) | `LiveLocationCoordinator` + `LocationFixQualityPolicy` | `DesktopAppController.openTelemetry` + `DesktopMediaAndTileHelper` |
+| **Voice calls & audio pipeline** | `LxstCallEngine` + `ConcentusOpusCodec` + `CallHistoryRecordPolicy` | `RelaisCallCoordinator` + `AndroidOpusLxstAudioPipeline` | `LxstCallEngine` + `DesktopAudioPipeline` |
+
+---
+
+## 5. Cryptography, Protocol Stack & Interoperability
 
 - **Decentralized Identity**: local `Ed25519` (signing) + `X25519` (key exchange) keypairs with zero central registration; `lxma://` invite links embed the verified public key.
 - **Encryption at Rest**:
@@ -87,19 +112,20 @@ Every feature inside `:app` enforces four unidirectional layers wired via **Koin
   - `0x42` (`FIELD_CONTACT_CARD`): shared contact introductions.
   - `0x43` (`FIELD_CLIENT_CAPABILITIES`): peer feature flags.
   - `0x44` (`FIELD_LOCATION_PIN`): distinguishes explicit chat map pins from silent telemetry (`FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM`) persisted only in `contact_telemetry_samples`.
+  - `0x46` (`FIELD_TYPING_INDICATOR`): ephemeral typing/voice recording signals over fast LAN/TCP links only.
 - **Closed Privacy Defaults**: unknown incoming messages and calls are disabled by default; optional **IFAC** network/passphrase credentials isolate private TCP relays.
 
 ---
 
-## 5. 4-Level Testing Contract & CI/CD
+## 6. 4-Level Testing Contract & CI/CD
 
 ### Testing Contract
-1. **Level 1 — JVM Unit Tests** (`:relais-core`, `:reticulum-core`, `:relais-shared`, `:app`, `:desktop`): domain policies, binary codecs, RNS 1.6.2 / LXMF 1.3.2 golden vectors, Desktop encrypted loopback tests, and headless Compose UI snapshot rendering.
-2. **Level 2 — Architecture & DI Tests**: domain purity, 400-line ceiling, Koin `verify()`, manifest & signing checks, and EN/FR string catalog completeness.
+1. **Level 1 — JVM Unit Tests** (`:relais-core`, `:reticulum-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`): domain policies, binary codecs, RNS 1.6.2 / LXMF 1.3.2 golden vectors, Desktop encrypted loopback & shared-domain parity tests, and headless Compose UI snapshot rendering.
+2. **Level 2 — Architecture & DI Tests**: domain purity across `:app`, `:android-reticulum-runtime`, and `:relais-shared/commonMain`, 400-line ceiling across all 6 modules, Koin `verify()`, manifest & signing checks, Desktop hover/cursor guards, and EN/FR string catalog completeness.
 3. **Level 3 — Non-Destructive Instrumented Tests (`am instrument`)**: isolated temporary storage cleaned up in `@After` (never `connectedAndroidTest`).
 4. **Level 4 — Release & Smoke Gate**: `aapt2` metadata + `apksigner` certificate checks, non-destructive `adb install -r`, clean `logcat`, and standalone Linux binary smoke run.
 
 ### GitHub Actions & GitHub Pages
-- **[.github/workflows/ci.yml](.github/workflows/ci.yml)** (`Verify (Tests, Architecture & Kover)`): required before every **Squash & Merge** to `main`; checks version sync, site SEO validation, packaging script syntax, all unit/architecture tests, and **Kover 100%**.
-- **[.github/workflows/release.yml](.github/workflows/release.yml)**: when a merged commit on `main` introduces a new untagged `versionName`, re-runs `ci.yml`, builds signed Android APK (`RELAIS_KEYSTORE_*`), Linux (`.tar.gz` + `.AppImage`), macOS (`.dmg`), and Windows (`.msi`), generates `SHA256SUMS.txt` and **English-only** release notes via `scripts/extract-release-info.py`, creates an immutable `v<version>` tag, and publishes the GitHub Release.
-- **[.github/workflows/pages.yml](.github/workflows/pages.yml)** + **[scripts/build-and-verify-site.py](scripts/build-and-verify-site.py)**: builds the bilingual static site (`/` EN, `/fr/` FR), generates `sitemap.xml` / `robots.txt` / JSON-LD schemas (`SoftwareApplication`, `FAQPage`), validates technical SEO, and deploys to `https://relais.sakemaer.fr/`.
+- **[.github/workflows/ci.yml](.github/workflows/ci.yml)** (`Verify (Tests, Architecture & Kover)`): required before every **Squash & Merge** to `main`; checks version/changelog alignment, site SEO validation, packaging script syntax, all unit/architecture tests, and all four **Kover 100%** gates (`:relais-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`).
+- **[.github/workflows/release.yml](.github/workflows/release.yml)**: when a merged commit on `main` introduces a new untagged `versionName`, re-runs `ci.yml`, builds signed Android APK (`RELAIS_KEYSTORE_*`), Linux (`.tar.gz` + `.AppImage`), macOS (`.dmg`), and Windows (`.msi`), generates `SHA256SUMS.txt` and **English-only** release notes via [scripts/extract-release-info.py](scripts/extract-release-info.py), creates an immutable `v<version>` tag, and publishes the GitHub Release.
+- **[.github/workflows/pages.yml](.github/workflows/pages.yml)** + **[scripts/build-and-verify-site.py](scripts/build-and-verify-site.py)**: builds the bilingual static site (`/` EN, `/fr/` FR), generates `sitemap.xml` / `robots.txt` / JSON-LD schemas (`SoftwareApplication`, `FAQPage`), validates technical SEO, and deploys cleanly on site/release updates to `https://relais.sakemaer.fr/`.

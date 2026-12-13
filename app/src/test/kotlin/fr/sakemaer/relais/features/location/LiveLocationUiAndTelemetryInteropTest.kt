@@ -205,9 +205,15 @@ class LiveLocationUiAndTelemetryInteropTest {
             dispatcherSrc.contains("isCollectorRequest = true") && dispatcherSrc.contains("86_400L"),
         )
         val sensorsViewSrc = File(mainSrc, "features/location/presentation/ContactTelemetrySensorsView.kt").readText()
+        val sharedSensorsViewSrc = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components/SharedTelemetrySensorsView.kt",
+        ).readText()
         assertTrue(
             "ContactProfileScreen must expose permanent onViewTelemetry button and telemetry view must offer request action",
-            profileSrc.contains("onViewTelemetry") && sensorsViewSrc.contains("telemetry_request_action"),
+            profileSrc.contains("onViewTelemetry") &&
+                sensorsViewSrc.contains("SharedTelemetryEmptyView(") &&
+                sharedSensorsViewSrc.contains("telemetry_request_action"),
         )
     }
 

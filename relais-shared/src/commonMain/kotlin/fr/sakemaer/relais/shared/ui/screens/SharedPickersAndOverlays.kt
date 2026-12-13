@@ -54,6 +54,7 @@ fun SharedContactsPickerPane(
     onScanQr: () -> Unit,
     onShowMyQr: () -> Unit,
     onClose: () -> Unit,
+    titleOverride: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
     val selfTitle = tr("self_note_title")
@@ -65,7 +66,7 @@ fun SharedContactsPickerPane(
     Scaffold(
         topBar = {
             SharedOverlayTopBar(
-                title = tr(if (forCallOnly) "calls_new_call" else "contacts_new_chat"),
+                title = titleOverride ?: tr(if (forCallOnly) "calls_new_call" else "contacts_new_chat"),
                 useTrailingCloseButton = useTrailingCloseButton,
                 onCloseOrBack = onClose,
             )
@@ -212,6 +213,13 @@ fun SharedMessageRequestsPane(
                                     Text(req.contact.displayName, style = MaterialTheme.typography.titleMedium)
                                     Text(req.previewText.ifBlank { tr("requests_media_hidden") }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                                 }
+                            }
+                            if (req.hadHiddenMedia) {
+                                Text(
+                                    text = tr("requests_media_hidden"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onBlock(req.contact.destHash) }, modifier = Modifier.handCursor()) { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) }
