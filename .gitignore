@@ -13,6 +13,7 @@ local.properties
 build/
 */build/
 dist/
+site/dist/
 .kotlin/
 *.apk
 *.aab
