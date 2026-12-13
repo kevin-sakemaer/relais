@@ -46,13 +46,13 @@ class TcpClientReconnectAndLivenessTest {
         )
         try {
             iface.start()
-            withTimeout(2_000L) {
-                while (connectCount.get() < 1 || !iface.isOnline) delay(20L)
+            withTimeout(5_000L) {
+                while (connectCount.get() < 1 || !iface.isOnline || accepted.size < 1) delay(20L)
             }
 
             iface.forceReconnect()
-            withTimeout(3_000L) {
-                while (connectCount.get() < 2 || !iface.isOnline) delay(20L)
+            withTimeout(5_000L) {
+                while (connectCount.get() < 2 || !iface.isOnline || accepted.size < 2) delay(20L)
             }
             assertTrue("Expected at least 2 connections after forceReconnect", connectCount.get() >= 2)
             assertTrue("Expected at least 2 accepted sockets", accepted.size >= 2)
@@ -92,7 +92,7 @@ class TcpClientReconnectAndLivenessTest {
         )
         try {
             iface.start()
-            withTimeout(3_000L) {
+            withTimeout(5_000L) {
                 while (connectCount.get() < 2) delay(25L)
             }
             assertTrue("Expected automatic reconnect after read idle timeout", connectCount.get() >= 2)

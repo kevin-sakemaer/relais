@@ -6,8 +6,10 @@ import fr.sakemaer.relais.reticulum.interfaces.RnsIfacCodec
 import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -146,9 +148,10 @@ class RnsIfacCodecTest {
             withTimeout(5_000) {
                 while (!client.isOnline) kotlinx.coroutines.delay(20)
             }
+            val waitRx = async(start = CoroutineStart.UNDISPATCHED) { client.incomingFrames.first() }
             assertTrue(client.sendFrame(fullMtuRaw))
             val received = withTimeout(5_000) {
-                client.incomingFrames.first()
+                waitRx.await()
             }
             assertArrayEquals(fullMtuRaw, received)
             serverJob.join()

@@ -17,8 +17,10 @@ import fr.sakemaer.relais.reticulum.rns.RnsStampConfig
 import fr.sakemaer.relais.reticulum.rns.RnsStamps
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -192,8 +194,9 @@ class ReticulumStamps162Test {
         val routerB = LxmfRouter(tB, idB, displayName = "Bravo", stampCost = 9).apply { start() }
 
         try {
+            val waitAnn = async(start = CoroutineStart.UNDISPATCHED) { tA.announces.first() }
             assertTrue(routerB.announce())
-            val annEvt = withTimeout(5_000L) { tA.announces.first() }
+            val annEvt = withTimeout(5_000L) { waitAnn.await() }
             assertEquals(1, annEvt.announce.hops)
             assertEquals(12.5, annEvt.announce.linkRequestCost!!, 1e-6)
             assertEquals(12.5, tA.pathTable.recallLinkCost(routerB.deliveryDestHash)!!, 1e-6)
@@ -208,6 +211,7 @@ class ReticulumStamps162Test {
             // Verify generated LINKREQUEST carries valid keystamp at production LR_COST = 12.5
             val t0 = System.currentTimeMillis()
             val payloadBytes = ByteArray(18_000) { (it * 13).toByte() }
+            val waitMsg = async(start = CoroutineStart.UNDISPATCHED) { routerB.inboundMessages.first() }
             val result = routerA.sendMessage(
                 destinationHash16 = routerB.deliveryDestHash,
                 content = "",
@@ -231,7 +235,7 @@ class ReticulumStamps162Test {
                 RnsStamps.stampValid(ephXPub, 12.5, lrMaterial),
             )
 
-            val received = withTimeout(5_000L) { routerB.inboundMessages.first() }
+            val received = withTimeout(5_000L) { waitMsg.await() }
             assertNotNull(received.stamp)
             assertEquals(RnsConstants.LXMF_STAMP_LENGTH, received.stamp!!.size)
             assertTrue(RnsStamps.stampValid(received.stamp!!, 9.0, received.messageHash!!))

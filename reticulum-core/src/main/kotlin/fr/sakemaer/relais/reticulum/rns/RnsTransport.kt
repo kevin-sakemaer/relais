@@ -4,6 +4,7 @@ import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -87,7 +88,7 @@ class RnsTransport(
     fun registerInterface(iface: RnsInterface) {
         unregisterInterface(iface.id)
         interfaces[iface.id] = iface
-        interfaceJobs[iface.id] = transportScope.launch {
+        interfaceJobs[iface.id] = transportScope.launch(start = CoroutineStart.UNDISPATCHED) {
             iface.incomingFrames.collect { raw ->
                 runCatching {
                     handleRawInbound(raw, iface.id)

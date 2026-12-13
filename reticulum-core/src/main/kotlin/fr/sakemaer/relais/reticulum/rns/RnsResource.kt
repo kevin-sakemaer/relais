@@ -137,22 +137,25 @@ class RnsResourceSender(
         sentPartFlags = BooleanArray(parts.size)
     }
 
-    private fun markPartSent(idx: Int) {
+    private fun reportProgress(fraction: Float, force: Boolean = false) {
         val cb = activeOnProgress ?: return
-        var report: Float? = null
         synchronized(sentPartFlags) {
-            if (idx in sentPartFlags.indices && !sentPartFlags[idx]) {
-                sentPartFlags[idx] = true
-                uniqueSentParts++
-                val scaled = (uniqueSentParts.toFloat() / parts.size.coerceAtLeast(1).toFloat() * 0.98f)
-                    .coerceIn(0.01f, 0.98f)
-                if (scaled - lastReportedFraction >= 0.01f) {
-                    lastReportedFraction = scaled
-                    report = scaled
-                }
-            }
+            val clamped = fraction.coerceIn(0f, 1f)
+            if (clamped < lastReportedFraction) return
+            if (!force && lastReportedFraction >= 0f && clamped - lastReportedFraction < 0.01f) return
+            lastReportedFraction = clamped
+            cb(clamped)
         }
-        report?.let { cb(it) }
+    }
+
+    private fun markPartSent(idx: Int) = synchronized(sentPartFlags) {
+        if (idx in sentPartFlags.indices && !sentPartFlags[idx]) {
+            sentPartFlags[idx] = true
+            uniqueSentParts++
+            val scaled = (uniqueSentParts.toFloat() / parts.size.coerceAtLeast(1).toFloat() * 0.98f)
+                .coerceIn(0.01f, 0.98f)
+            reportProgress(scaled)
+        }
     }
 
     suspend fun send(
@@ -162,7 +165,7 @@ class RnsResourceSender(
     ): Boolean {
         if (link.state != RnsLink.State.ACTIVE) return false
         activeOnProgress = onProgress
-        lastReportedFraction = -1f
+        synchronized(sentPartFlags) { lastReportedFraction = -1f }
         val previousHandler = link.onResourcePacket
         val previousClosed = link.onClosed
         link.onResourcePacket = { ctx, data ->
@@ -206,11 +209,10 @@ class RnsResourceSender(
                 packedAdv = MinimalMsgPack.pack(adv)
             }
             lastActivityMs.set(System.currentTimeMillis())
+            reportProgress(0f, force = true)
             if (!link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_ADV, packedAdv)) {
                 return false
             }
-            lastReportedFraction = 0f
-            onProgress?.invoke(0f)
 
             val hardDeadline = System.currentTimeMillis() + timeoutMs
             while (!completion.isCompleted) {
@@ -223,7 +225,7 @@ class RnsResourceSender(
                 val slice = minOf(500L, hardDeadline - now, inactivityTimeoutMs - idleMs).coerceAtLeast(1L)
                 withTimeoutOrNull(slice) { completion.await() }
             }
-            return completion.getCompleted()
+            return completion.await()
         } finally {
             activeOnProgress = null
             link.onResourcePacket = previousHandler
@@ -325,7 +327,7 @@ class RnsResourceSender(
         if (rHash.contentEquals(resourceHash) &&
             RelaisCryptoPrimitives.constantTimeEquals(proof, expectedProof)
         ) {
-            activeOnProgress?.invoke(1f)
+            reportProgress(1f, force = true)
             completion.complete(true)
         }
     }
@@ -346,7 +348,12 @@ class RnsResourceSender(
             if (payload.size <= maxSegmentBytes || maxSegmentBytes <= 0) {
                 return RnsResourceSender(link, payload, partSize).send(timeoutMs, inactivityTimeoutMs, onProgress)
             }
-            onProgress?.invoke(0f)
+            val progressLock = Any()
+            var maxReported = -1f
+            val emitOverall: ((Float) -> Unit)? = onProgress?.let { cb ->
+                { v -> synchronized(progressLock) { val c = v.coerceIn(0f, 1f); if (c > maxReported) { maxReported = c; cb(c) } } }
+            }
+            emitOverall?.invoke(0f)
             val total = (payload.size + maxSegmentBytes - 1) / maxSegmentBytes
             val deadline = System.currentTimeMillis() + timeoutMs
             var origHash: ByteArray? = null
@@ -364,20 +371,18 @@ class RnsResourceSender(
                     originalHashOverride = origHash,
                 )
                 if (idx == 0) origHash = segSender.resourceHash
-                val segProgress: ((Float) -> Unit)? = onProgress?.let { cb ->
+                val segProgress: ((Float) -> Unit)? = emitOverall?.let { emit ->
                     { segP ->
-                        val combined = (
-                            (start.toDouble() + (end - start).toDouble() * segP.coerceIn(0f, 1f)) /
-                                payload.size.toDouble().coerceAtLeast(1.0)
-                            ).toFloat().coerceIn(0f, 1f)
-                        cb(combined)
+                        val overall = (start.toDouble() + (end - start).toDouble() * segP.coerceIn(0f, 1f)) /
+                            payload.size.toDouble().coerceAtLeast(1.0)
+                        emit(overall.toFloat())
                     }
                 }
                 if (!segSender.send(timeoutMs = remaining, inactivityTimeoutMs = inactivityTimeoutMs, onProgress = segProgress)) {
                     return false
                 }
             }
-            onProgress?.invoke(1f)
+            emitOverall?.invoke(1f)
             return true
         }
 
