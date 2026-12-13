@@ -171,6 +171,7 @@ class DesktopArchitectureAndDbTest {
         val koin = startKoin { modules(desktopModule(dirsOverride = dirs, useOsSecretBackend = false, enableNetworkSockets = false)) }
         assertNotNull(koin.koin.get<DesktopDatabase>())
         assertNotNull(koin.koin.get<DesktopVault>())
+        koin.koin.get<DesktopDatabase>().close()
     }
 
     @Test

@@ -15,13 +15,21 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import fr.sakemaer.relais.desktop.audio.DesktopAudioPipeline
+import fr.sakemaer.relais.desktop.data.DesktopBackupService
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopDatabase
+import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.di.desktopModule
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
+import fr.sakemaer.relais.desktop.engine.DesktopInboundHandler
 import fr.sakemaer.relais.desktop.engine.DesktopNodeEngine
+import fr.sakemaer.relais.desktop.platform.DesktopMediaAndTileHelper
 import fr.sakemaer.relais.desktop.platform.DesktopOsPaths
+import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
+import fr.sakemaer.relais.desktop.platform.DesktopSecretStore
+import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
@@ -206,6 +214,54 @@ class DesktopConversationSwitchGlitchTest {
             onNodeWithText("Thread B message 24").assertExists()
             onNodeWithText("Thread B message 0").assertDoesNotExist()
             onNodeWithText("Thread A message 24").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun rapidControllerActionsFollowedByShutdownAndCloseLeaveZeroUncaughtExceptions() {
+        repeat(5) { idx ->
+            val dirs = DesktopOsPaths.resolveAppDirs(overrideDir = File(tempDir, "burst_$idx").path, osName = "Linux")
+            val secrets = DesktopSecretStore(dirs, useOsBackend = false)
+            val vault = DesktopVault(dirs, secrets)
+            val platform = DesktopPlatformActions(dirs)
+            val testDb = DesktopDatabase(dirs)
+            val idDao = DesktopIdentityNetworkDao(testDb, vault)
+            val cDao = DesktopContactsGroupsDao(testDb, vault)
+            val mDao = DesktopMessagesDao(testDb, vault, cDao)
+            val audio = DesktopAudioPipeline()
+            val inbound = DesktopInboundHandler(idDao, cDao, mDao, vault, platform)
+            val testEngine = DesktopNodeEngine(idDao, cDao, mDao, vault, audio, inbound, enableNetworkSockets = false)
+            val testController = DesktopAppController(
+                identityDao = idDao,
+                contactsDao = cDao,
+                messagesDao = mDao,
+                vault = vault,
+                backupService = DesktopBackupService(idDao, cDao),
+                audio = audio,
+                platform = platform,
+                media = DesktopMediaAndTileHelper(dirs, vault),
+                engine = testEngine,
+            )
+            try {
+                val peerA = "1a".repeat(16)
+                val peerB = "2b".repeat(16)
+                testController.openConversation(peerA, isGroup = false)
+                testController.selectRailTab(SharedMainTab.CALLS)
+                testController.openConversation(peerB, isGroup = false)
+                testController.updateNavState(testController.state.value.navState.openConversation(peerA, isGroup = false))
+            } finally {
+                testController.shutdown()
+                testEngine.shutdown()
+                testDb.close()
+            }
+        }
+
+        DesktopComposeUiTest(width = 400, height = 300, density = Density(1f)).runTest {
+            setContent {
+                Text("clean")
+            }
+            waitForIdle()
+            onNodeWithText("clean").assertExists()
         }
     }
 }

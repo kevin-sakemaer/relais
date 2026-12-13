@@ -60,6 +60,7 @@ fun main() {
         val windowState = rememberWindowState(width = 1280.dp, height = 800.dp)
         Window(
             onCloseRequest = {
+                controller.shutdown()
                 engine.shutdown()
                 database.close()
                 instanceLock.close()

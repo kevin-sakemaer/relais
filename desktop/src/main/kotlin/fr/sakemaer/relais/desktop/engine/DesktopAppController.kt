@@ -33,6 +33,7 @@ import fr.sakemaer.relais.shared.ui.shell.SharedWindowMode
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
@@ -41,6 +42,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.UUID
 
@@ -380,7 +383,11 @@ class DesktopAppController(
         else contactsDao.getContact(destHash)?.displayName ?: destHash.take(8)
 
     fun shutdown() {
+        engine.onStateUpdated = null
+        engine.inboundHandler.onDataChanged = null
+        val job = scope.coroutineContext[Job]
         scope.cancel()
+        runBlocking { withTimeoutOrNull(1_500L) { job?.join() } }
         synchronized(refreshLock) {}
     }
 }
