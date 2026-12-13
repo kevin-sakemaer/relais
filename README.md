@@ -1,73 +1,79 @@
-# Relais (`fr.sakemaer.relais`)
-
-Application Android grand public de messagerie chiffrée, d'appels vocaux et de partage de position sur le réseau **Reticulum (RNS / LXMF / LXST)**.
-
-Conçue selon le principe de *progressive disclosure* : une interface directe et simple pour un usage quotidien, tout en gardant les outils réseau Reticulum complets accessibles dans **Paramètres → Réseau & Avancé**.
-
----
-
-## 1. Fonctionnalités principales
-
-- **Messagerie LXMF complète** :
-  - Messages texte, réponses citées, réactions emoji, fiches de contact (`FIELD_CONTACT_CARD`), accusés de lecture interopérables Relais (`FIELD_READ_RECEIPT`) et fenêtre d'information détaillée (envoi, livraison, lecture).
-  - Médias chiffrés localement (`RelaisVault`) : photos, vidéos transcodées, notes vocales **Opus / Concentus**, et fichiers quelconques avec ouverture directe ou enregistrement sur appui long.
-  - Groupes LXMF, demandes de messages pour les inconnus (désactivé par défaut), blocage/déblocage, recherche dédiée, archivage/épinglage/sourdine et galerie de médias partagés filtrable par type.
-  - Conversation locale chiffrée **Notes à moi-même** (0 trafic réseau, partage Android natif, pièces jointes locales).
-- **Position & suivi temps réel** :
-  - Partage ponctuel dans le chat (`FIELD_LOCATION_PIN`) et partage continu silencieux (`15 min`, `1 h`, `8 h`, `Illimité`) avec intervalle configurable, niveau de batterie (`SID_BATTERY`) et fonctionnement en arrière-plan / après redémarrage.
-  - Carte interactive **MapLibre + OpenFreeMap** dans la fiche contact avec historique des dernières 24 h (ou dernière position connue) et bouton de demande de télémétrie.
-- **Appels vocaux LXST** :
-  - Appels temps réel **Full-Duplex** et **Push-to-Talk (PTT)** encodés en Opus/Codec2, gestion haut-parleur/Bluetooth, notification d'appel entrant et écran d'appel plein écran (y compris sur écran verrouillé ou hors de l'app via `USE_FULL_SCREEN_INTENT` et `SYSTEM_ALERT_WINDOW`).
-- **Confidentialité, sauvegarde & diffusion hors-ligne** :
-  - Identité et base SQLite chiffrées localement, noms aléatoires « Adjectif + Animal », renommage local des contacts (tout en conservant le nom annoncé sur le réseau), sauvegarde/restauration chiffrée par phrase secrète (`RELBAK1`), partage direct de l'APK depuis les paramètres et page complète des licences open-source.
-- **Réseau & Avancé (Niveau 2)** :
-  - Wi-Fi local (`AutoInterface`), Bluetooth Mesh (BLE), LoRa **RNode** (USB-OTG & Bluetooth), serveurs TCP Reticulum, nœud de propagation hors-ligne, explorateur d'annonces réseau et navigateur **NomadNet** (Micron).
+<div align="center">
+  <img src="packaging/icons/relais.svg" alt="Logo Relais" width="76">
+  <h1>Relais</h1>
+  <p>
+    <strong>Messagerie privée, appels vocaux et partage de position — sans numéro de téléphone, sans compte et sans serveur central.</strong>
+  </p>
+  <p>
+    <a href="https://kevin-sakemaer.github.io/relais/fr/">Site officiel (FR)</a> ·
+    <a href="https://kevin-sakemaer.github.io/relais/">Official Website (EN)</a> ·
+    <a href="https://github.com/kevin-sakemaer/relais/releases/latest">Télécharger</a> ·
+    <a href="docs/screenshots/README.md">Galerie de captures</a>
+  </p>
+</div>
 
 ---
 
-## 2. Architecture du dépôt
+Relais vous permet d'échanger des messages, des photos, des notes vocales et des appels audio chiffrés de bout en bout sur **Android, Linux, macOS et Windows** — **avec ou sans connexion Internet**.
 
-Workspace Gradle multi-modules autonome :
-
-| Module | Rôle |
-| --- | --- |
-| **`:app`** (`fr.sakemaer.relais`) | Application Android Jetpack Compose organisée en architecture CLEAN *feature-first* (`domain/`, `data/`, `presentation/`, `di/`) avec Koin `4.1.1`. |
-| **`:android-reticulum-runtime`** | Runtime Android Reticulum/LXMF/LXST sans aucune permission Android (drivers BLE/Wi-Fi/TCP/USB, pipeline audio `AudioRecord`/`AudioTrack` + Concentus). |
-| **`:reticulum-core`** | Cœur protocole pur Kotlin/JVM : RNS (identité, paquets, liens, tables de routage), LXMF (routeur, codecs pièces jointes/groupes/télémétrie/accusés), LXST et pages Micron NomadNet. |
-| **`:relais-core`** | Primitives cryptographiques pures Kotlin (`X25519`, `HKDF-SHA256`, `AES-256-GCM`, flux chiffré `BLKVAULT1`). |
+Sous une interface simple et familière au quotidien, Relais s'appuie sur le réseau décentralisé **Reticulum** : à la maison sur le même Wi-Fi, à proximité en Bluetooth, à longue portée avec une petite radio LoRa, ou à travers Internet via des relais publics ou un relais privé familial.
 
 ---
 
-## 3. Compilation, signature et tests
+## Aperçu de l'application
 
-Configurer d'abord les chemins JDK / Android SDK dans `local.properties` (non versionné) :
+![Relais Desktop — Interface 4 volets en thème sombre](docs/screenshots/desktop-messaging-dark.png)
 
-```properties
-sdk.dir=/chemin/vers/android-sdk
-relais.keystore.file=.signing/relais-release.keystore
-relais.keystore.password=<mot-de-passe>
-relais.key.alias=relais-release
-relais.key.password=<mot-de-passe>
-```
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mobile-chats-dark.png" alt="Relais Mobile — Liste des discussions" width="260"><br>
+      <sub>Discussions, groupes et <em>Notes à moi-même</em></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mobile-conversation-light.png" alt="Relais Mobile — Fil de conversation" width="260"><br>
+      <sub>Conversation chiffrée et accusé de lecture</sub>
+    </td>
+  </tr>
+</table>
 
-*(En CI ou ligne de commande, les variables d'environnement `RELAIS_KEYSTORE_FILE`, `RELAIS_KEYSTORE_PASSWORD`, `RELAIS_KEY_ALIAS` et `RELAIS_KEY_PASSWORD` sont également acceptées.)*
-
-Commandes depuis la racine du dépôt :
-
-```bash
-# Exécuter toutes les suites unitaires, d'architecture et de vérification Koin
-./gradlew :relais-core:test :reticulum-core:test :android-reticulum-runtime:testDebugUnitTest :app:testDebugUnitTest
-
-# Compiler l'APK Release signé (R8 + shrinkResources)
-./gradlew :app:assembleRelease
-# Sortie : app/build/outputs/apk/release/app-release.apk
-
-# Installer / mettre à jour sur un appareil connecté sans perdre les données
-adb install -r app/build/outputs/apk/release/app-release.apk
-```
+👉 **[Voir toutes les captures (8 vues : thème clair/sombre, appels, QR code, paramètres, premier lancement)](docs/screenshots/README.md)**
 
 ---
 
-## 4. Licences & attributions
+## Ce que vous pouvez faire avec Relais
 
-Relais s'appuie notamment sur **Reticulum / LXMF / LXST** (Mark Qvist), **Kotlin & Coroutines**, **AndroidX & Jetpack Compose**, **Media3**, **Koin**, **MapLibre Native**, **OpenFreeMap / OpenStreetMap (ODbL)**, **Concentus**, **ZXing** et **Apache Commons Compress**. La liste complète avec versions et textes de licence est embarquée directement dans l'application sous **Paramètres → Licences open-source**.
+- **Discuter en privé ou en groupe** : messages texte, réponses citées, réactions emoji, accusés de lecture, indicateurs d'écriture, photos, vidéos, fichiers et notes vocales — plus un espace chiffré **Notes à moi-même** qui reste uniquement sur votre appareil.
+- **Communiquer même sans Internet** : Relais bascule automatiquement entre votre **Wi-Fi local**, le **Bluetooth à proximité**, une radio **LoRa** (USB ou Bluetooth) et **Internet** (relais communautaires ou serveur privé).
+- **Passer des appels vocaux chiffrés** : appels directs habituels ou mode **talkie-walkie** (*Push-to-Talk*) pour les liaisons radio ou à faible débit.
+- **Partager votre position sur carte** : envoyez un point GPS ponctuel dans la discussion ou activez un partage temporaire/continu avec affichage de la batterie sur la carte intégrée.
+- **Protéger votre vie privée par défaut** : aucune inscription, aucun numéro de téléphone, aucun annuaire central ; les inconnus ne peuvent pas vous joindre sans votre accord.
+- **Emporter votre compte partout** : ajoutez vos proches par **QR Code** et exportez à tout moment une **sauvegarde chiffrée** (`.relaisbackup`) protégée par mot de passe pour la restaurer sur téléphone ou ordinateur.
+- **Échanger avec d'autres applications libres** : Relais communique directement avec Sideband, Columba, MeshChat et les nœuds NomadNet.
+
+---
+
+## Télécharger Relais
+
+Les installeurs prêts à l'emploi sont publiés sur la page des **[Releases GitHub](https://github.com/kevin-sakemaer/relais/releases/latest)** avec leur fichier d'empreintes `SHA256SUMS.txt` :
+
+| Plateforme | Format | Lien |
+| --- | --- | --- |
+| **Android** | APK signé (`Android 8.0+`, téléphone & tablette) | [Télécharger sur GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
+| **Linux** | `AppImage` portable, archive `.tar.gz`, manifest Flatpak | [Télécharger](https://github.com/kevin-sakemaer/relais/releases/latest) · [Guide Linux](packaging/README.md) |
+| **macOS** | Image disque `.dmg` (Apple Silicon) | [Télécharger sur GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
+| **Windows** | Installeur `.msi` (64 bits) | [Télécharger sur GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
+
+---
+
+## Aller plus loin
+
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — Organisation des 6 modules, couche cryptographique, protocoles Reticulum / LXMF / LXST et pipeline CI/CD.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — Prérequis, compilation Android/Desktop, tests automatisés, règles de code et processus de Pull Request.
+- **[packaging/README.md](packaging/README.md)** — Détails de packaging Desktop (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).
+
+---
+
+## Licences & attributions
+
+Relais repose sur des briques open source reconnues, notamment **Reticulum / LXMF / LXST** (Mark Qvist), **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **ZXing** et **SQLite**. La liste complète des licences est directement consultable dans l'application sous **Paramètres → Licences open-source**.
