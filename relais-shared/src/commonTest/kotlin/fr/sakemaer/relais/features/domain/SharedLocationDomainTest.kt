@@ -14,6 +14,7 @@ import fr.sakemaer.relais.features.location.domain.model.LiveLocationPermissionP
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationStartAction
 import fr.sakemaer.relais.features.location.domain.policy.LiveFixFilterState
+import fr.sakemaer.relais.features.location.domain.policy.LiveLocationSchedulePolicy
 import fr.sakemaer.relais.features.location.domain.policy.LocationFixQualityPolicy
 import fr.sakemaer.relais.features.location.domain.policy.LocationFixSample
 import fr.sakemaer.relais.features.location.domain.policy.LocationProviderKind
@@ -120,15 +121,18 @@ class SharedLocationDomainTest {
         assertFalse(unlimited.isExpiredAt(Long.MAX_VALUE))
         assertNull(unlimited.remainingMsAt(2000L))
 
-        assertEquals(LiveLocationInterval.THIRTY_SEC, LiveLocationInterval.fromSeconds(30))
+        assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(30))
         assertEquals(LiveLocationInterval.FIVE_MIN, LiveLocationInterval.fromSeconds(300))
+        assertEquals(LiveLocationInterval.TEN_MIN, LiveLocationInterval.fromSeconds(600))
         assertEquals(LiveLocationInterval.FIFTEEN_MIN, LiveLocationInterval.fromSeconds(900))
         assertEquals(LiveLocationInterval.THIRTY_MIN, LiveLocationInterval.fromSeconds(1800))
         assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(null))
         assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(999))
-        assertEquals(30_000L, LiveLocationInterval.THIRTY_SEC.millis)
-        assertEquals(22_500L, LiveLocationInterval.THIRTY_SEC.gpsRequestIntervalMs)
-        assertEquals(24_000L, LiveLocationInterval.THIRTY_SEC.minBroadcastGapMs)
+        assertEquals(60_000L, LiveLocationInterval.ONE_MIN.millis)
+        assertEquals(45_000L, LiveLocationInterval.ONE_MIN.gpsRequestIntervalMs)
+        assertEquals(48_000L, LiveLocationInterval.ONE_MIN.minBroadcastGapMs)
+        assertEquals(8_000L, LiveLocationInterval.ONE_MIN.acquisitionTimeoutMs)
+        assertEquals(15_000L, LiveLocationInterval.FIVE_MIN.acquisitionTimeoutMs)
         assertEquals(LiveLocationDuration.FIFTEEN_MIN.millis, 15L * 60_000L)
         assertEquals(LiveLocationDuration.ONE_HOUR.millis, 60L * 60_000L)
         assertEquals(LiveLocationDuration.EIGHT_HOURS.millis, 8L * 60L * 60_000L)
@@ -301,5 +305,43 @@ class SharedLocationDomainTest {
         assertTrue(ContactTelemetryExtras(batteryTempC = 32.0).hasStandaloneSensor)
         // Default buildOverview(nowMs)
         assertTrue(ContactTelemetryParser.buildOverview(emptyList(), null).resolveDisplayState(true) == ContactTelemetryDisplayState.EMPTY)
+    }
+
+    @Test
+    fun liveLocationSchedulePolicyAlignsWallClockSlotsAndCachesSharedFixes() {
+        val oneMin = 60_000L
+        val fiveMin = 300_000L
+        val tenMin = 600_000L
+        val base12h = 1_734_091_200_000L // Exact multiple of 30 minutes (0 mod 1_800_000)
+
+        assertEquals(base12h, LiveLocationSchedulePolicy.currentSlotMs(base12h + 42_000L, oneMin))
+        assertEquals(base12h + oneMin, LiveLocationSchedulePolicy.nextSlotMs(base12h + 42_000L, oneMin))
+        assertEquals(base12h + fiveMin, LiveLocationSchedulePolicy.nextSlotMs(base12h + 42_000L, fiveMin))
+        assertEquals(base12h + tenMin, LiveLocationSchedulePolicy.nextSlotMs(base12h + fiveMin + 1_000L, tenMin))
+        assertEquals(base12h + 123L, LiveLocationSchedulePolicy.currentSlotMs(base12h + 123L, 0L))
+        assertEquals(base12h + 123L, LiveLocationSchedulePolicy.nextSlotMs(base12h + 123L, -1L))
+
+        // Due slot checks: early tolerance, exact boundary, late wakeup, dedupe guard, non-positive interval
+        assertNull(LiveLocationSchedulePolicy.resolveDueSlotMs(base12h, 0L, 0L))
+        assertEquals(base12h + fiveMin, LiveLocationSchedulePolicy.resolveDueSlotMs(base12h + fiveMin - 1_500L, fiveMin, base12h))
+        assertNull(LiveLocationSchedulePolicy.resolveDueSlotMs(base12h + fiveMin - 1_500L, fiveMin, base12h + fiveMin))
+        assertEquals(base12h + fiveMin, LiveLocationSchedulePolicy.resolveDueSlotMs(base12h + fiveMin + 25_000L, fiveMin, base12h))
+        assertNull(LiveLocationSchedulePolicy.resolveDueSlotMs(base12h + fiveMin + 25_000L, fiveMin, base12h + fiveMin))
+
+        // Delay calculation
+        assertEquals(1_000L, LiveLocationSchedulePolicy.delayUntilNextSlotMs(base12h, 0L, 0L))
+        assertEquals(0L, LiveLocationSchedulePolicy.delayUntilNextSlotMs(base12h + fiveMin + 5_000L, fiveMin, base12h))
+        assertEquals(fiveMin - 5_000L, LiveLocationSchedulePolicy.delayUntilNextSlotMs(base12h + fiveMin + 5_000L, fiveMin, base12h + fiveMin))
+        assertEquals(1_000L, LiveLocationSchedulePolicy.delayUntilNextSlotMs(base12h + fiveMin - 200L, fiveMin, base12h + fiveMin))
+
+        // Cache freshness & per-session dedupe
+        assertFalse(LiveLocationSchedulePolicy.isSharedFixCacheFresh(0L, base12h))
+        assertTrue(LiveLocationSchedulePolicy.isSharedFixCacheFresh(base12h, base12h + 10_000L))
+        assertFalse(LiveLocationSchedulePolicy.isSharedFixCacheFresh(base12h, base12h + 25_000L))
+        assertFalse(LiveLocationSchedulePolicy.isSharedFixCacheFresh(base12h + 1_000L, base12h))
+
+        assertTrue(LiveLocationSchedulePolicy.isSessionDueForSlot(0L, base12h))
+        assertTrue(LiveLocationSchedulePolicy.isSessionDueForSlot(base12h - 20_000L, base12h))
+        assertFalse(LiveLocationSchedulePolicy.isSessionDueForSlot(base12h - 5_000L, base12h))
     }
 }

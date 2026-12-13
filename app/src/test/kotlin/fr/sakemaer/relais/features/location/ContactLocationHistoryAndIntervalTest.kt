@@ -1,15 +1,23 @@
 package fr.sakemaer.relais.features.location
 
+import fr.sakemaer.relais.features.location.data.SharedLocationFixPool
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationPoint
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
 import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrackBuilder
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class ContactLocationHistoryAndIntervalTest {
 
@@ -64,8 +72,17 @@ class ContactLocationHistoryAndIntervalTest {
             settingsSrc.contains("settings_live_location_interval") && settingsSrc.contains("onChangeLiveLocationInterval"),
         )
         assertTrue(
-            "LiveLocationCoordinator must read identityDao.getLiveLocationInterval()",
-            coordSrc.contains("identityDao.getLiveLocationInterval()"),
+            "LiveLocationCoordinator must use shared clock-aligned pool and Doze alarm scheduler instead of continuous registerUpdates",
+            coordSrc.contains("identityDao.getLiveLocationInterval()") &&
+                coordSrc.contains("LiveLocationSchedulePolicy") &&
+                coordSrc.contains("SharedLocationFixPool") &&
+                coordSrc.contains("LiveLocationAlarmScheduler") &&
+                !coordSrc.contains("registerUpdates("),
+        )
+        val serviceSrc = File(mainSrc, "service/RelaisNodeService.kt").readText()
+        assertTrue(
+            "RelaisNodeService must forward ACTION_LIVE_LOCATION_SLOT_TICK to coordinator",
+            serviceSrc.contains("ACTION_LIVE_LOCATION_SLOT_TICK") && serviceSrc.contains("onSlotAlarmWakeup()"),
         )
         assertFalse(
             "LiveLocationCoordinator must not hardcode 45_000L / 60_000L / 40_000L intervals",
@@ -82,10 +99,11 @@ class ContactLocationHistoryAndIntervalTest {
     @Test
     fun liveLocationIntervalLookupAndDerivedTimingsAreValid() {
         assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.DEFAULT)
+        assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(30))
         assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(null))
         assertEquals(LiveLocationInterval.ONE_MIN, LiveLocationInterval.fromSeconds(999))
 
-        val expectedSeconds = listOf(30, 60, 300, 900, 1800)
+        val expectedSeconds = listOf(60, 300, 600, 900, 1800)
         assertEquals(expectedSeconds, LiveLocationInterval.entries.map { it.seconds })
 
         for (entry in LiveLocationInterval.entries) {
@@ -95,6 +113,7 @@ class ContactLocationHistoryAndIntervalTest {
             assertTrue(entry.minBroadcastGapMs >= 20_000L)
             assertTrue(entry.gpsRequestIntervalMs <= entry.millis)
             assertTrue(entry.minBroadcastGapMs <= entry.millis)
+            assertTrue(entry.acquisitionTimeoutMs in 8_000L..15_000L)
         }
     }
 
@@ -159,5 +178,50 @@ class ContactLocationHistoryAndIntervalTest {
             ),
         )
         assertFalse(staticTrack.isActivelyLiveAt(nowMs))
+    }
+
+    @Test
+    fun sharedLocationFixPoolCoalescesConcurrentCallersAndCachesFreshFix() = runBlocking {
+        val clock = AtomicLong(1_000_000L)
+        val pool = SharedLocationFixPool<String>(cacheTtlMs = 20_000L)
+        val fetchCount = AtomicInteger(0)
+
+        // 10 concurrent callers coalesce onto 1 single GNSS fix
+        val concurrentResults = (1..10).map {
+            async {
+                pool.acquire(nowProvider = { clock.get() }) {
+                    val idx = fetchCount.incrementAndGet()
+                    delay(80L)
+                    "fix-$idx"
+                }
+            }
+        }.awaitAll()
+        assertEquals(1, fetchCount.get())
+        assertTrue(concurrentResults.all { it == "fix-1" })
+
+        // Subsequent request within 20s TTL reuses cached fix with 0 new GNSS wakes
+        clock.addAndGet(10_000L)
+        val cachedHit = pool.acquire(nowProvider = { clock.get() }) {
+            fetchCount.incrementAndGet()
+            "fix-unexpected"
+        }
+        assertEquals("fix-1", cachedHit)
+        assertEquals(1, fetchCount.get())
+
+        // After 20s TTL expiry, a fresh fetch runs once; a null failure never poisons subsequent retries
+        clock.addAndGet(15_000L)
+        val failedAttempt = pool.acquire(nowProvider = { clock.get() }) {
+            fetchCount.incrementAndGet()
+            null
+        }
+        assertNull(failedAttempt)
+        assertEquals(2, fetchCount.get())
+
+        val recovered = pool.acquire(nowProvider = { clock.get() }) {
+            fetchCount.incrementAndGet()
+            "fix-3"
+        }
+        assertEquals("fix-3", recovered)
+        assertEquals(3, fetchCount.get())
     }
 }

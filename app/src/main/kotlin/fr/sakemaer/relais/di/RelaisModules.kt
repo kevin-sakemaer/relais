@@ -30,6 +30,7 @@ import fr.sakemaer.relais.features.groups.domain.usecase.GroupsRepository
 import fr.sakemaer.relais.features.groups.domain.usecase.ManageGroupMembersUseCase
 import fr.sakemaer.relais.features.groups.domain.usecase.RespondToGroupInviteUseCase
 import fr.sakemaer.relais.features.location.data.AndroidLocationProvider
+import fr.sakemaer.relais.features.location.data.LiveLocationAlarmScheduler
 import fr.sakemaer.relais.features.location.data.LiveLocationCoordinator
 import fr.sakemaer.relais.features.location.domain.usecase.LiveLocationSessionRepository
 import fr.sakemaer.relais.features.location.domain.usecase.ManageLiveLocationSessionUseCase
@@ -75,9 +76,10 @@ val relaisContactsModule = module {
 
 val relaisLocationModule = module {
     single { AndroidLocationProvider(androidContext()) }
+    single { LiveLocationAlarmScheduler(androidContext()) }
     single<LiveLocationSessionRepository> { RelaisLiveLocationSessionRepository(get()) }
     factory { ManageLiveLocationSessionUseCase(get()) }
-    single { LiveLocationCoordinator(get(), get(), get(), get()) }
+    single { LiveLocationCoordinator(get(), get(), get(), get(), get()) }
 }
 
 val relaisCallsModule = module {

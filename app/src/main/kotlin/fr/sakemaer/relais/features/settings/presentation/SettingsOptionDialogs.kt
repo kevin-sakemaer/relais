@@ -99,9 +99,9 @@ internal fun LiveLocationIntervalSettingsDialog(
 @Composable
 internal fun settingsIntervalLabelFor(interval: LiveLocationInterval): String = stringResource(
     when (interval) {
-        LiveLocationInterval.THIRTY_SEC -> R.string.location_interval_30s
         LiveLocationInterval.ONE_MIN -> R.string.location_interval_1m
         LiveLocationInterval.FIVE_MIN -> R.string.location_interval_5m
+        LiveLocationInterval.TEN_MIN -> R.string.location_interval_10m
         LiveLocationInterval.FIFTEEN_MIN -> R.string.location_interval_15m
         LiveLocationInterval.THIRTY_MIN -> R.string.location_interval_30m
     },

@@ -193,9 +193,9 @@
     <string name="location_stop_live">Arrêter le partage en direct</string>
     <string name="settings_live_location_interval">Fréquence partage de position</string>
     <string name="settings_live_location_interval_sub">Envoyer toutes les %1$s</string>
-    <string name="location_interval_30s">30 s</string>
     <string name="location_interval_1m">1 min</string>
     <string name="location_interval_5m">5 min</string>
+    <string name="location_interval_10m">10 min</string>
     <string name="location_interval_15m">15 min</string>
     <string name="location_interval_30m">30 min</string>
 

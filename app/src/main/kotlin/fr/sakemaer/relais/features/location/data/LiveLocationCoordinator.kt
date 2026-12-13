@@ -1,16 +1,15 @@
 package fr.sakemaer.relais.features.location.data
 
 import android.location.Location
-import android.location.LocationListener
-import android.os.Bundle
-import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationDuration
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
 import fr.sakemaer.relais.features.location.domain.policy.LiveFixFilterState
+import fr.sakemaer.relais.features.location.domain.policy.LiveLocationSchedulePolicy
 import fr.sakemaer.relais.features.location.domain.policy.LocationFixQualityPolicy
 import fr.sakemaer.relais.features.location.domain.policy.LocationProviderKind
 import fr.sakemaer.relais.features.location.domain.usecase.ManageLiveLocationSessionUseCase
+import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.service.RelaisNotificationPresenter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,35 +17,37 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * Coordinates persistent live-location sharing (`15m / 1h / 8h / UNLIMITED`) inside `RelaisNodeService`.
- * Restores active sessions automatically after swipe-kill or device reboot.
+ * Coordinates clock-aligned, single-flight live-location sharing (`15m / 1h / 8h / UNLIMITED`)
+ * inside `RelaisNodeService`. Acquires at most one shared GNSS fix per wall-clock boundary and
+ * shuts down all location listeners between slots to minimize battery drain.
  */
 class LiveLocationCoordinator(
     private val locationProvider: AndroidLocationProvider,
     private val sessionUseCase: ManageLiveLocationSessionUseCase,
     private val notificationPresenter: RelaisNotificationPresenter,
     private val identityDao: IdentityAndSettingsDao,
+    private val alarmScheduler: LiveLocationAlarmScheduler,
 ) {
     private var monitorJob: Job? = null
-    private var listenerRegistered = false
-    private var registeredIntervalMs = 0L
     private var isForegroundUiProvider: () -> Boolean = { false }
     private var telemetrySender: (suspend (LiveLocationSession, LxmfTelemetryCodec.LocationTelemetry) -> Unit)? = null
     private var onForegroundTypeChanged: ((hasActiveLocation: Boolean) -> Unit)? = null
 
-    private val locationListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
-            onNewFix(location)
-        }
-        @Deprecated("Deprecated")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-    }
-
     private var activeScope: CoroutineScope? = null
     private val filterLock = Any()
     private var filterState = LiveFixFilterState()
+    private val sharedFixPool = SharedLocationFixPool<Location>()
+    private val slotMutex = Mutex()
+
+    @Volatile
+    private var lastExecutedSlotMs: Long = 0L
+
+    @Volatile
+    private var scheduledIntervalSeconds: Int = 0
 
     private fun acceptLiveFix(loc: Location, allowInitialPinFallback: Boolean = false): Boolean {
         val sample = with(locationProvider) { loc.toFixSample() }
@@ -98,22 +99,25 @@ class LiveLocationCoordinator(
         isGroup: Boolean,
         duration: LiveLocationDuration,
     ): LiveLocationSession {
+        val now = System.currentTimeMillis()
         val session = sessionUseCase.startSession(
             conversationId = conversationId,
             isGroup = isGroup,
             duration = duration,
-            nowMs = System.currentTimeMillis(),
+            nowMs = now,
         )
         refreshTrackingState()
         activeScope?.launch(Dispatchers.IO) {
-            val loc = locationProvider.fetchFreshLocation(
+            val loc = acquireSharedValidatedFix(
                 timeoutMs = 8_000L,
                 maxAccuracyM = LocationFixQualityPolicy.MAX_PIN_ACCURACY_M,
                 maxAgeMs = LocationFixQualityPolicy.MAX_PIN_FIX_AGE_MS,
+                allowInitialPinFallback = true,
             ) ?: return@launch
-            if (acceptLiveFix(loc, allowInitialPinFallback = true)) {
-                broadcastFixToSession(session, loc, force = true)
-            }
+            val sentAt = System.currentTimeMillis()
+            val snapshot = buildTelemetrySnapshot(loc, sentAt)
+            telemetrySender?.invoke(session, snapshot)
+            sessionUseCase.markSent(session, sentAt)
         }
         return session
     }
@@ -136,10 +140,13 @@ class LiveLocationCoordinator(
         val now = System.currentTimeMillis()
         val sessions = sessionUseCase.activeResumableSessions(now)
         if (sessions.isEmpty()) {
-            unregisterListener()
+            alarmScheduler.cancel()
             monitorJob?.cancel()
             monitorJob = null
+            sharedFixPool.clear()
             resetFilterState()
+            lastExecutedSlotMs = 0L
+            scheduledIntervalSeconds = 0
             notificationPresenter.postLiveLocationNotification(0)
             onForegroundTypeChanged?.invoke(false)
             return
@@ -147,7 +154,9 @@ class LiveLocationCoordinator(
 
         val canRunInBackground = isForegroundUiProvider() || locationProvider.hasBackgroundPermission()
         if (!locationProvider.hasFineOrCoarsePermission() || !canRunInBackground) {
-            unregisterListener()
+            alarmScheduler.cancel()
+            monitorJob?.cancel()
+            monitorJob = null
             notificationPresenter.postLiveLocationPausedNotification()
             onForegroundTypeChanged?.invoke(false)
             return
@@ -156,63 +165,88 @@ class LiveLocationCoordinator(
         onForegroundTypeChanged?.invoke(true)
         notificationPresenter.postLiveLocationNotification(sessions.size)
         val interval = identityDao.getLiveLocationInterval()
-        val intervalChanged = listenerRegistered && registeredIntervalMs != interval.gpsRequestIntervalMs
-        if (!listenerRegistered || intervalChanged) {
-            if (listenerRegistered) unregisterListener()
-            listenerRegistered = locationProvider.registerUpdates(interval.gpsRequestIntervalMs, 25f, locationListener)
-            registeredIntervalMs = if (listenerRegistered) interval.gpsRequestIntervalMs else 0L
-        }
-        if (intervalChanged) {
+        if (scheduledIntervalSeconds != interval.seconds) {
+            scheduledIntervalSeconds = interval.seconds
+            lastExecutedSlotMs = LiveLocationSchedulePolicy.currentSlotMs(now, interval.millis)
             monitorJob?.cancel()
             monitorJob = null
         }
+
         if (monitorJob?.isActive != true) {
             monitorJob = activeScope?.launch(Dispatchers.IO) {
                 while (isActive) {
-                    val active = sessionUseCase.activeResumableSessions(System.currentTimeMillis())
-                    if (active.isEmpty()) {
+                    val loopNow = System.currentTimeMillis()
+                    if (sessionUseCase.activeResumableSessions(loopNow).isEmpty()) {
                         refreshTrackingState()
                         break
                     }
-                    val candidate = locationProvider.lastKnownBestLocation(
-                        maxAccuracyM = LocationFixQualityPolicy.MAX_LIVE_ACCURACY_M,
-                        maxAgeMs = LocationFixQualityPolicy.MAX_LIVE_FIX_AGE_MS,
-                    ) ?: locationProvider.fetchFreshLocation(
-                        timeoutMs = 5_000L,
-                        maxAccuracyM = LocationFixQualityPolicy.MAX_LIVE_ACCURACY_M,
-                        maxAgeMs = LocationFixQualityPolicy.MAX_LIVE_FIX_AGE_MS,
+                    val curInterval = identityDao.getLiveLocationInterval()
+                    val waitMs = LiveLocationSchedulePolicy.delayUntilNextSlotMs(
+                        nowMs = loopNow,
+                        intervalMs = curInterval.millis,
+                        lastExecutedSlotMs = lastExecutedSlotMs,
                     )
-                    if (candidate != null && acceptLiveFix(candidate)) {
-                        for (s in active) broadcastFixToSession(s, candidate, force = false)
+                    if (waitMs > 0L) {
+                        alarmScheduler.scheduleSlotAlarm(LiveLocationSchedulePolicy.nextSlotMs(loopNow, curInterval.millis))
+                        delay(waitMs)
                     }
-                    delay(identityDao.getLiveLocationInterval().millis)
+                    executeSlotIfDue()
                 }
             }
         }
     }
 
-    fun detach() {
-        unregisterListener()
-        monitorJob?.cancel()
-        monitorJob = null
-        resetFilterState()
-        activeScope = null
-    }
-
-    private fun unregisterListener() {
-        if (listenerRegistered) {
-            locationProvider.unregisterUpdates(locationListener)
-            listenerRegistered = false
-        }
-    }
-
-    private fun onNewFix(location: Location) {
-        if (!acceptLiveFix(location)) return
+    fun onSlotAlarmWakeup() {
         val scope = activeScope ?: return
         scope.launch(Dispatchers.IO) {
-            val active = sessionUseCase.activeResumableSessions(System.currentTimeMillis())
-            for (s in active) broadcastFixToSession(s, location, force = false)
+            executeSlotIfDue()
         }
+    }
+
+    private suspend fun executeSlotIfDue() = slotMutex.withLock {
+        val now = System.currentTimeMillis()
+        val active = sessionUseCase.activeResumableSessions(now)
+        if (active.isEmpty()) {
+            refreshTrackingState()
+            return
+        }
+        val canRunInBackground = isForegroundUiProvider() || locationProvider.hasBackgroundPermission()
+        if (!locationProvider.hasFineOrCoarsePermission() || !canRunInBackground) return
+
+        val interval = identityDao.getLiveLocationInterval()
+        val dueSlotMs = LiveLocationSchedulePolicy.resolveDueSlotMs(now, interval.millis, lastExecutedSlotMs) ?: return
+        lastExecutedSlotMs = dueSlotMs
+
+        val dueSessions = active.filter { LiveLocationSchedulePolicy.isSessionDueForSlot(it.lastSentMs, dueSlotMs) }
+        if (dueSessions.isNotEmpty()) {
+            alarmScheduler.withWakeLock(interval.acquisitionTimeoutMs + 8_000L) {
+                val candidate = acquireSharedValidatedFix(
+                    timeoutMs = interval.acquisitionTimeoutMs,
+                    maxAccuracyM = LocationFixQualityPolicy.MAX_LIVE_ACCURACY_M,
+                    maxAgeMs = LocationFixQualityPolicy.MAX_LIVE_FIX_AGE_MS,
+                    allowInitialPinFallback = false,
+                )
+                if (candidate != null) {
+                    val snapshot = buildTelemetrySnapshot(candidate, System.currentTimeMillis())
+                    for (session in dueSessions) {
+                        telemetrySender?.invoke(session, snapshot)
+                        sessionUseCase.markSent(session, dueSlotMs)
+                    }
+                }
+            }
+        }
+        alarmScheduler.scheduleSlotAlarm(LiveLocationSchedulePolicy.nextSlotMs(System.currentTimeMillis(), interval.millis))
+    }
+
+    fun detach() {
+        alarmScheduler.cancel()
+        monitorJob?.cancel()
+        monitorJob = null
+        sharedFixPool.clear()
+        resetFilterState()
+        lastExecutedSlotMs = 0L
+        scheduledIntervalSeconds = 0
+        activeScope = null
     }
 
     fun sendImmediateFixIfSharing(conversationId: String) {
@@ -221,41 +255,48 @@ class LiveLocationCoordinator(
         scope.launch(Dispatchers.IO) {
             val session = sessionUseCase.activeResumableSessions(System.currentTimeMillis())
                 .firstOrNull { it.conversationId.equals(cleanId, ignoreCase = true) } ?: return@launch
-            val loc = locationProvider.lastKnownBestLocation(
-                maxAccuracyM = LocationFixQualityPolicy.MAX_LIVE_ACCURACY_M,
-                maxAgeMs = LocationFixQualityPolicy.MAX_LIVE_FIX_AGE_MS,
-            ) ?: locationProvider.fetchFreshLocation(
+            val loc = acquireSharedValidatedFix(
                 timeoutMs = 5_000L,
                 maxAccuracyM = LocationFixQualityPolicy.MAX_PIN_ACCURACY_M,
                 maxAgeMs = LocationFixQualityPolicy.MAX_PIN_FIX_AGE_MS,
+                allowInitialPinFallback = true,
             ) ?: return@launch
-            if (acceptLiveFix(loc, allowInitialPinFallback = true)) {
-                broadcastFixToSession(session, loc, force = true)
-            }
+            val sentAt = System.currentTimeMillis()
+            val snapshot = buildTelemetrySnapshot(loc, sentAt)
+            telemetrySender?.invoke(session, snapshot)
+            sessionUseCase.markSent(session, sentAt)
         }
     }
 
-    private suspend fun broadcastFixToSession(
-        session: LiveLocationSession,
-        loc: Location,
-        force: Boolean,
-    ) {
-        val now = System.currentTimeMillis()
-        val minGapMs = identityDao.getLiveLocationInterval().minBroadcastGapMs
-        if (!force && now - session.lastSentMs < minGapMs) return
+    private suspend fun acquireSharedValidatedFix(
+        timeoutMs: Long,
+        maxAccuracyM: Double,
+        maxAgeMs: Long,
+        allowInitialPinFallback: Boolean,
+    ): Location? = sharedFixPool.acquire {
+        val candidate = locationProvider.lastKnownBestLocation(
+            maxAccuracyM = LocationFixQualityPolicy.FAST_ACCEPT_ACCURACY_M,
+            maxAgeMs = LiveLocationSchedulePolicy.SHARED_FIX_CACHE_TTL_MS,
+        ) ?: locationProvider.fetchFreshLocation(
+            timeoutMs = timeoutMs,
+            maxAccuracyM = maxAccuracyM,
+            maxAgeMs = maxAgeMs,
+        ) ?: return@acquire null
+        if (acceptLiveFix(candidate, allowInitialPinFallback = allowInitialPinFallback)) candidate else null
+    }
+
+    private fun buildTelemetrySnapshot(loc: Location, nowMs: Long): LxmfTelemetryCodec.LocationTelemetry {
         val (battPct, battChg) = locationProvider.readBatteryStatus()
-        val tel = LxmfTelemetryCodec.LocationTelemetry(
+        return LxmfTelemetryCodec.LocationTelemetry(
             latitude = loc.latitude,
             longitude = loc.longitude,
             altitudeM = loc.altitude,
             speedMps = loc.speed.toDouble(),
             bearingDeg = loc.bearing.toDouble(),
             accuracyM = loc.accuracy.toDouble(),
-            fixTimestampSec = (loc.time.takeIf { it > 0L } ?: now) / 1000L,
+            fixTimestampSec = (loc.time.takeIf { it > 0L } ?: nowMs) / 1000L,
             batteryPercent = battPct,
             batteryCharging = battChg,
         )
-        telemetrySender?.invoke(session, tel)
-        sessionUseCase.markSent(session, now)
     }
 }

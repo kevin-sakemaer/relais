@@ -124,12 +124,14 @@ class AndroidLocationProvider(context: Context) {
                     if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                         lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, listener, looper)
                     }
+                    var fusedRegistered = false
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                         lm.isProviderEnabled(LocationManager.FUSED_PROVIDER)
                     ) {
                         lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1_000L, 0f, listener, looper)
+                        fusedRegistered = true
                     }
-                    if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    if (!fusedRegistered && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                         lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 1_000L, 0f, listener, looper)
                     }
                 }

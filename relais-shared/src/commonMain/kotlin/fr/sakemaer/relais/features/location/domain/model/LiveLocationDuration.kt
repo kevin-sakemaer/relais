@@ -29,15 +29,16 @@ data class LiveLocationSession(
 }
 
 enum class LiveLocationInterval(val seconds: Int) {
-    THIRTY_SEC(30),
     ONE_MIN(60),
     FIVE_MIN(300),
+    TEN_MIN(600),
     FIFTEEN_MIN(900),
     THIRTY_MIN(1800);
 
     val millis: Long get() = seconds * 1000L
     val gpsRequestIntervalMs: Long get() = (millis * 3L / 4L).coerceAtLeast(15_000L)
     val minBroadcastGapMs: Long get() = (millis * 4L / 5L).coerceAtLeast(20_000L)
+    val acquisitionTimeoutMs: Long get() = if (seconds <= 60) 8_000L else 15_000L
 
     companion object {
         val DEFAULT = ONE_MIN
