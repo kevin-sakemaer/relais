@@ -162,6 +162,7 @@ class RelaisMessagingQueryRepository(
     }
 
     override suspend fun deleteMessage(messageHash: String) = withContext(Dispatchers.IO) {
+        outboundGateway.cancelOutboundUpload(messageHash)
         val deletedPath = messagesDao.deleteMessage(messageHash)
         if (deletedPath != null) {
             db.vault.attachments.deleteFile(deletedPath)

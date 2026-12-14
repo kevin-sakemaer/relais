@@ -85,4 +85,12 @@ internal object RelaisOutboundRecovery {
         }
         return recovered
     }
+
+    fun markUploadCancelled(messagesDao: MessagesAndQueueDao, messageHash: String) {
+        messagesDao.removeQueueItemsForMessage(messageHash)
+        val cur = messagesDao.getMessage(messageHash)?.deliveryState
+        if (cur == null || cur == DeliveryState.SENDING || cur == DeliveryState.QUEUED_WAITING_ONLINE) {
+            messagesDao.updateDeliveryState(messageHash, DeliveryState.FAILED)
+        }
+    }
 }

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ fun MessageActionsSheet(
     myDestHash: String,
     reactions: List<MessageReactionModel>,
     onToggleReaction: (emoji: String, currentlyMine: Boolean) -> Unit,
+    onRetry: (() -> Unit)? = null,
     onReply: () -> Unit,
     onCopy: () -> Unit,
     onSave: (() -> Unit)?,
@@ -67,6 +69,14 @@ fun MessageActionsSheet(
                 SharedSectionDivider()
             }
             val rowMod = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            if (onRetry != null) {
+                SharedActionRow(
+                    headlineContent = { Text(stringResource(R.string.action_retry)) },
+                    leadingContent = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                    onClick = { onDismiss(); onRetry() },
+                    modifier = rowMod,
+                )
+            }
             SharedActionRow(
                 headlineContent = { Text(stringResource(R.string.action_reply)) },
                 leadingContent = { Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null) },

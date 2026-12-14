@@ -44,5 +44,6 @@ data class DesktopUiState(
     val lightboxMessage: SharedMessage? = null,
     val playingMessageHash: String? = null,
     val isRecordingVoice: Boolean = false,
+    val uploadProgressByMessage: Map<String, Float?> = emptyMap(),
     val toastMessage: String? = null,
 )

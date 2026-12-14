@@ -2,10 +2,14 @@ package fr.sakemaer.relais.reticulum.rns
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.MinimalMsgPack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -23,6 +27,7 @@ class RnsResourceSender(
     private val completion = CompletableDeferred<Boolean>()
     private val firstRequestReceived = CompletableDeferred<Unit>()
     private val lastActivityMs = AtomicLong(System.currentTimeMillis())
+    private val cancelled = AtomicBoolean(false)
 
     val encryptedStream: ByteArray
     val parts: List<ByteArray>
@@ -137,7 +142,8 @@ class RnsResourceSender(
             when (ctx) {
                 RnsConstants.CONTEXT_RESOURCE_REQ -> handleRequest(data)
                 RnsConstants.CONTEXT_RESOURCE_PRF -> handleProof(data)
-                RnsConstants.CONTEXT_RESOURCE_RCL -> completion.complete(false)
+                RnsConstants.CONTEXT_RESOURCE_RCL,
+                RnsConstants.CONTEXT_RESOURCE_ICL -> completion.complete(false)
                 else -> previousHandler?.invoke(ctx, data)
             }
         }
@@ -205,6 +211,13 @@ class RnsResourceSender(
                 withTimeoutOrNull(slice) { completion.await() }
             }
             return completion.await()
+        } catch (ce: CancellationException) {
+            cancelled.set(true)
+            completion.complete(false)
+            withContext(NonCancellable) {
+                if (link.state == RnsLink.State.ACTIVE) runCatching { link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_ICL, resourceHash) }
+            }
+            throw ce
         } finally {
             activeOnProgress = null
             link.onResourcePacket = previousHandler
@@ -213,7 +226,7 @@ class RnsResourceSender(
     }
 
     private suspend fun handleRequest(plaintext: ByteArray) {
-        if (completion.isCompleted || plaintext.size < 1 + 32) return
+        if (cancelled.get() || completion.isCompleted || plaintext.size < 1 + 32) return
         val flag = plaintext[0].toInt() and 0xFF
         val hashmapIsEmpty = flag == RnsResourceConstants.HASHMAP_IS_EMPTY
         val wantsMoreHashmap = flag == RnsResourceConstants.HASHMAP_IS_EXHAUSTED || hashmapIsEmpty
@@ -252,7 +265,7 @@ class RnsResourceSender(
 
         var sentInBatch = 0
         for (idx in indices) {
-            if (completion.isCompleted || link.state != RnsLink.State.ACTIVE) return
+            if (cancelled.get() || completion.isCompleted || link.state != RnsLink.State.ACTIVE) return
             if (link.sendRaw(RnsConstants.CONTEXT_RESOURCE, parts[idx])) {
                 markPartSent(idx)
             }

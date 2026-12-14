@@ -39,6 +39,7 @@
     <string name="action_add_contact">Ajouter</string>
     <string name="action_added">Dans vos contacts</string>
     <string name="action_cancel">Annuler</string>
+    <string name="action_cancel_upload">Annuler l\'envoi</string>
     <string name="action_save">Enregistrer</string>
     <string name="action_download">Télécharger</string>
     <string name="action_continue">Continuer</string>

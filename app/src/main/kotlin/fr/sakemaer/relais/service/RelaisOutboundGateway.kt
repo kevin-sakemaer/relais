@@ -282,6 +282,18 @@ class RelaisOutboundGateway(
         )
     }
 
+    fun cancelOutboundUpload(messageHash: String) = dispatcher.cancelOutboundUpload(messageHash)
+
+    fun retryFailedMessage(messageHash: String) {
+        val existing = messagesDao.getMessage(messageHash) ?: return
+        if (!existing.outgoing || existing.deliveryState != DeliveryState.FAILED) return
+        if (SelfNoteConversation.isSelfNote(existing.conversationId)) return
+        dispatcher.prepareRetry(messageHash)
+        messagesDao.removeQueueItemsForMessage(messageHash)
+        messagesDao.updateDeliveryState(messageHash, DeliveryState.SENDING)
+        dispatchAsync(existing.copy(deliveryState = DeliveryState.SENDING))
+    }
+
     private fun createLocalMessage(
         conversationId: String,
         isGroup: Boolean,
