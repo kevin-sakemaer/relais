@@ -35,7 +35,8 @@ internal object RnsLinkHandshakeCoordinator {
             }
         }
 
-        val payload = RnsLinkWireCodec.buildLinkRequestPayload(link.currentX25519Pair.publicKey, edPub, link.mtu)
+        val requestedMtu = link.transport.resolvePreferredLinkMtu(link.destinationHash, link.currentAttachedInterfaceId)
+        val payload = RnsLinkWireCodec.buildLinkRequestPayload(link.currentX25519Pair.publicKey, edPub, requestedMtu)
         val pkt = RnsPacket(
             headerType = RnsConstants.HEADER_1,
             propagationType = RnsConstants.PROPAGATION_BROADCAST,
@@ -74,10 +75,10 @@ internal object RnsLinkHandshakeCoordinator {
             interfaceId = interfaceId,
             preferDirectLocal = link.transport.isDirectLocalInterface(interfaceId),
         )
+        val ifaceMaxMtu = link.transport.interfaceHwMtu(interfaceId).coerceIn(RnsConstants.MTU, RnsConstants.MAX_LINK_MTU)
+        val confirmedMtu = RnsLinkWireCodec.decodeSignalling(signalling)?.first ?: RnsConstants.MTU
         val rtt = link.activateInitiatorFromProof(derived, peerId, interfaceId)
-        RnsLinkWireCodec.decodeSignalling(signalling)?.let { (confirmedMtu, _) ->
-            link.updateNegotiatedMtu(confirmedMtu)
-        }
+        link.updateNegotiatedMtu(minOf(confirmedMtu, ifaceMaxMtu))
         link.sendEncrypted(RnsConstants.CONTEXT_LRRTT, MinimalMsgPack.pack(rtt), preferredIface = interfaceId)
         link.startInitiatorKeepaliveLoop()
         link.notifyEstablishedFromHandshake()
@@ -93,8 +94,9 @@ internal object RnsLinkHandshakeCoordinator {
         if (data.size < 64) return
         val initEphXPub = data.copyOfRange(0, 32)
         val rawSignalling = if (data.size >= 67) data.copyOfRange(64, 67) else ByteArray(0)
+        val ifaceMaxMtu = link.transport.interfaceHwMtu(interfaceId).coerceIn(RnsConstants.MTU, RnsConstants.MAX_LINK_MTU)
         val signalling = RnsLinkWireCodec.decodeSignalling(rawSignalling)?.let { (reqMtu, reqMode) ->
-            val confirmedMtu = reqMtu.coerceIn(RnsConstants.MTU, RnsConstants.MAX_LINK_MTU)
+            val confirmedMtu = reqMtu.coerceIn(RnsConstants.MTU, ifaceMaxMtu)
             link.updateNegotiatedMtu(confirmedMtu)
             RnsLinkWireCodec.encodeSignallingBytes(confirmedMtu, reqMode)
         } ?: ByteArray(0)

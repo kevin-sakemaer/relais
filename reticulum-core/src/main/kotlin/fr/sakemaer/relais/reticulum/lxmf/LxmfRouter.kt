@@ -213,7 +213,7 @@ class LxmfRouter(
                 try {
                     log("Direct link -> ${msgHashHex.take(8)} (${packed.fullBytes.size}B)")
                     val established = link.establish(timeoutMs = establishTimeoutMs)
-                    log("Direct link established=$established")
+                    log("Direct link established=$established mtu=${link.mtu} sdu=${link.resourceSdu}")
                     if (established) {
                         val sentDirect = if (packed.fullBytes.size <= 380) {
                             LxmfLinkInlineSender.sendAndAwaitProof(transport, link, packed.fullBytes, establishTimeoutMs, onProgress = onProgress)

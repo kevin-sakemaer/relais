@@ -51,6 +51,8 @@ class RnsLink private constructor(
         private set
     @Volatile var mtu: Int = RnsConstants.MTU
         private set
+    val mdu: Int get() = ((mtu - RnsConstants.IFAC_MIN_SIZE - RnsConstants.HEADER_MINSIZE - RnsToken.IV_BYTES - RnsToken.HMAC_BYTES) / 16) * 16 - 1
+    val resourceSdu: Int get() = (mtu - RnsConstants.HEADER_MAXSIZE - RnsConstants.IFAC_MIN_SIZE).coerceIn(32, RnsConstants.MAX_LINK_MTU - RnsConstants.HEADER_MAXSIZE - RnsConstants.IFAC_MIN_SIZE)
     @Volatile internal var currentAttachedInterfaceId: String? = preferredInterfaceId
         private set
 
@@ -385,7 +387,7 @@ class RnsLink private constructor(
             )
             if (requestPacket.data.size >= 67) {
                 RnsLinkWireCodec.decodeSignalling(requestPacket.data.copyOfRange(64, 67))?.let { (reqMtu, _) ->
-                    link.updateNegotiatedMtu(reqMtu)
+                    link.updateNegotiatedMtu(minOf(reqMtu, transport.interfaceHwMtu(interfaceId)))
                 }
             }
             onBeforeSendProof(link)

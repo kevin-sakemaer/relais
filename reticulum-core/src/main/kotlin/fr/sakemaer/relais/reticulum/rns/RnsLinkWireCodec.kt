@@ -29,6 +29,20 @@ internal object RnsLinkWireCodec {
         return mtu to mode
     }
 
+    fun clampLinkRequestMtu(packet: RnsPacket, maxMtu: Int): RnsPacket {
+        if (packet.packetType != RnsConstants.PKT_LINKREQUEST ||
+            packet.data.size != RnsConstants.LINK_ECPUBSIZE + RnsConstants.LINK_SIGNAL_BYTES
+        ) return packet
+        val (reqMtu, reqMode) = decodeSignalling(
+            packet.data.copyOfRange(RnsConstants.LINK_ECPUBSIZE, packet.data.size),
+        ) ?: return packet
+        val targetMtu = maxMtu.coerceAtLeast(RnsConstants.MTU)
+        if (reqMtu <= targetMtu) return packet
+        val updated = packet.data.copyOf()
+        System.arraycopy(encodeSignallingBytes(targetMtu, reqMode), 0, updated, RnsConstants.LINK_ECPUBSIZE, RnsConstants.LINK_SIGNAL_BYTES)
+        return packet.copy(data = updated)
+    }
+
     fun buildLinkRequestPayload(
         x25519Pub: ByteArray,
         ed25519Pub: ByteArray,

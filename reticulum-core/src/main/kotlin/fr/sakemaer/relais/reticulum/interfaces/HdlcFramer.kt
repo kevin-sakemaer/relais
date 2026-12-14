@@ -12,19 +12,20 @@ object HdlcFramer {
     const val ESC_MASK = 0x20
 
     fun frame(payload: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream(payload.size + 16)
-        out.write(FLAG)
+        val out = ByteArray(payload.size * 2 + 2)
+        var pos = 0
+        out[pos++] = FLAG.toByte()
         for (b in payload) {
             val v = b.toInt() and 0xFF
             if (v == FLAG || v == ESC) {
-                out.write(ESC)
-                out.write(v xor ESC_MASK)
+                out[pos++] = ESC.toByte()
+                out[pos++] = (v xor ESC_MASK).toByte()
             } else {
-                out.write(v)
+                out[pos++] = v.toByte()
             }
         }
-        out.write(FLAG)
-        return out.toByteArray()
+        out[pos++] = FLAG.toByte()
+        return if (pos == out.size) out else out.copyOf(pos)
     }
 
     class StreamDecoder(

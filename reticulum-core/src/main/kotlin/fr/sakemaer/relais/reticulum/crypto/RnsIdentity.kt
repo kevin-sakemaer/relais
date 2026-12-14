@@ -3,6 +3,7 @@ package fr.sakemaer.relais.reticulum.crypto
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.core.crypto.X25519Curve
 import java.nio.ByteBuffer
+import java.security.PublicKey
 import java.security.SecureRandom
 
 /**
@@ -23,6 +24,9 @@ class RnsIdentity private constructor(
         System.arraycopy(ed25519Public32, 0, this, 32, 32)
     }
 
+    @Volatile private var cachedSigner: Ed25519.PreparedSigner? = null
+    @Volatile private var cachedJcaPubKey: PublicKey? = null
+
     val identityHash: ByteArray = RelaisCryptoPrimitives.sha256(publicKey).copyOfRange(0, HASH_BYTES)
     val hexHash: String = RelaisCryptoPrimitives.toHexLower(identityHash)
     val hasPrivateKey: Boolean get() = x25519Private32 != null && ed25519Seed32 != null
@@ -36,18 +40,26 @@ class RnsIdentity private constructor(
         }
     }
 
-    fun sign(data: ByteArray): ByteArray {
+    private fun getOrCreateSigner(): Ed25519.PreparedSigner {
+        cachedSigner?.let { return it }
         val seed = ed25519Seed32 ?: error("Cannot sign without private key")
-        return Ed25519.sign(seed, data)
+        return Ed25519.prepareSigner(seed).also { cachedSigner = it }
     }
 
-    fun signParts(vararg parts: ByteArray): ByteArray {
-        val seed = ed25519Seed32 ?: error("Cannot sign without private key")
-        return Ed25519.signParts(seed, *parts)
-    }
+    fun sign(data: ByteArray): ByteArray = getOrCreateSigner().sign(data)
 
-    fun verify(data: ByteArray, signature64: ByteArray): Boolean =
-        Ed25519.verify(ed25519Public32, data, signature64)
+    fun signParts(vararg parts: ByteArray): ByteArray = getOrCreateSigner().sign(*parts)
+
+    fun verify(data: ByteArray, signature64: ByteArray): Boolean {
+        if (!Ed25519.isCanonicalS(signature64)) return false
+        val pub = cachedJcaPubKey ?: if (Ed25519JcaAccelerator.isAvailable) {
+            Ed25519JcaAccelerator.createPublicKey(ed25519Public32)?.also { cachedJcaPubKey = it }
+        } else null
+        if (pub != null) {
+            Ed25519JcaAccelerator.verify(pub, signature64, data)?.let { return it }
+        }
+        return Ed25519.verify(ed25519Public32, data, signature64)
+    }
 
     /**
      * Encrypts [plaintext] for this identity (or [ratchetPublic32] if supplied) using an ephemeral X25519 key:
@@ -151,6 +163,8 @@ class RnsIdentity private constructor(
     }
 
     fun wipe() {
+        cachedSigner?.wipe()
+        cachedSigner = null
         RelaisCryptoPrimitives.wipeBytes(x25519Private32)
         RelaisCryptoPrimitives.wipeBytes(ed25519Seed32)
     }
