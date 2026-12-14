@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.1",
+            date = "2026-12-14",
+            title = SharedLocalizedText(
+                en = "macOS Microphone Permission & In-App License Notice",
+                fr = "Permission microphone macOS & notice de licence",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added NSMicrophoneUsageDescription to the macOS desktop app bundle so macOS allows microphone access for encrypted voice notes and LXST voice calls.",
+                    fr = "Ajout de NSMicrophoneUsageDescription au paquet macOS afin que macOS autorise l'accès au microphone pour les notes vocales chiffrées et les appels vocaux LXST.",
+                ),
+                SharedLocalizedText(
+                    en = "Refined the LXST (0.6.2) telephony wire-interoperability notice displayed in Settings -> Open-source licenses.",
+                    fr = "Précision de la mention d'interopérabilité filaire LXST (0.6.2) affichée dans Paramètres -> Licences open source.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.0",
             date = "2026-12-14",
             title = SharedLocalizedText(

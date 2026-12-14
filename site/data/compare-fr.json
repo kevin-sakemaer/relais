@@ -123,7 +123,7 @@
         { "criterion": "Sauvegardes chiffrées", "relais": { "tone": "yes", "badge": "Fichier local PBKDF2", "detail": "Export manuel .relaisbackup chiffré, sans envoi vers un cloud tiers." }, "other": { "tone": "partial", "badge": "Optionnel en E2EE", "detail": "Les sauvegardes iCloud/Google Drive nécessitent d'activer le chiffrement E2EE (OPAQUE/HSM)." } },
         { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne en Wi-Fi local, et sur Android via Bluetooth Mesh ou pilote LoRa RNode expérimental (non testé matériel)." }, "other": { "tone": "no", "badge": "Internet indispensable", "detail": "Impossible d'envoyer un message sans accès aux serveurs Meta." } },
         { "criterion": "Ouverture du code source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et pile Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "no", "badge": "Propriétaire fermé", "detail": "Applications clientes et serveurs WhatsApp entièrement fermés." } },
-        { "criterion": "Systèmes supportés", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Android 8.0+, Linux, macOS, Windows. Pas d'app iOS pour le moment." }, "other": { "tone": "yes", "badge": "Tous OS + iOS", "detail": "Android, iOS, Windows, macOS et WhatsApp Web." } }
+        { "criterion": "Systèmes supportés", "relais": { "tone": "partial", "badge": "Android, Linux + PC exp.", "detail": "Testé sur Android 8.0+ et Linux ; builds CI expérimentales non signées pour macOS et Windows. Pas d'app iOS pour le moment." }, "other": { "tone": "yes", "badge": "Tous OS + iOS", "detail": "Android, iOS, Windows, macOS et WhatsApp Web." } }
       ],
       "competitor_strengths": [
         "Chiffrement de bout en bout par défaut via le protocole Signal sur messages, groupes et appels vidéo.",
@@ -140,7 +140,7 @@
       "faq_items": [
         { "q": "Le chiffrement du contenu sur WhatsApp est-il inférieur à Relais ?", "a": "Non. WhatsApp utilise le protocole Signal (X3DH et Double Ratchet), dont la rotation par message est plus poussée que Reticulum. La différence porte sur l'identité par téléphone, les métadonnées Meta, le code fermé et l'usage hors-ligne." },
         { "q": "Meta peut-il lire les messages WhatsApp ?", "a": "Selon le livre blanc WhatsApp, les messages personnels et groupes sont chiffrés de bout en bout, tandis que Meta traite les métadonnées d'acheminement (numéros, appareils, IP, horaires)." },
-        { "q": "Puis-je remplacer WhatsApp avec des contacts sur iPhone ?", "a": "Pas encore directement : Relais tourne aujourd'hui sur Android, Linux, macOS et Windows sans version iOS." }
+        { "q": "Puis-je remplacer WhatsApp avec des contacts sur iPhone ?", "a": "Pas encore directement : Relais tourne aujourd'hui sur Android et Linux (avec builds expérimentales macOS et Windows) sans version iOS." }
       ],
       "sources": [
         { "label": "WhatsApp Security Whitepaper", "publisher": "WhatsApp / Meta", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
@@ -292,7 +292,7 @@
         { "criterion": "Identité & Réseau", "relais": { "tone": "yes", "badge": "Clés souveraines", "detail": "Sans SIM, sans opérateur ni numéro de téléphone." }, "other": { "tone": "no", "badge": "SIM + IMS opérateur", "detail": "Identité liée au numéro mobile authentifié par SIM (3GPP AKA) et serveurs opérateurs/éditeurs." } },
         { "criterion": "Métadonnées d'acheminement", "relais": { "tone": "yes", "badge": "Réduites & auto-hébergées", "detail": "Aucun annuaire télécom ; relais privés sous votre contrôle." }, "other": { "tone": "no", "badge": "Visibles côté réseau", "detail": "Numéros, horaires, tailles et IP d'accès restent visibles aux serveurs RCS/IMS." } },
         { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne sans Internet sur Wi-Fi local, Bluetooth Android et pilote LoRa RNode expérimental." }, "other": { "tone": "no", "badge": "Serveurs IP requis", "detail": "Exige des données mobiles ou un Wi-Fi relié aux serveurs RCS." } },
-        { "criterion": "Usage ordinateur autonome", "relais": { "tone": "yes", "badge": "Linux, macOS, Windows", "detail": "Applications desktop autonomes, sans dépendre du téléphone." }, "other": { "tone": "partial", "badge": "Relié au mobile", "detail": "Passe par l'appairage avec le téléphone (Google Messages Web ou Continuité Apple)." } },
+        { "criterion": "Usage ordinateur autonome", "relais": { "tone": "yes", "badge": "Linux (+ macOS/Win exp.)", "detail": "Application desktop autonome testée sous Linux, avec builds CI expérimentales non signées pour macOS et Windows." }, "other": { "tone": "partial", "badge": "Relié au mobile", "detail": "Passe par l'appairage avec le téléphone (Google Messages Web ou Continuité Apple)." } },
         { "criterion": "Intégration native mobile", "relais": { "tone": "no", "badge": "App à installer", "detail": "Nécessite Relais (ou un client compatible Reticulum) des deux côtés." }, "other": { "tone": "yes", "badge": "Messages natif", "detail": "Intégré directement dans Google Messages sur Android et Messages depuis iOS 18." } }
       ],
       "competitor_strengths": [
@@ -302,7 +302,7 @@
       ],
       "relais_strengths": [
         "Aucun repli silencieux vers du SMS non chiffré : le niveau de protection ne varie pas selon l'opérateur.",
-        "Autonome sur PC Linux, macOS, Windows et tablettes Wi-Fi sans carte SIM ni téléphone relié.",
+        "Autonome sur PC Linux (avec builds expérimentales macOS/Windows) et tablettes Wi-Fi sans carte SIM ni téléphone relié.",
         "Fonctionne en réseau local et hors-réseau via Wi-Fi direct, Bluetooth Android et pilote expérimental LoRa RNode."
       ],
       "when_other": "Utilisez RCS avec vos contacts qui restent exclusivement dans l'application Messages native liée à leur numéro mobile.",

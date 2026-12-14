@@ -123,7 +123,7 @@
         { "criterion": "Encrypted Backups", "relais": { "tone": "yes", "badge": "Local PBKDF2 + GCM", "detail": "User-exported .relaisbackup file; zero automatic third-party cloud uploads." }, "other": { "tone": "partial", "badge": "Opt-in E2EE", "detail": "Cloud backups on iCloud/Google Drive require enabling E2EE backups (OPAQUE/HSM)." } },
         { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Works locally over Wi-Fi subnet, and on Android over BLE Mesh or experimental LoRa RNode (untested on HW)." }, "other": { "tone": "no", "badge": "Internet required", "detail": "Cannot deliver messages when Internet access to Meta servers is unavailable." } },
         { "criterion": "Source Code Transparency", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Public Kotlin source code for app, protocol stack, and tests on GitHub." }, "other": { "tone": "no", "badge": "Proprietary", "detail": "Both WhatsApp client apps and server backends are closed source." } },
-        { "criterion": "Supported Platforms", "relais": { "tone": "partial", "badge": "Android + 3 PC OS", "detail": "Android 8.0+, Linux, macOS, Windows. No iOS client yet." }, "other": { "tone": "yes", "badge": "All major OS + iOS", "detail": "Android, iOS, Windows, macOS, and WhatsApp Web." } }
+        { "criterion": "Supported Platforms", "relais": { "tone": "partial", "badge": "Android, Linux + exp. PC", "detail": "Tested on Android 8.0+ and Linux; experimental unsigned CI builds for macOS & Windows. No iOS client yet." }, "other": { "tone": "yes", "badge": "All major OS + iOS", "detail": "Android, iOS, Windows, macOS, and WhatsApp Web." } }
       ],
       "competitor_strengths": [
         "Built-in Signal Protocol end-to-end encryption across all chats, groups, and video calls.",
@@ -140,7 +140,7 @@
       "faq_items": [
         { "q": "Is WhatsApp content encryption weaker than Relais?", "a": "No. WhatsApp uses the Signal Protocol (X3DH and Double Ratchet), which offers stronger per-message key rotation than Reticulum. The main differences are identity (phone number vs local key), metadata control, closed vs open source, and offline mesh capability." },
         { "q": "Does Meta read WhatsApp message content?", "a": "According to the WhatsApp Security Whitepaper, personal 1:1 and group chat content is encrypted end-to-end, while Meta processes account, device, IP, and delivery metadata needed to operate its servers." },
-        { "q": "Can I switch entirely from WhatsApp to Relais with iPhone friends?", "a": "Not directly today because Relais currently supports Android, Linux, macOS, and Windows without an iOS app yet." }
+        { "q": "Can I switch entirely from WhatsApp to Relais with iPhone friends?", "a": "Not directly today because Relais currently supports Android and Linux (plus experimental macOS and Windows builds) without an iOS app yet." }
       ],
       "sources": [
         { "label": "WhatsApp Security Whitepaper", "publisher": "WhatsApp / Meta", "url": "https://www.whatsapp.com/security/WhatsApp-Security-Whitepaper.pdf" },
@@ -292,7 +292,7 @@
         { "criterion": "Identity & Network Anchor", "relais": { "tone": "yes", "badge": "Self-sovereign keys", "detail": "Zero SIM, carrier, or phone number required." }, "other": { "tone": "no", "badge": "SIM + Carrier IMS", "detail": "Identity stays tied to a mobile number verified by 3GPP SIM/AKA and carrier/Google/Apple hubs." } },
         { "criterion": "Routing & Contact Metadata", "relais": { "tone": "yes", "badge": "Minimal & self-hostable", "detail": "No central telco directory; optional private family or team relays." }, "other": { "tone": "no", "badge": "Carrier & hub visible", "detail": "Phone numbers, timestamps, message sizes, and IPs remain visible to RCS/IMS routing servers." } },
         { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Functions without Internet across Wi-Fi LAN, Android BLE Mesh, and experimental LoRa RNode." }, "other": { "tone": "no", "badge": "IP / Carrier required", "detail": "Requires cellular data or Wi-Fi connected to carrier/RCS backend servers." } },
-        { "criterion": "Native Desktop Support", "relais": { "tone": "yes", "badge": "Linux, macOS, Windows", "detail": "Standalone native desktop apps work independently from your phone." }, "other": { "tone": "partial", "badge": "Phone-linked", "detail": "Tied to mobile device/web pairing (Google Messages web or Apple ecosystem Continuity)." } },
+        { "criterion": "Native Desktop Support", "relais": { "tone": "yes", "badge": "Linux (+ exp. macOS/Win)", "detail": "Standalone native desktop app tested on Linux, with experimental unsigned macOS & Windows builds." }, "other": { "tone": "partial", "badge": "Phone-linked", "detail": "Tied to mobile device/web pairing (Google Messages web or Apple ecosystem Continuity)." } },
         { "criterion": "Built-in OS Reach", "relais": { "tone": "no", "badge": "App install needed", "detail": "Needs Relais (or compatible Reticulum client) on both sides." }, "other": { "tone": "yes", "badge": "Default Messages app", "detail": "Built directly into Google Messages on Android and Apple Messages since iOS 18." } }
       ],
       "competitor_strengths": [
@@ -302,7 +302,7 @@
       ],
       "relais_strengths": [
         "Zero silent downgrade to unencrypted SMS: privacy guarantees stay uniform regardless of carrier or OS.",
-        "Works on tablets and native Linux, macOS, and Windows desktops without a SIM card or phone tethered nearby.",
+        "Works on tablets and standalone Linux desktops (plus experimental macOS and Windows builds) without a SIM card or phone tethered nearby.",
         "Operates locally and off-grid via Wi-Fi LAN, Android Bluetooth Mesh, and experimental LoRa RNode drivers."
       ],
       "when_other": "Use RCS when texting everyday contacts who only use their phone's built-in Messages app and accept carrier phone-number identity.",
