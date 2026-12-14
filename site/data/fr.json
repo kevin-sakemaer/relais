@@ -28,7 +28,7 @@
   "footer_home": "Accueil",
   "footer_compare_all": "Vue d'ensemble & Tableau",
   "footer_tagline": "Messagerie privée et appels vocaux libres sur Android, Linux, macOS et Windows.",
-  "footer_attribution": "Basé sur le réseau ouvert Reticulum avec Jetpack Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
+  "footer_attribution": "Sous licence Reticulum License (Kevin Segaud). Basé sur le réseau ouvert Reticulum (Mark Qvist) avec Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
   "footer_releases": "Versions",
   "footer_issues": "Signaler un bug",
   "footer_switch_lang": "English version",
@@ -54,7 +54,7 @@
     "canonical": "https://relais.sakemaer.fr/fr/",
     "alt_canonical": "https://relais.sakemaer.fr/",
     "alt_href": "/",
-    "eyebrow": "Libre & Open Source · Android, Linux, macOS, Windows · v{VERSION}",
+    "eyebrow": "Développement v{VERSION} · Reticulum License · Android, Linux, macOS, Windows",
     "h1_prefix": "La messagerie privée qui fonctionne ",
     "h1_accent": "même sans Internet.",
     "sub": "Envoyez des messages, notes vocales, photos et appels vocaux clairs à vos proches sur Android, Linux, macOS et Windows. Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
@@ -96,8 +96,8 @@
         "span": "span-6",
         "badge": "Hors-ligne",
         "title": "Restez joignable même quand Internet coupe",
-        "body": "Avec Internet, Relais passe par des relais communautaires ou votre propre serveur. Sans Internet, vos appareils communiquent sur un Wi-Fi local, et les téléphones Android peuvent passer par Bluetooth ou radio LoRa.",
-        "chips": ["Relais Internet", "Wi-Fi local", "Bluetooth Android", "Radio LoRa"]
+        "body": "Avec Internet, Relais passe par des relais communautaires ou votre propre serveur. Sans Internet, vos appareils communiquent sur un Wi-Fi local, et Android gère le Bluetooth LE ainsi qu'un pilote expérimental LoRa RNode USB/BT (non testé sur matériel physique).",
+        "chips": ["Relais Internet", "Wi-Fi local", "Bluetooth Android", "LoRa RNode expérimental"]
       },
       {
         "span": "span-4",
@@ -144,7 +144,7 @@
       {
         "os": "android",
         "name": "Android",
-        "desc": "APK signé pour smartphones et tablettes Android 8.0+, avec Bluetooth mesh et radio LoRa USB/BT.",
+        "desc": "APK signé pour smartphones et tablettes Android 8.0+, avec Bluetooth LE mesh et pilote LoRa RNode expérimental (USB/BT).",
         "primary_label": "Télécharger l'APK",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-android.apk",
         "secondary_label": "Toutes les builds Android",
@@ -190,7 +190,7 @@
       },
       {
         "q": "Relais fonctionne-t-il sans connexion Internet ?",
-        "a": "Oui. Sur un même Wi-Fi ou partage de connexion, les appareils se trouvent automatiquement sans Internet. Sur Android, Relais peut aussi relayer des messages en Bluetooth LE ou via une radio LoRa RNode."
+        "a": "Oui. Sur un même Wi-Fi ou partage de connexion, les appareils se trouvent automatiquement sans Internet. Sur Android, Relais peut aussi relayer des messages en Bluetooth LE et inclut un pilote KISS LoRa RNode expérimental (non testé sur matériel physique)."
       },
       {
         "q": "Des inconnus peuvent-ils m'envoyer des messages ou m'appeler ?",
@@ -213,7 +213,7 @@
 
   "how_it_works": {
     "title": "Fonctionnement technique : Reticulum, Chiffrement & Limites",
-    "description": "Architecture technique vérifiée de Relais : routage Reticulum, clés X25519/Ed25519, chiffrement AES, coffre local BLKVAULT1 et limites réelles.",
+    "description": "Architecture technique vérifiée de Relais : routage Reticulum, clés X25519/Ed25519, chiffrement AES, coffre local RELVAULT1 et limites réelles.",
     "canonical": "https://relais.sakemaer.fr/fr/fonctionnement/",
     "alt_canonical": "https://relais.sakemaer.fr/how-it-works/",
     "alt_href": "/how-it-works/",
@@ -246,16 +246,16 @@
         "badge": "Couche 3 : Stockage local",
         "title": "Coffre AES-256-GCM en blocs et sauvegardes PBKDF2",
         "items": [
-          "<strong>Coffre SQLite &amp; médias :</strong> Les champs sensibles et pièces jointes utilisent des flux <code>BLKVAULT1</code> par blocs de 64 Ko chiffrés en <strong>AES-256-GCM</strong> (IV 12 octets, tag 128 bits) résistant à la troncature. Les photos sortantes suppriment les métadonnées EXIF.",
+          "<strong>Coffre SQLite &amp; médias :</strong> Les champs sensibles et pièces jointes utilisent des flux <code>RELVAULT1</code> par blocs de 64 Ko chiffrés en <strong>AES-256-GCM</strong> (IV 12 octets, tag 128 bits) résistant à la troncature (les anciens fichiers <code>BLKVAULT1</code> restent lisibles et migrent automatiquement). Les photos sortantes suppriment les métadonnées EXIF.",
           "<strong>Protection de la clé maître :</strong> Stockée dans <strong>Android Keystore</strong> (StrongBox si disponible), <strong>Secret Service</strong> sous Linux (<code>secret-tool</code>), <strong>Trousseau macOS</strong> ou <strong>Windows DPAPI</strong> (fichier 0600 en environnement sans session graphique).",
-          "<strong>Sauvegarde portable (.relaisbackup) :</strong> Format <code>RELBAK1</code> utilisant <strong>PBKDF2-HMAC-SHA256 (600 000 itérations)</strong> et un sel aléatoire de 16 octets pour protéger le flux <code>BLKVAULT1</code>."
+          "<strong>Sauvegarde portable (.relaisbackup) :</strong> Format <code>RELBAK1</code> utilisant <strong>PBKDF2-HMAC-SHA256 (600 000 itérations)</strong> et un sel aléatoire de 16 octets pour protéger le flux <code>RELVAULT1</code> (rétrocompatible avec les anciennes sauvegardes <code>BLKVAULT1</code>)."
         ]
       },
       {
         "badge": "Couche 4 : Protocoles",
-        "title": "Interopérabilité LXMF, Relais privés & IFAC",
+        "title": "Interopérabilité RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2",
         "items": [
-          "<strong>Compatibilité ouverte :</strong> Implémente Reticulum, LXMF 1.3.2, LXST et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x41</code>, fiches contact <code>0x42</code>, capacités <code>0x43</code>, position explicite <code>0x44</code>, écriture <code>0x46</code>) sont ignorées sans erreur par les autres clients.",
+          "<strong>Compatibilité ouverte :</strong> Implémente RNS 1.6.2, LXMF 1.3.2, la signalisation Kotlin indépendante lxst.telephony (interop filaire LXST 0.6.2) et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x5201</code>, fiches contact <code>0x5202</code>, capacités <code>0x5203</code>, position explicite <code>0x5204</code>, retrait de réaction <code>0x5205</code>, écriture <code>0x5206</code>) sont ignorées sans erreur par les autres clients.",
           "<strong>Nœuds de propagation :</strong> Stockage différé chiffré pour joindre un contact hors-ligne, avec sélection automatique du nœud le plus proche ou manuel, et bascule automatique après 2 échecs de synchro.",
           "<strong>Isolation IFAC :</strong> Les liens TCP supportent les codes d'accès d'interface (dérivés via SHA-256 et HKDF-SHA256) afin de réserver un relais privé à votre famille ou équipe."
         ]
@@ -274,15 +274,15 @@
     "mesh_transports": [
       { "id": "lan", "label": "Wi-Fi LAN", "range": "Sous-réseau local", "bitrate": "10+ Mbps", "offline": "Android & Ordinateur", "desc": "Découverte multicast UDP (AutoInterface) entre téléphones et ordinateurs sur un même Wi-Fi ou point d'accès, sans Internet." },
       { "id": "ble", "label": "BLE Mesh", "range": "10 à 80 m", "bitrate": "Dizaines de kbps", "offline": "Android uniquement", "desc": "Fragmentation directe GATT en Bluetooth Low Energy entre appareils Android proches lorsque le Wi-Fi et la 4G disparaissent." },
-      { "id": "lora", "label": "LoRa RNode", "range": "2 à 20+ km", "bitrate": "1 à 12 kbps", "offline": "Android (USB/BT)", "desc": "Trames KISS matérielles via USB-OTG ou Bluetooth série vers un émetteur LoRa RNode externe longue portée." },
+      { "id": "lora", "label": "LoRa RNode (Expérimental)", "range": "2 à 20+ km (théorique)", "bitrate": "1 à 12 kbps", "offline": "Android (USB/BT, non testé matériel)", "desc": "Pilote KISS expérimental via USB-OTG ou Bluetooth série vers un émetteur LoRa RNode externe. Conforme à la spec série RNode, mais non encore testé sur matériel physique." },
       { "id": "tcp", "label": "TCP + IFAC", "range": "Mondial", "bitrate": "Haut débit", "offline": "Android & Ordinateur", "desc": "Liens TCP HDLC vers les nœuds communautaires ou un serveur rnsd privé isolé par clé cryptographique IFAC." },
       { "id": "prop", "label": "Propagation", "range": "Différé chiffré", "bitrate": "Synchro auto", "offline": "Android & Ordinateur", "desc": "Nœuds LXMF store-and-forward conservant les enveloppes chiffrées avec preuves PoW et bascule automatique en cas de panne." }
     ],
     "limits_title": "Périmètre réel et limites actuelles",
     "limits_sub": "La transparence technique impose de préciser ce que Relais ne fait pas aujourd'hui :",
     "limits_items": [
-      "<strong>Systèmes supportés :</strong> Relais tourne sur Android 8.0+, Linux, macOS et Windows. Il n'existe pas encore d'application iPhone ou iPad.",
-      "<strong>Transports radio matériels :</strong> Les pilotes Bluetooth LE mesh et LoRa RNode sont présents sur Android uniquement. La version ordinateur utilise le Wi-Fi local, les relais TCP/IFAC et les nœuds de propagation.",
+      "<strong>Statut pré-1.0 &amp; audit de sécurité :</strong> Relais est un logiciel en développement actif (v0.x.x) développé par Kevin Segaud (avec assistance IA déclarée) sous Reticulum License. Les frontières critiques imposent 100 % de couverture unitaire et une validation d'interopérabilité live contre RNS 1.6.2, LXMF 1.3.2 et LXST 0.6.2, mais le projet n'a pas encore subi d'audit cryptographique externe indépendant.",
+      "<strong>Systèmes &amp; matériels radio :</strong> Relais tourne sur Android 8.0+, Linux, macOS et Windows (pas encore d'iOS). Les tests réels sont menés principalement avec Sideband en Wi-Fi LAN, BLE et relais TCP/IFAC ; les pilotes LoRa RNode USB/BT sous Android sont expérimentaux et non testés sur matériel physique.",
       "<strong>Choix cryptographiques face à Signal :</strong> Reticulum utilise des courbes classiques X25519 + Ed25519 et des clés éphémères par lien avec ratchets optionnels, adaptées aux paquets radio étroits. Il n'intègre pas de KEM post-quantique (Signal PQXDH) ni de Double Ratchet par message.",
       "<strong>Métadonnées sur relais Internet :</strong> Les paquets Reticulum ne contiennent pas d'adresse source et aucun annuaire central n'existe. Toutefois, en TCP sur Internet, le relais auquel vous vous connectez voit votre adresse IP source sauf passage par un relais auto-hébergé, le réseau local/radio ou un VPN/Tor.",
       "<strong>Taille des groupes :</strong> Les groupes chiffrent les messages vers chaque membre pour des échanges privés ou d'équipe, et ne visent pas les canaux publics à cent mille abonnés."
@@ -292,19 +292,19 @@
     "faq_items": [
       {
         "q": "Pourquoi utiliser AES-256-CBC + HMAC-SHA256 sur le réseau mais AES-256-GCM en local ?",
-        "a": "Le format réseau suit strictement le standard Reticulum pour rester interopérable avec Sideband, Columba, lxmd et Python RNS, tandis que le coffre local BLKVAULT1 chiffre chaque bloc de 64 Ko en AES-256-GCM."
+        "a": "Les paquets envoyés sur le réseau doivent respecter exactement le standard Reticulum (AES-256-CBC + HMAC-SHA256) pour interopérer avec Sideband, Columba, lxmd et Python RNS. En revanche, les pièces jointes locales et sauvegardes .relaisbackup ne sont lues que par Relais et utilisent donc AES-256-GCM par blocs authentifiés de 64 Ko (format RELVAULT1)."
       },
       {
         "q": "Que protège un fichier de sauvegarde .relaisbackup en cas de vol ?",
-        "a": "Le format RELBAK1 dérive une clé 256 bits depuis votre phrase secrète avec 600 000 itérations de PBKDF2-HMAC-SHA256 et un sel aléatoire de 16 octets avant d'encapsuler les données dans un flux BLKVAULT1."
+        "a": "Le format RELBAK1 dérive une clé 256 bits depuis votre phrase secrète avec 600 000 itérations de PBKDF2-HMAC-SHA256 et un sel aléatoire de 16 octets avant d'encapsuler les données dans un flux RELVAULT1 en AES-256-GCM."
       },
       {
         "q": "À quoi servent les stamps Proof-of-Work LXMF ?",
         "a": "Relais prend en charge les stamps Reticulum 1.6.x / LXMF 1.3.x afin de limiter le spam sur les nœuds de propagation publics et les demandes de liens."
       },
       {
-        "q": "Puis-je auditer l'implémentation cryptographique ?",
-        "a": "Oui. L'ensemble des primitives réside dans les modules relais-core et reticulum-core sur GitHub, couverts à 100 % sur leurs frontières critiques."
+        "q": "Relais a-t-il fait l'objet d'un audit de sécurité indépendant ?",
+        "a": "Pas encore. Même si les modules centraux (relais-core et reticulum-core) imposent 100 % de couverture sur leurs domaines et une validation automatisée contre Python RNS/LXMF/LXST, Relais est en développement pré-1.0 sans audit cryptographique tiers à ce jour."
       }
     ],
     "sources_title": "Sources techniques de référence",

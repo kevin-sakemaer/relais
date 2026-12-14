@@ -21,12 +21,12 @@
 3. **Flatpak**:
    Manifest at `packaging/linux/flatpak/fr.sakemaer.relais.yml` (`org.freedesktop.Platform//24.08`).
 
-## macOS (`.dmg` — build on macOS)
+## macOS (`.dmg` - build on macOS)
 ```bash
 ./gradlew :desktop:packageDmg
 ```
 
-## Windows (`.msi` — build on Windows with WiX)
+## Windows (`.msi` - build on Windows with WiX)
 ```bash
 .\gradlew.bat :desktop:packageMsi
 ```

@@ -1,6 +1,6 @@
 # Relais Screenshots Gallery
 
-Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and Android Mobile — in both Dark and Light themes.
+Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and Android Mobile in both Dark and Light themes.
 
 *(All screenshots use anonymized demo identities and synthetic addresses.)*
 
@@ -8,11 +8,11 @@ Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and An
 
 ## Desktop & Tablet (3/4-Pane Split Layout)
 
-### Encrypted Messaging & Contact Inspector — Dark Theme
-![Relais Desktop Messaging — Dark Theme](desktop-messaging-dark.png)
+### Encrypted Messaging & Contact Inspector (Dark Theme)
+![Relais Desktop Messaging - Dark Theme](desktop-messaging-dark.png)
 
-### Encrypted Messaging & Contact Inspector — Light Theme
-![Relais Desktop Messaging — Light Theme](desktop-messaging-light.png)
+### Encrypted Messaging & Contact Inspector (Light Theme)
+![Relais Desktop Messaging - Light Theme](desktop-messaging-light.png)
 
 ### Encrypted Voice Calls
 ![Relais Desktop Voice Calls](desktop-calls.png)
