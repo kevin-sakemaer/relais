@@ -2,7 +2,7 @@
   <img src="packaging/icons/relais.svg" alt="Relais Logo" width="76">
   <h1>Relais</h1>
   <p>
-    <strong>Private messaging, voice calls, and location sharing — no phone number, no account, no central server.</strong>
+    <strong>Private messaging, voice calls, and location sharing - no phone number, no account, no central server.</strong>
   </p>
   <p>
     <a href="https://relais.sakemaer.fr/">Official Website (EN)</a> ·
@@ -14,7 +14,7 @@
 
 ---
 
-Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice calls across **Android, Linux, macOS, and Windows** — **with or without Internet access**.
+Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice calls across **Android, Linux, macOS, and Windows** - **with or without Internet access**.
 
 Behind a clean, familiar everyday interface, Relais runs on the decentralized **Reticulum** network: at home over local Wi-Fi, nearby over Bluetooth, across miles with a small LoRa radio, or globally over public or self-hosted relays.
 
@@ -22,16 +22,16 @@ Behind a clean, familiar everyday interface, Relais runs on the decentralized **
 
 ## Quick Preview
 
-![Relais Desktop — 4-Pane Workspace (Dark Theme)](docs/screenshots/desktop-messaging-dark.png)
+![Relais Desktop - 4-Pane Workspace (Dark Theme)](docs/screenshots/desktop-messaging-dark.png)
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-chats-dark.png" alt="Relais Mobile — Chats List" width="260"><br>
+      <img src="docs/screenshots/mobile-chats-dark.png" alt="Relais Mobile - Chats List" width="260"><br>
       <sub>Direct chats, groups &amp; encrypted <em>Note to Self</em></sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-conversation-light.png" alt="Relais Mobile — Conversation Thread" width="260"><br>
+      <img src="docs/screenshots/mobile-conversation-light.png" alt="Relais Mobile - Conversation Thread" width="260"><br>
       <sub>Encrypted chat thread with read receipts</sub>
     </td>
   </tr>
@@ -43,8 +43,8 @@ Behind a clean, familiar everyday interface, Relais runs on the decentralized **
 
 ## What You Can Do with Relais
 
-- **Chat privately or in groups**: text messages, quoted replies, emoji reactions, read receipts, live typing indicators, photos, videos, files, and voice notes — plus a local encrypted **Note to Self** space that never leaves your device.
-- **Stay connected with or without Internet**: automatically routes across **local Wi-Fi**, nearby **Bluetooth**, long-range **LoRa radio** (USB or Bluetooth), and **Internet** community or private relays.
+- **Chat privately or in groups**: text messages, quoted replies, emoji reactions, read receipts, live typing indicators, photos, videos, files, and voice notes, plus a local encrypted **Note to Self** space that never leaves your device.
+- **Stay connected with or without Internet**: automatically routes across **local Wi-Fi**, nearby **Bluetooth**, **Internet** community or private relays, and experimental **LoRa radio** (USB-OTG or Bluetooth SPP, untested on physical LoRa hardware).
 - **Make encrypted voice calls**: standard live calls or **Walkie-Talkie (Push-to-Talk)** mode designed for radio and low-bandwidth links.
 - **Share your location on a map**: send a one-time map pin or enable temporary/continuous live sharing with battery telemetry on the built-in map.
 - **Closed privacy by default**: no sign-up, no phone number, no central directory; unknown senders and callers are blocked unless you choose otherwise.
@@ -68,12 +68,27 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 
 ## Learn More
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — Module breakdown, cryptography stack, Reticulum / LXMF / LXST protocols, and CI/CD pipelines.
-- **[CONTRIBUTING.md](CONTRIBUTING.md)** — Prerequisites, building Android/Desktop, running tests, engineering rules, and Pull Request workflow.
-- **[packaging/README.md](packaging/README.md)** — Detailed Desktop packaging guide (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).
+- **[ARCHITECTURE.md](ARCHITECTURE.md)**: Module breakdown, cryptography stack, Reticulum `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` protocols, and CI/CD pipelines.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)**: Prerequisites, building Android/Desktop, running tests, engineering rules, and Pull Request workflow.
+- **[packaging/README.md](packaging/README.md)**: Detailed Desktop packaging guide (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).
 
 ---
 
+## Project Status & Security
+
+- **Pre-1.0 development (`v0.x.x`)**: Relais is under active development. Wire protocol alignment or local database migrations may require updating paired devices (for example, `v0.4.0` moves Relais LXMF extension fields to `0x5201..0x5206` to match LXMF `1.3.2`).
+- **No independent third-party security audit yet**: Cryptography, key management, and transport implementations have automated 100% unit test coverage gates on core domain/crypto boundaries and live interop verification against upstream `rns==1.6.2`, `lxmf==1.3.2`, and `lxst==0.6.2`, but have **not** undergone a formal external cryptographic audit.
+- **Experimental LoRa RNode support**: The Android USB-OTG and Bluetooth RNode KISS drivers follow the RNode serial framing specification, but are **experimental and untested on physical LoRa hardware**.
+
+## Development & Provenance
+
+- **Author & maintainer**: Developed by **Kevin Segaud**, with AI-assisted coding workflows documented in [AGENTS.md](AGENTS.md).
+- **Protocol conformance**: `:reticulum-core` implements **RNS `1.6.2`**, **LXMF `1.3.2`**, and wire-interoperable **`lxst.telephony` (`LXST 0.6.2`)** from the authoritative **PyPI / `rngit`** releases, verified offline via PyPI-generated golden vectors and live over TCP against unmodified upstream Python nodes (`rns==1.6.2`, `lxmf==1.3.2`, `lxst==0.6.2`).
+- **Real-device testing**: Daily hardware interoperability testing on Android and Linux is performed primarily against **Sideband** and `rnsd` over Wi-Fi LAN, BLE, and TCP/IFAC (excluding physical LoRa hardware).
+
 ## Licenses & Attributions
 
-Relais builds on open-source software and protocols including **Reticulum / LXMF / LXST** (Mark Qvist), **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings → Open-source licenses**.
+Relais is licensed under the **[Reticulum License](LICENSE)** (`Copyright (c) 2026 Kevin Segaud`), incorporating protocol attributions and third-party dependency notices in **[NOTICE](NOTICE)**:
+- **Reticulum Network Stack (`RNS 1.6.2`) & LXMF (`1.3.2`)**: **Mark Qvist** (`unsigned.io`, `Copyright (c) 2016-2026 Mark Qvist`, Reticulum License).
+- **LXST (`0.6.2`) wire-protocol reference**: Independent Kotlin `lxst.telephony` wire interoperability (`:reticulum-core`). Mark Qvist's official Python LXST package is separately licensed under `CC BY-NC-ND 4.0` and is **not** bundled or derived in Relais.
+- **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Open-source licenses**.

@@ -48,7 +48,7 @@
       {
         "criterion": "Fonctionne sans Internet",
         "cells": [
-          { "tone": "yes", "badge": "Oui", "detail": "Wi-Fi, BLE, LoRa" },
+          { "tone": "yes", "badge": "Oui", "detail": "Wi-Fi, BLE, LoRa (exp.)" },
           { "tone": "no", "badge": "Non", "detail": "Internet requis" },
           { "tone": "no", "badge": "Non", "detail": "Internet requis" },
           { "tone": "no", "badge": "Non", "detail": "Internet requis" },
@@ -90,7 +90,7 @@
         ]
       }
     ],
-    "matrix_note": "Précision : le maillage Bluetooth LE et la radio LoRa RNode (USB/BT) sont disponibles sur Android ; la version ordinateur gère le Wi-Fi local, les relais TCP/IFAC et les nœuds de propagation.",
+    "matrix_note": "Précision : le maillage Bluetooth LE et les pilotes LoRa RNode expérimentaux (USB/BT, non encore testés sur matériel physique) sont disponibles sur Android ; la version ordinateur gère le Wi-Fi local, les relais TCP/IFAC et les nœuds de propagation.",
     "cards_title": "Comparatifs détaillés par service",
     "read_more": "Voir le comparatif",
     "sources_title": "Documents de référence utilisés pour ces comparatifs",
@@ -121,7 +121,7 @@
         { "criterion": "Forward Secrecy", "relais": { "tone": "partial", "badge": "Par lien + Ratchets", "detail": "Clés éphémères X25519 par lien plus ratchets optionnels par contact." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Renouvellement automatique de clé à chaque message (X3DH + Double Ratchet)." } },
         { "criterion": "Métadonnées & Serveurs", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Aucun annuaire central. En Wi-Fi local ou radio, aucune IP Internet exposée ; relais rnsd/lxmd privés possibles." }, "other": { "tone": "no", "badge": "Serveurs centraux Meta", "detail": "Meta achemine tout le trafic et collecte numéro, appareil, IP et graphe de contacts." } },
         { "criterion": "Sauvegardes chiffrées", "relais": { "tone": "yes", "badge": "Fichier local PBKDF2", "detail": "Export manuel .relaisbackup chiffré, sans envoi vers un cloud tiers." }, "other": { "tone": "partial", "badge": "Optionnel en E2EE", "detail": "Les sauvegardes iCloud/Google Drive nécessitent d'activer le chiffrement E2EE (OPAQUE/HSM)." } },
-        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne en Wi-Fi local, et sur Android via Bluetooth Mesh ou radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet indispensable", "detail": "Impossible d'envoyer un message sans accès aux serveurs Meta." } },
+        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne en Wi-Fi local, et sur Android via Bluetooth Mesh ou pilote LoRa RNode expérimental (non testé matériel)." }, "other": { "tone": "no", "badge": "Internet indispensable", "detail": "Impossible d'envoyer un message sans accès aux serveurs Meta." } },
         { "criterion": "Ouverture du code source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et pile Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "no", "badge": "Propriétaire fermé", "detail": "Applications clientes et serveurs WhatsApp entièrement fermés." } },
         { "criterion": "Systèmes supportés", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Android 8.0+, Linux, macOS, Windows. Pas d'app iOS pour le moment." }, "other": { "tone": "yes", "badge": "Tous OS + iOS", "detail": "Android, iOS, Windows, macOS et WhatsApp Web." } }
       ],
@@ -132,7 +132,7 @@
       ],
       "relais_strengths": [
         "Zéro numéro de téléphone, carte SIM ou compte d'entreprise demandé.",
-        "Continue de fonctionner sans Internet via Wi-Fi local, Bluetooth Android ou radio LoRa.",
+        "Continue de fonctionner sans Internet via Wi-Fi local, Bluetooth Android ou pilote expérimental LoRa RNode.",
         "Code entièrement ouvert avec possibilité d'héberger son propre relais familial privé."
       ],
       "when_other": "Gardez WhatsApp pour joindre facilement vos proches équipés d'iPhone ou passer des appels vidéo classiques sur Internet.",
@@ -164,8 +164,8 @@
         { "criterion": "Confidentialité persistante", "relais": { "tone": "partial", "badge": "Par lien + Ratchets", "detail": "Clés éphémères X25519 par lien et ratchets optionnels par contact." }, "other": { "tone": "yes", "badge": "Double Ratchet", "detail": "Clé unique éphémère par message avec auto-guérison après compromission." } },
         { "criterion": "Protection des métadonnées", "relais": { "tone": "yes", "badge": "Pas d'annuaire central", "detail": "Zéro serveur en local/radio ; relais rnsd/lxmd privés auto-hébergeables." }, "other": { "tone": "yes", "badge": "Sealed Sender + SGX", "detail": "Sealed Sender cache l'expéditeur au serveur ; découverte par enclaves SGX." } },
         { "criterion": "Architecture & Fédération", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Relais publics ou privés isolés par IFAC, plus liens directs P2P." }, "other": { "tone": "no", "badge": "Opérateur unique", "detail": "Serveur AGPLv3 ouvert mais clients officiels reliés uniquement aux serveurs Signal." } },
-        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Sans Internet en Wi-Fi local, et sur Android en Bluetooth Mesh ou radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet requis", "detail": "Tout message et appel transite par les serveurs Signal sur Internet." } },
-        { "criterion": "Licences Open Source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et cœur Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3", "detail": "Clients et serveur ouverts, audités de façon indépendante." } },
+        { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Sans Internet en Wi-Fi local, et sur Android en Bluetooth Mesh ou pilote LoRa RNode expérimental (non testé matériel)." }, "other": { "tone": "no", "badge": "Internet requis", "detail": "Tout message et appel transite par les serveurs Signal sur Internet." } },
+        { "criterion": "Licences Open Source", "relais": { "tone": "partial", "badge": "Reticulum License (sans audit tiers encore)", "detail": "Code client et cœur RNS/LXMF sous Reticulum License ; pré-1.0 sans audit externe indépendant pour le moment." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3 (audité)", "detail": "Clients et serveur ouverts, audités de façon indépendante." } },
         { "criterion": "Plateformes & Appels", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Appels audio FDX/PTT ; pas encore d'iOS ni d'appels vidéo." }, "other": { "tone": "yes", "badge": "iOS, Android, PC", "detail": "Support iPhone natif et appels audio/vidéo de groupe chiffrés." } }
       ],
       "competitor_strengths": [
@@ -175,7 +175,7 @@
       ],
       "relais_strengths": [
         "Zéro numéro de téléphone même à l'inscription : aucun lien SIM ou opérateur.",
-        "Reste opérationnel quand Internet coupe, sur Wi-Fi local, Bluetooth Android ou radio LoRa.",
+        "Reste opérationnel quand Internet coupe, sur Wi-Fi local, Bluetooth Android ou pilote LoRa RNode expérimental.",
         "Permet d'héberger son propre relais privé chiffré par IFAC sans dépendre d'un serveur unique."
       ],
       "when_other": "Choisissez Signal pour vos échanges quotidiens sur Internet avec iPhone et Android lorsque la sécurité PQXDH et Sealed Sender priment.",
@@ -209,7 +209,7 @@
         { "criterion": "Protocole cryptographique", "relais": { "tone": "yes", "badge": "Standard Reticulum", "detail": "X25519, Ed25519, HKDF-SHA256, AES-256-CBC et HMAC-SHA256." }, "other": { "tone": "partial", "badge": "MTProto 2.0", "detail": "Protocole maison ; Secret Chats en Diffie-Hellman et AES 256 bits." } },
         { "criterion": "Historique multi-appareils", "relais": { "tone": "partial", "badge": "Sauvegarde manuelle", "detail": "Export chiffré .relaisbackup protégé par phrase secrète." }, "other": { "tone": "yes", "badge": "Synchro cloud directe", "detail": "Les Cloud Chats se synchronisent immédiatement entre mobile, PC et navigateur." } },
         { "criterion": "Transparence serveur", "relais": { "tone": "yes", "badge": "Ouvert & auto-hébergé", "detail": "Pas de serveur central propriétaire ; relais IFAC hébergeables partout." }, "other": { "tone": "no", "badge": "Serveurs fermés", "detail": "Client Desktop ouvert, mais code serveur Telegram entièrement fermé." } },
-        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne en Wi-Fi local, Bluetooth Mesh Android et radio LoRa RNode." }, "other": { "tone": "no", "badge": "Internet obligatoire", "detail": "Dépend entièrement des serveurs cloud Telegram." } },
+        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne en Wi-Fi local, Bluetooth Mesh Android et pilote LoRa RNode expérimental sans Internet." }, "other": { "tone": "no", "badge": "Internet obligatoire", "detail": "Dépend entièrement des serveurs cloud Telegram." } },
         { "criterion": "Échelle communautaire", "relais": { "tone": "partial", "badge": "Privé & petites équipes", "detail": "Conçu pour proches, groupes privés et nœuds NomadNet." }, "other": { "tone": "yes", "badge": "Jusqu'à 200 000", "detail": "Canaux publics massifs, supergroupes et écosystème de bots." } }
       ],
       "competitor_strengths": [
@@ -220,7 +220,7 @@
       "relais_strengths": [
         "Chiffrement de bout en bout systématique pour les échanges privés comme pour les groupes.",
         "Aucune base cloud conservant votre historique ni code serveur fermé.",
-        "Continue de fonctionner hors-réseau en Wi-Fi local, Bluetooth Android ou LoRa."
+        "Continue de fonctionner hors-réseau en Wi-Fi local, Bluetooth Android ou pilote expérimental LoRa RNode."
       ],
       "when_other": "Utilisez Telegram pour suivre des communautés publiques, grands canaux ou bots lorsque l'accès cloud compte plus que le chiffrement de bout en bout.",
       "when_relais": "Utilisez Relais pour des discussions privées et groupes fermés où aucun serveur ne doit pouvoir déchiffrer vos messages.",
@@ -249,7 +249,7 @@
         { "criterion": "Chiffrement de bout en bout", "relais": { "tone": "yes", "badge": "E2EE permanent", "detail": "Messages, médias, positions et appels vocaux chiffrés de bout en bout." }, "other": { "tone": "no", "badge": "Aucun (en clair SMSC)", "detail": "La norme SMS ne prévoit pas d'E2EE : les textes passent en clair sur les SMSC opérateurs." } },
         { "criterion": "Signalisation & Risques SIM", "relais": { "tone": "yes", "badge": "Sans SIM ni numéro", "detail": "Identité par clés locales à l'abri du SIM-swap et des détournements SS7." }, "other": { "tone": "no", "badge": "Exposé SS7 / SIM-swap", "detail": "Le NIST SP 800-63B classe le SMS comme canal restreint face aux failles SS7/Diameter et SIM-swap." } },
         { "criterion": "Coût & Dépendance forfait", "relais": { "tone": "yes", "badge": "Gratuit, sans SIM", "detail": "Aucun abonnement mobile, hors-forfait ni coût d'itinérance." }, "other": { "tone": "no", "badge": "Forfait opérateur actif", "detail": "Exige une carte SIM active ; les SMS internationaux ou en roaming peuvent être facturés." } },
-        { "criterion": "Fonctionnement hors-couverture", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Passe sans antenne mobile via Wi-Fi local ou Bluetooth/LoRa sur Android." }, "other": { "tone": "no", "badge": "Antenne GSM requise", "detail": "Inutilisable en zone blanche ou lors d'une panne réseau opérateur." } },
+        { "criterion": "Fonctionnement hors-couverture", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Passe sans antenne mobile via Wi-Fi local ou Bluetooth / LoRa expérimental sur Android." }, "other": { "tone": "no", "badge": "Antenne GSM requise", "detail": "Inutilisable en zone blanche ou lors d'une panne réseau opérateur." } },
         { "criterion": "Médias & Appels", "relais": { "tone": "yes", "badge": "Photos, fichiers, Opus", "detail": "Photos sans EXIF, pièces jointes, notes vocales, cartes et appels vocaux chiffrés." }, "other": { "tone": "no", "badge": "Texte 160 caractères", "detail": "Texte court uniquement (ou MMS non chiffrés et compressés)." } },
         { "criterion": "Protection contre le spam", "relais": { "tone": "yes", "badge": "Fermé par défaut", "detail": "Seuls vos contacts approuvés peuvent vous écrire ou vous appeler." }, "other": { "tone": "no", "badge": "Numéro ouvert", "detail": "Tout expéditeur connaissant ou composant le numéro peut envoyer du phishing." } },
         { "criterion": "Joignabilité sans app", "relais": { "tone": "no", "badge": "App requise", "detail": "Vos contacts doivent utiliser Relais ou un client compatible (Sideband, Columba, MeshChat)." }, "other": { "tone": "yes", "badge": "Universel d'origine", "detail": "Préinstallé sur chaque téléphone, même basique, sans téléchargement." } }
@@ -261,7 +261,7 @@
       "relais_strengths": [
         "Remplace le texte en clair par un chiffrement de bout en bout systématique pour écrits, fichiers et appels.",
         "Fonctionne sans carte SIM, sur tablette Wi-Fi ou ordinateur, sans frais internationaux.",
-        "Permet de communiquer en zone blanche grâce au Wi-Fi direct ou aux liaisons Android BLE/LoRa."
+        "Permet de communiquer en zone blanche grâce au Wi-Fi direct ou aux liaisons Android BLE (et LoRa RNode expérimental)."
       ],
       "when_other": "Gardez le SMS uniquement en secours pour contacter quelqu'un qui n'a qu'un numéro classique sur réseau cellulaire.",
       "when_relais": "Utilisez Relais pour vos échanges privés, vos appareils sans SIM, vos déplacements à l'étranger et les zones sans réseau mobile.",
@@ -291,7 +291,7 @@
         { "criterion": "Repli en cas d'incompatibilité", "relais": { "tone": "yes", "badge": "Jamais en clair", "detail": "Les messages chiffrés patientent sur les nœuds de propagation." }, "other": { "tone": "no", "badge": "Bascule SMS possible", "detail": "Si un interlocuteur ou opérateur ne suit pas, le fil bascule vers du SMS/MMS non chiffré." } },
         { "criterion": "Identité & Réseau", "relais": { "tone": "yes", "badge": "Clés souveraines", "detail": "Sans SIM, sans opérateur ni numéro de téléphone." }, "other": { "tone": "no", "badge": "SIM + IMS opérateur", "detail": "Identité liée au numéro mobile authentifié par SIM (3GPP AKA) et serveurs opérateurs/éditeurs." } },
         { "criterion": "Métadonnées d'acheminement", "relais": { "tone": "yes", "badge": "Réduites & auto-hébergées", "detail": "Aucun annuaire télécom ; relais privés sous votre contrôle." }, "other": { "tone": "no", "badge": "Visibles côté réseau", "detail": "Numéros, horaires, tailles et IP d'accès restent visibles aux serveurs RCS/IMS." } },
-        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa", "detail": "Fonctionne sans Internet sur Wi-Fi local, Bluetooth Android et LoRa RNode." }, "other": { "tone": "no", "badge": "Serveurs IP requis", "detail": "Exige des données mobiles ou un Wi-Fi relié aux serveurs RCS." } },
+        { "criterion": "Mode hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne sans Internet sur Wi-Fi local, Bluetooth Android et pilote LoRa RNode expérimental." }, "other": { "tone": "no", "badge": "Serveurs IP requis", "detail": "Exige des données mobiles ou un Wi-Fi relié aux serveurs RCS." } },
         { "criterion": "Usage ordinateur autonome", "relais": { "tone": "yes", "badge": "Linux, macOS, Windows", "detail": "Applications desktop autonomes, sans dépendre du téléphone." }, "other": { "tone": "partial", "badge": "Relié au mobile", "detail": "Passe par l'appairage avec le téléphone (Google Messages Web ou Continuité Apple)." } },
         { "criterion": "Intégration native mobile", "relais": { "tone": "no", "badge": "App à installer", "detail": "Nécessite Relais (ou un client compatible Reticulum) des deux côtés." }, "other": { "tone": "yes", "badge": "Messages natif", "detail": "Intégré directement dans Google Messages sur Android et Messages depuis iOS 18." } }
       ],
@@ -303,7 +303,7 @@
       "relais_strengths": [
         "Aucun repli silencieux vers du SMS non chiffré : le niveau de protection ne varie pas selon l'opérateur.",
         "Autonome sur PC Linux, macOS, Windows et tablettes Wi-Fi sans carte SIM ni téléphone relié.",
-        "Fonctionne en réseau local et hors-réseau via Wi-Fi direct, Bluetooth Android et radio LoRa."
+        "Fonctionne en réseau local et hors-réseau via Wi-Fi direct, Bluetooth Android et pilote expérimental LoRa RNode."
       ],
       "when_other": "Utilisez RCS avec vos contacts qui restent exclusivement dans l'application Messages native liée à leur numéro mobile.",
       "when_relais": "Utilisez Relais dès que vous voulez un chiffrement constant sans repli SMS, aucune dépendance SIM/opérateur, un vrai client PC indépendant ou du hors-ligne.",

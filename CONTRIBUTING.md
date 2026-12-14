@@ -15,7 +15,7 @@ Thank you for contributing to **Relais**! This guide covers prerequisites, local
 
 ## 2. Local Configuration (Android & Release Signing)
 
-Create a **`local.properties`** file at the repository root (**never committed** — ignored by `.gitignore`):
+Create a **`local.properties`** file at the repository root (**never committed**, ignored by `.gitignore`):
 
 ```properties
 sdk.dir=/path/to/Android/Sdk
