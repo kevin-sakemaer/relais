@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
+import fr.sakemaer.relais.data.db.RelaisVault
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -25,6 +26,7 @@ class RelaisNodeService : Service() {
     private val engineCoordinator: RelaisNodeEngineCoordinator by inject()
     private val notificationPresenter: RelaisNotificationPresenter by inject()
     private val identityDao: IdentityAndSettingsDao by inject()
+    private val vault: RelaisVault by inject()
 
     @Volatile
     private var lastActiveNetworkHandle: Long? = null
@@ -85,6 +87,7 @@ class RelaisNodeService : Service() {
         }
         if (identityDao.isOnboardingDone()) {
             engineCoordinator.serviceScope.launch {
+                runCatching { vault.attachments.migrateLegacyAttachments() }
                 engineCoordinator.ensureStarted(this@RelaisNodeService)
             }
         }
