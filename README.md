@@ -90,5 +90,5 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 
 Relais is licensed under the **[Reticulum License](LICENSE)** (`Copyright (c) 2026 Kevin Segaud`), incorporating protocol attributions and third-party dependency notices in **[NOTICE](NOTICE)**:
 - **Reticulum Network Stack (`RNS 1.6.2`) & LXMF (`1.3.2`)**: **Mark Qvist** (`unsigned.io`, `Copyright (c) 2016-2026 Mark Qvist`, Reticulum License).
-- **LXST (`0.6.2`) wire-protocol reference**: Independent Kotlin `lxst.telephony` wire interoperability (`:reticulum-core`). Mark Qvist's official Python LXST package is separately licensed under `CC BY-NC-ND 4.0` and is **not** bundled or derived in Relais.
+- **LXST (`0.6.2`) telephony wire interoperability**: Minimal Kotlin signaling and RFC 6716 Opus framing for `lxst.telephony` call interoperability (`:reticulum-core`). Mark Qvist's official Python LXST framework is separately licensed under `CC BY-NC-ND 4.0` and is **not** bundled in Relais.
 - **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Open-source licenses**.

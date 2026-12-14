@@ -38,7 +38,7 @@ enum class SharedLicenseType(
     CC_BY_NC_ND_4(
         spdxLabel = "CC BY-NC-ND 4.0 (Wire Reference Only)",
         noticeSummary = """
-            Official Python LXST is copyrighted by Mark Qvist and separately licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nc-nd/4.0/). Official LXST source is not bundled or derived; Relais provides independent Kotlin wire interoperability for lxst.telephony.
+            Official Python LXST is copyrighted by Mark Qvist and separately licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nc-nd/4.0/). The official LXST framework is not bundled in Relais; Relais implements minimal Kotlin signaling and RFC 6716 Opus framing for lxst.telephony call interoperability.
         """.trimIndent(),
     ),
     ODBL(
@@ -79,7 +79,7 @@ object SharedOpenSourceNotices {
             author = "Mark Qvist (unsigned.io)",
             license = SharedLicenseType.CC_BY_NC_ND_4,
             url = "https://unsigned.io",
-            description = "Independent Kotlin wire interoperability with lxst.telephony signaling and audio frames. Official Python LXST is separately licensed and not bundled.",
+            description = "Minimal Kotlin signaling and RFC 6716 Opus framing for lxst.telephony call interoperability. Official Python LXST is separately licensed and not bundled.",
         ),
         SharedOpenSourceLibrary(
             name = "Kotlin Standard Library, Coroutines & Serialization",

@@ -22,13 +22,12 @@ Upstream Protocol & Ecosystem Attributions
    Author: Mark Qvist (unsigned.io)
    Website: https://unsigned.io
    Source: https://pypi.org/project/lxst/ / rngit
-   Notice: Mark Qvist's official Python LXST implementation is separately
+   Notice: Mark Qvist's official Python LXST framework is separately
    licensed under CC BY-NC-ND 4.0 (Attribution-NonCommercial-NoDerivatives
-   4.0 International). No code from the official LXST distribution is bundled
-   in or derived by Relais. Relais implements independent Kotlin framing and
-   signaling in :reticulum-core strictly for wire-level interoperability with
-   the public lxst.telephony protocol, and tests against the unmodified
-   upstream lxst==0.6.2 package in isolated black-box interop checks.
+   4.0 International) and is not bundled in Relais. Relais implements minimal
+   Kotlin signaling and RFC 6716 Opus framing in :reticulum-core strictly for
+   lxst.telephony call interoperability, verified in isolated black-box tests
+   against the unmodified upstream lxst==0.6.2 package.
 
 ------------------------------------------------------------------------
 Third-Party Open-Source Libraries & Data
