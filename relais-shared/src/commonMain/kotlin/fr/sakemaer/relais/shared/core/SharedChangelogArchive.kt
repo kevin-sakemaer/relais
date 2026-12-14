@@ -2,6 +2,52 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.30",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Full-Workspace QR Scanner & Bounded Camera Preview",
+            fr = "Scanner QR pleine largeur & aperçu caméra maîtrisé",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Expanded the QR Scanner to use the full workspace beside the left navigation rail on Tablet/Desktop (highlighting the QR rail icon and removing the redundant close button).",
+                fr = "Affichage du Scanner QR sur toute la largeur disponible à côté du rail gauche sur Tablette & Bureau (icône QR mise en surbrillance et suppression du bouton fermer redondant).",
+            ),
+            SharedLocalizedText(
+                en = "Bounded the QR camera preview size and action controls on wide screens so the viewfinder, hint text, and manual link field fit cleanly without overflowing vertically.",
+                fr = "Limitation de la taille de l'aperçu caméra QR et des champs sur grand écran afin que le viseur, l'aide et le champ de collage restent confortablement visibles sans débordement vertical.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.29",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Full-Workspace Settings on Tablet & Desktop",
+            fr = "Paramètres pleine largeur sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Expanded Settings to use the full workspace beside the left navigation rail (hiding the middle conversation/call list and removing the redundant back arrow on the root Settings page).",
+                fr = "Affichage des Paramètres sur toute la largeur disponible à côté du rail de navigation gauche (masquage de la liste centrale et suppression de la flèche retour redondante).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.28",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Right-Aligned Close Button for Tablet Side Panel",
+            fr = "Bouton de fermeture à droite sur le panneau latéral tablette",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced the left back arrow with a far-right close (×) button on Contact Details, Group Info, and Shared Media when opened in the Tablet/Desktop side inspector.",
+                fr = "Remplacement de la flèche retour par une croix (×) tout à droite sur les panneaux latéraux Fiche contact, Infos du groupe et Médias partagés sur tablette et bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.27",
         date = "2026-12-13",
         title = SharedLocalizedText(
