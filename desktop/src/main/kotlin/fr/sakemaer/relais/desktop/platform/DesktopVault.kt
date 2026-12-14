@@ -4,15 +4,20 @@ import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Base64
 import java.util.Collections
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopVault(
     private val dirs: DesktopAppDirs,
     secretStore: DesktopSecretStore,
 ) {
     private val masterKey: ByteArray by lazy { secretStore.getOrCreateMasterKey() }
+    private val legacyMigrated = AtomicBoolean(false)
     private val decryptCache: MutableMap<String, String> = Collections.synchronizedMap(
         object : LinkedHashMap<String, String>(256, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 4096
@@ -40,7 +45,7 @@ class DesktopVault(
     fun saveAttachmentBytes(plainBytes: ByteArray): String {
         val file = File(dirs.vaultDir, "${UUID.randomUUID()}.bin")
         file.outputStream().use { out ->
-            RelaisCryptoPrimitives.encryptStreamBlkVault1(masterKey, ByteArrayInputStream(plainBytes), out)
+            RelaisCryptoPrimitives.encryptVaultStream(masterKey, ByteArrayInputStream(plainBytes), out)
         }
         DesktopOsPaths.ensurePrivateFile(file, dirs.os)
         return file.name
@@ -52,7 +57,7 @@ class DesktopVault(
         if (!file.isFile) return null
         return runCatching {
             val out = ByteArrayOutputStream(file.length().toInt().coerceAtLeast(256))
-            file.inputStream().use { inp -> RelaisCryptoPrimitives.decryptStreamBlkVault1(masterKey, inp, out) }
+            file.inputStream().use { inp -> RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out) }
             out.toByteArray()
         }.getOrNull()
     }
@@ -60,5 +65,45 @@ class DesktopVault(
     fun deleteAttachment(vaultName: String) {
         if (vaultName.isBlank()) return
         runCatching { File(dirs.vaultDir, File(vaultName).name).delete() }
+    }
+
+    /**
+     * Atomically upgrades legacy `BLKVAULT1` vault files to `RELVAULT1` in-place.
+     */
+    fun migrateLegacyAttachments(): Int {
+        if (!legacyMigrated.compareAndSet(false, true)) return 0
+        var migrated = 0
+        for (file in dirs.vaultDir.listFiles().orEmpty()) {
+            if (!file.isFile) continue
+            if (file.name.endsWith(".migrating")) {
+                runCatching { file.delete() }
+                continue
+            }
+            val head = ByteArray(9)
+            val readLen = runCatching { file.inputStream().use { it.read(head) } }.getOrDefault(0)
+            if (readLen < head.size || !RelaisCryptoPrimitives.isLegacyBlkVault1Header(head)) continue
+            val tmpPlain = File(dirs.vaultDir, "${file.name}.plain.migrating")
+            val tmpRelv = File(dirs.vaultDir, "${file.name}.relv.migrating")
+            try {
+                file.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out) } }
+                tmpPlain.inputStream().use { inp -> tmpRelv.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(masterKey, inp, out) } }
+                DesktopOsPaths.ensurePrivateFile(tmpRelv, dirs.os)
+                if (tmpRelv.length() > 9L) {
+                    try {
+                        Files.move(tmpRelv.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                    } catch (_: AtomicMoveNotSupportedException) {
+                        Files.move(tmpRelv.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    migrated++
+                } else {
+                    runCatching { tmpRelv.delete() }
+                }
+            } catch (_: Exception) {
+                runCatching { tmpRelv.delete() }
+            } finally {
+                runCatching { tmpPlain.delete() }
+            }
+        }
+        return migrated
     }
 }

@@ -151,6 +151,7 @@ class DesktopNodeEngine(
         transport = t; router = r; callEngine = c
         reloadInterfacesLocked()
         seedKnownContactsIntoPathTable(t)
+        scope.launch { runCatching { vault.migrateLegacyAttachments() } }
 
         announceJob?.cancel()
         announceJob = scope.launch {

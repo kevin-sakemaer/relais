@@ -21,8 +21,8 @@ import javax.crypto.spec.SecretKeySpec
  * - RFC 5869 HKDF-SHA256
  * - PBKDF2WithHmacSHA256 (600,000 iterations default)
  * - AES-256-GCM AEAD (12-byte IV + ciphertext + 128-bit tag)
- * - Chunked streaming cipher `BLKVAULT1` (64 KB authenticated chunks, truncation-proof,
- *   preserved wire-compatible for encrypted attachment vaults and backups)
+ * - Chunked streaming cipher `RELVAULT1` (64 KB authenticated chunks, truncation-proof,
+ *   backward-compatible with legacy `BLKVAULT1` headers)
  * - SHA-256 hashing & secure memory wiping
  */
 object RelaisCryptoPrimitives {
@@ -34,8 +34,12 @@ object RelaisCryptoPrimitives {
     const val DEFAULT_PBKDF2_ITERATIONS = 600_000
     const val STREAM_CHUNK_BYTES = 65_536
 
-    private val STREAM_MAGIC = "BLKVAULT1".toByteArray(Charsets.US_ASCII)
+    private val STREAM_MAGIC = "RELVAULT1".toByteArray(Charsets.US_ASCII)
+    private val LEGACY_STREAM_MAGIC = "BLKVAULT1".toByteArray(Charsets.US_ASCII)
     private val secureRandom = SecureRandom()
+
+    fun isLegacyBlkVault1Header(bytes: ByteArray): Boolean =
+        bytes.size >= LEGACY_STREAM_MAGIC.size && LEGACY_STREAM_MAGIC.indices.all { bytes[it] == LEGACY_STREAM_MAGIC[it] }
 
     fun randomBytes(length: Int): ByteArray {
         require(length >= 0) { "Length must be non-negative" }
@@ -184,10 +188,10 @@ object RelaisCryptoPrimitives {
     }
 
     /**
-     * Streaming 64 KB chunked `AES-256-GCM` encryption (`BLKVAULT1`), preserved wire-compatible
-     * with existing attachment vault files and backups, and resistant to reordering or truncation.
+     * Streaming 64 KB chunked `AES-256-GCM` encryption (`RELVAULT1`), resistant to reordering
+     * or truncation, used for encrypted attachment vaults and backups.
      */
-    fun encryptStreamBlkVault1(key32: ByteArray, input: InputStream, output: OutputStream) {
+    fun encryptVaultStream(key32: ByteArray, input: InputStream, output: OutputStream) {
         require(key32.size == KEY_BYTES) { "AES-256 key must be 32 bytes" }
         val baseNonce = randomBytes(GCM_IV_BYTES)
         val dos = DataOutputStream(output)
@@ -226,25 +230,26 @@ object RelaisCryptoPrimitives {
     }
 
     /**
-     * Streaming 64 KB chunked `AES-256-GCM` decryption (`BLKVAULT1`) with truncation verification.
+     * Streaming 64 KB chunked `AES-256-GCM` decryption (`RELVAULT1` and legacy `BLKVAULT1`)
+     * with truncation verification.
      */
-    fun decryptStreamBlkVault1(key32: ByteArray, input: InputStream, output: OutputStream) {
+    fun decryptVaultStream(key32: ByteArray, input: InputStream, output: OutputStream) {
         require(key32.size == KEY_BYTES) { "AES-256 key must be 32 bytes" }
         val dis = DataInputStream(input)
         val magic = ByteArray(STREAM_MAGIC.size)
         try {
             dis.readFully(magic)
         } catch (_: EOFException) {
-            throw SecurityException("Empty or truncated BLKVAULT1 stream header")
+            throw SecurityException("Empty or truncated RELVAULT1 stream header")
         }
-        if (!magic.contentEquals(STREAM_MAGIC)) {
-            throw SecurityException("Invalid BLKVAULT1 header")
+        if (!magic.contentEquals(STREAM_MAGIC) && !magic.contentEquals(LEGACY_STREAM_MAGIC)) {
+            throw SecurityException("Invalid RELVAULT1 header")
         }
         val baseNonce = ByteArray(GCM_IV_BYTES)
         dis.readFully(baseNonce)
         val declaredChunkSize = dis.readInt()
         if (declaredChunkSize <= 0 || declaredChunkSize > 1024 * 1024) {
-            throw SecurityException("Invalid chunk size in BLKVAULT1 stream: $declaredChunkSize")
+            throw SecurityException("Invalid chunk size in RELVAULT1 stream: $declaredChunkSize")
         }
 
         val keySpec = SecretKeySpec(key32, "AES")
@@ -255,17 +260,17 @@ object RelaisCryptoPrimitives {
             val cipherLen = try {
                 dis.readInt()
             } catch (_: EOFException) {
-                throw SecurityException("Truncated BLKVAULT1 ciphertext stream")
+                throw SecurityException("Truncated RELVAULT1 ciphertext stream")
             }
             if (cipherLen < GCM_TAG_BYTES || cipherLen > declaredChunkSize + 64) {
-                throw SecurityException("Corrupted BLKVAULT1 frame size: $cipherLen")
+                throw SecurityException("Corrupted RELVAULT1 frame size: $cipherLen")
             }
             val isLast = dis.readByte()
             val cipherBuf = ByteArray(cipherLen)
             try {
                 dis.readFully(cipherBuf)
             } catch (_: EOFException) {
-                throw SecurityException("Truncated BLKVAULT1 frame payload")
+                throw SecurityException("Truncated RELVAULT1 frame payload")
             }
 
             val chunkIv = deriveChunkIv(baseNonce, chunkIndex)
@@ -289,6 +294,14 @@ object RelaisCryptoPrimitives {
         }
         output.flush()
     }
+
+    @Deprecated("Use encryptVaultStream (writes RELVAULT1)", ReplaceWith("encryptVaultStream(key32, input, output)"))
+    fun encryptStreamBlkVault1(key32: ByteArray, input: InputStream, output: OutputStream) =
+        encryptVaultStream(key32, input, output)
+
+    @Deprecated("Use decryptVaultStream (reads RELVAULT1 and legacy BLKVAULT1)", ReplaceWith("decryptVaultStream(key32, input, output)"))
+    fun decryptStreamBlkVault1(key32: ByteArray, input: InputStream, output: OutputStream) =
+        decryptVaultStream(key32, input, output)
 
     private fun emitEncryptedChunk(
         dos: DataOutputStream,

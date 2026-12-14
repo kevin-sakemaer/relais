@@ -34,7 +34,8 @@ data class RelaisBackupPayload(
 )
 
 /**
- * Pure Kotlin passphrase-encrypted backup format (`RELBAK1:` + 16B salt + `BLKVAULT1`).
+ * Pure Kotlin passphrase-encrypted backup format (`RELBAK1:` + 16B salt + `RELVAULT1`,
+ * backward-compatible with legacy `BLKVAULT1` streams).
  */
 object RelaisBackupCodec {
 
@@ -55,7 +56,7 @@ object RelaisBackupCodec {
             val out = ByteArrayOutputStream()
             out.write(MAGIC)
             out.write(salt)
-            RelaisCryptoPrimitives.encryptStreamBlkVault1(key, ByteArrayInputStream(encoded), out)
+            RelaisCryptoPrimitives.encryptVaultStream(key, ByteArrayInputStream(encoded), out)
             out.toByteArray()
         } finally {
             RelaisCryptoPrimitives.wipeBytes(key)
@@ -78,7 +79,7 @@ object RelaisBackupCodec {
         val key = RelaisCryptoPrimitives.deriveKeyPbkdf2(passphrase, salt, iterations = pbkdf2Iterations)
         return try {
             val plainOut = ByteArrayOutputStream()
-            RelaisCryptoPrimitives.decryptStreamBlkVault1(key, ByteArrayInputStream(body), plainOut)
+            RelaisCryptoPrimitives.decryptVaultStream(key, ByteArrayInputStream(body), plainOut)
             val plain = plainOut.toByteArray()
             val decoded = decodeBinary(plain)
             RelaisCryptoPrimitives.wipeBytes(plain)

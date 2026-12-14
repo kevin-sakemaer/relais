@@ -15,7 +15,7 @@ flowchart TB
     SHARED[":relais-shared (KMP Domain, Nav Policy, Compose UI, i18n, Version/Changelog)"]
     RUNTIME[":android-reticulum-runtime (Android Drivers, Service & Audio)"]
     RNS[":reticulum-core (RNS 1.6.2 · LXMF 1.3.2 · LXST · NomadNet · Opus · QR)"]
-    CORE[":relais-core (Crypto X25519 · HKDF · AES-GCM · BlkVault1 · RelBak1)"]
+    CORE[":relais-core (Crypto X25519 · HKDF · AES-GCM · RelVault1 · RelBak1)"]
 
     APP --> SHARED
     APP --> RUNTIME
@@ -37,7 +37,7 @@ flowchart TB
 
 | Module | Targets | Primary Responsibilities |
 | --- | --- | --- |
-| **`:relais-core`** | Pure Kotlin / JVM | Cryptographic primitives (`Ed25519`, `X25519`, `HKDF-SHA256`, `AES-256-GCM`), streaming chunked vault format (`BLKVAULT1`), portable encrypted backup codec (`RELBAK1` via `RelaisBackupCodec`), and `WallClock`. |
+| **`:relais-core`** | Pure Kotlin / JVM | Cryptographic primitives (`Ed25519`, `X25519`, `HKDF-SHA256`, `AES-256-GCM`), streaming chunked vault format (`RELVAULT1`, backward-compatible with legacy `BLKVAULT1`), portable encrypted backup codec (`RELBAK1` via `RelaisBackupCodec`), and `WallClock`. |
 | **`:reticulum-core`** | Pure Kotlin / JVM | Independent Kotlin Reticulum stack (`RNS 1.6.2`, `PathTable`, `RnsLink`, split resources up to 1 GB, `IFAC`), **LXMF `1.3.2`** router & propagation sync, **LXST `0.6.2`** wire-interoperable voice call signaling (FDX/PTT), **NomadNet** Micron client, **Concentus Opus** / **RFC 7845 Ogg** containers, and **ZXing QR matrix** encoding (`QrMatrixCodec`). (Authoritative specs: PyPI / `rngit`; official Python LXST `CC BY-NC-ND 4.0` code is not bundled or derived.) |
 | **`:relais-shared`** | KMP (`Android` + `Desktop JVM`) | **Single source of truth** across platforms for: (1) build version (`RelaisBuildVersion` generated from `version.properties`), bilingual EN/FR changelog (`SharedChangelog` + `SharedChangelogArchive`), open-source notices (`SharedOpenSourceNotices`), and string catalog (`SharedStringsCatalog` generated from Android `strings.xml`); (2) shared **pure-Kotlin `domain/`** models, policies, and use cases (`features.*.domain.*`); (3) adaptive navigation & split layout policy (`RelaisNavigationState`, `RelaisAdaptiveLayoutPolicy`); (4) Material 3 palette/shapes (`RelaisSharedTheme`), reusable UI building blocks (`SharedConversationComponents`, `SharedListComponents`, `SharedActionRow`, `SharedFilterChip`, `SharedTelemetrySensorsView`, `SharedMessagingWidgets`, `SharedSplitChrome`) consumed directly by both Android and Desktop, and shared Compose Multiplatform screens (`SharedSettingsSubScreens`, `SharedPickersAndOverlays`, `SharedAdvancedPanes`, `SharedCallsPane`, etc.). |
 | **`:android-reticulum-runtime`** | Android Library | Android hardware & socket drivers (`AutoInterface`, BLE Mesh GATT/Advertising, LoRa RNode USB-OTG & Bluetooth SPP, TCP client), `AudioRecord`/`AudioTrack` voice pipeline, and Camera2/audio helpers. **Invariant: zero `<uses-permission>` declarations in `AndroidManifest.xml`.** |
@@ -94,7 +94,7 @@ Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN b
 | --- | --- | --- | --- |
 | **Inbound LXMF & privacy firewall** | `ProcessInboundLxmfUseCase` + `InboundTrustPolicy` (`:relais-shared`) | `RelaisInboundStorageAdapter` -> `RelaisNodeService` | `DesktopInboundStorageAdapter` -> `DesktopInboundHandler` |
 | **Radios & node lifecycle** | `RnsTransport` + `LxmfRouter` (`:reticulum-core`) | `RelaisNodeEngineCoordinator` + `RelaisDriversManager` in `RelaisNodeService` | `DesktopNodeEngine` |
-| **Encrypted DB & vault** | `BlkVault1` + `RelaisBackupCodec` (`:relais-core`) | `RelaisDatabaseSchema` (`DB_VERSION >= 6`) + `RelaisVault` | `DesktopDatabase` + `DesktopVault` |
+| **Encrypted DB & vault** | `RelVault1` (`BLKVAULT1` compat) + `RelaisBackupCodec` (`:relais-core`) | `RelaisDatabaseSchema` (`DB_VERSION >= 6`) + `RelaisVault` | `DesktopDatabase` + `DesktopVault` |
 | **Outbound queue & retries** | `NodeMaintenancePolicy` (`:relais-shared`) | `RelaisOutboundDispatcher` + `RelaisOutboundRecovery` | `DesktopNodeEngine` |
 | **Telemetry & 24h expiry** | `ContactTelemetryParser` + `ContactLocationTrackBuilder` (`:relais-shared`) | `LiveLocationCoordinator` + `LocationFixQualityPolicy` | `DesktopAppController.openTelemetry` + `DesktopMediaAndTileHelper` |
 | **Voice calls & audio pipeline** | `LxstCallEngine` + `ConcentusOpusCodec` + `CallHistoryRecordPolicy` | `RelaisCallCoordinator` + `AndroidOpusLxstAudioPipeline` | `LxstCallEngine` + `DesktopAudioPipeline` |
@@ -105,7 +105,7 @@ Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN b
 
 - **Decentralized Identity**: local `Ed25519` (signing) + `X25519` (key exchange) keypairs with zero central registration; `lxma://` invite links embed the verified public key.
 - **Encryption at Rest**:
-  - Media files & attachments encrypted using chunked `BLKVAULT1` (`AES-256-GCM`) bound to Android Keystore or Desktop OS keyring (`secret-tool` / Keychain / DPAPI).
+  - Media files & attachments encrypted using chunked `RELVAULT1` (`AES-256-GCM`, with transparent reading and automatic atomic migration of legacy `BLKVAULT1` files) bound to Android Keystore or Desktop OS keyring (`secret-tool` / Keychain / DPAPI).
   - Cross-device portable backups (`RELBAK1`) use PBKDF2 key derivation + `AES-256-GCM`.
 - **Protocol Versions & Authoritative Upstream Source**: `:reticulum-core` aligns with **RNS `1.6.2`**, **LXMF `1.3.2`**, and **LXST `0.6.2`** as shipped on **PyPI / `rngit`** (`ReticulumSpecVersions.kt` and `scripts/interop/requirements-spec.txt`).
 - **Relais LXMF Extension Fields (`0x5201..0x5206`)** (strictly outside official LXMF `1.3.2` `0x00..0x80`, safely ignored by Sideband, Columba, and MeshChat, preserving official `FIELD_COMMENT = 0x41` and `FIELD_CONTINUATION = 0x42`):

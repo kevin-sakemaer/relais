@@ -7,7 +7,7 @@ Applies to all modules in this repository (`:relais-core`, `:reticulum-core`, `:
   - Cross-platform pure-Kotlin domain logic (`features/<feature>/domain/`), adaptive navigation (`ui/navigation/`), generated build metadata/strings/changelog (`shared/core/`, `shared/i18n/`), and shared Compose Multiplatform UI (`shared/ui/`) live in **`:relais-shared/commonMain`** so Android and Desktop share one canonical implementation.
   - Android-only UI, MapLibre maps, CameraX scanner, SQLite DAOs, Keystore/Vault, and Koin DI (`RelaisModules.kt`) live in **`:app`**; Android radio drivers, audio pipeline, and foreground service live in **`:android-reticulum-runtime`**.
   - Desktop JVM adapters (JDBC SQLite, OS keyring, JavaSound, OpenStreetMap tiles, native packaging) live in **`:desktop`**.
-  - Pure cryptography, vault container (`BLKVAULT1`), and encrypted backup codec (`RELBAK1`) live in **`:relais-core`**; Reticulum / LXMF / LXST / NomadNet wire codecs, Concentus Opus / Ogg, and QR matrix codecs live in **`:reticulum-core`**.
+  - Pure cryptography, vault container (`RELVAULT1`, with transparent legacy `BLKVAULT1` read & migration), and encrypted backup codec (`RELBAK1`) live in **`:relais-core`**; Reticulum / LXMF / LXST / NomadNet wire codecs, Concentus Opus / Ogg, and QR matrix codecs live in **`:reticulum-core`**.
 - **Strict layer boundaries** across `:app` and `:relais-shared`:
   - `domain/`: **Pure Kotlin only** (`0 android.*`, `0 androidx.*`, `0 java.sql.*`, `0 org.maplibre.*`, `0 java.awt.*`, `0 javax.swing.*`):
     - `model/`: immutable domain models & invariants

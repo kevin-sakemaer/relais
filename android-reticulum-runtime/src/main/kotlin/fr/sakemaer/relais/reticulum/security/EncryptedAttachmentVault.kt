@@ -8,9 +8,11 @@ import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Encrypted attachment vault (`BLKVAULT1` stream encryption wrapped with [AndroidKeystoreVault]).
+ * Encrypted attachment vault (`RELVAULT1` stream encryption wrapped with [AndroidKeystoreVault],
+ * backward-compatible with legacy `BLKVAULT1` files).
  */
 class EncryptedAttachmentVault(
     context: Context,
@@ -21,6 +23,7 @@ class EncryptedAttachmentVault(
     private val appContext = context.applicationContext
     private val vaultDir = File(appContext.filesDir, dirName).apply { mkdirs() }
     private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+    private val legacyMigrated = AtomicBoolean(false)
 
     private fun getOrCreateMasterKey32(): ByteArray? {
         if (!vault.isVaultUnlocked(appContext)) return null
@@ -43,10 +46,10 @@ class EncryptedAttachmentVault(
     fun storeBytes(extension: String, plainBytes: ByteArray): String? {
         val key = getOrCreateMasterKey32() ?: return null
         val safeExt = extension.replace(Regex("[^a-zA-Z0-9]"), "").ifBlank { "bin" }.take(8)
-        val file = File(vaultDir, "${UUID.randomUUID()}.$safeExt.blkv")
+        val file = File(vaultDir, "${UUID.randomUUID()}.$safeExt.relv")
         return try {
             file.outputStream().use { out ->
-                RelaisCryptoPrimitives.encryptStreamBlkVault1(
+                RelaisCryptoPrimitives.encryptVaultStream(
                     key32 = key,
                     input = ByteArrayInputStream(plainBytes),
                     output = out,
@@ -61,10 +64,10 @@ class EncryptedAttachmentVault(
     fun storeStream(extension: String, input: InputStream): String? {
         val key = getOrCreateMasterKey32() ?: return null
         val safeExt = extension.replace(Regex("[^a-zA-Z0-9]"), "").ifBlank { "bin" }.take(8)
-        val file = File(vaultDir, "${UUID.randomUUID()}.$safeExt.blkv")
+        val file = File(vaultDir, "${UUID.randomUUID()}.$safeExt.relv")
         return try {
             file.outputStream().use { out ->
-                RelaisCryptoPrimitives.encryptStreamBlkVault1(
+                RelaisCryptoPrimitives.encryptVaultStream(
                     key32 = key,
                     input = input,
                     output = out,
@@ -88,7 +91,7 @@ class EncryptedAttachmentVault(
             val initialSize = f.length().coerceIn(256L, 96L * 1024L * 1024L).toInt()
             val baos = ByteArrayOutputStream(initialSize)
             f.inputStream().use { input ->
-                RelaisCryptoPrimitives.decryptStreamBlkVault1(key32 = key, input = input, output = baos)
+                RelaisCryptoPrimitives.decryptVaultStream(key32 = key, input = input, output = baos)
             }
             baos.toByteArray()
         } catch (_: Exception) {
@@ -107,7 +110,7 @@ class EncryptedAttachmentVault(
             tempFile.parentFile?.mkdirs()
             f.inputStream().use { input ->
                 tempFile.outputStream().use { out ->
-                    RelaisCryptoPrimitives.decryptStreamBlkVault1(key32 = key, input = input, output = out)
+                    RelaisCryptoPrimitives.decryptVaultStream(key32 = key, input = input, output = out)
                 }
             }
             true
@@ -126,8 +129,53 @@ class EncryptedAttachmentVault(
             val canon = File(path).canonicalFile
             val prefix = baseCanon.path.let { if (it.endsWith(File.separator)) it else it + File.separator }
             if (!canon.path.startsWith(prefix) || !canon.isFile) return@runCatching false
-            val len = canon.length()
-            if (len > 0L) {
+            secureDelete(canon)
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Atomically upgrades existing `BLKVAULT1` vault files to `RELVAULT1` in-place so existing
+     * DB `attachmentPath` pointers keep working unchanged.
+     */
+    fun migrateLegacyAttachments(): Int {
+        if (!legacyMigrated.compareAndSet(false, true)) return 0
+        val key = getOrCreateMasterKey32() ?: run {
+            legacyMigrated.set(false)
+            return 0
+        }
+        var migrated = 0
+        try {
+            for (file in vaultDir.listFiles().orEmpty()) {
+                if (!file.isFile) continue
+                if (file.name.endsWith(".migrating")) {
+                    secureDelete(file)
+                    continue
+                }
+                val head = ByteArray(9)
+                val readLen = runCatching { file.inputStream().use { it.read(head) } }.getOrDefault(0)
+                if (readLen < head.size || !RelaisCryptoPrimitives.isLegacyBlkVault1Header(head)) continue
+                val tmpPlain = File(vaultDir, "${file.name}.plain.migrating")
+                val tmpRelv = File(vaultDir, "${file.name}.relv.migrating")
+                try {
+                    file.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(key, inp, out) } }
+                    tmpPlain.inputStream().use { inp -> tmpRelv.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(key, inp, out) } }
+                    if (tmpRelv.length() > 9L && tmpRelv.renameTo(file)) migrated++ else runCatching { tmpRelv.delete() }
+                } catch (_: Exception) {
+                    runCatching { tmpRelv.delete() }
+                } finally {
+                    secureDelete(tmpPlain)
+                }
+            }
+        } finally {
+            RelaisCryptoPrimitives.wipeBytes(key)
+        }
+        return migrated
+    }
+
+    private fun secureDelete(canon: File): Boolean {
+        val len = canon.length()
+        if (len > 0L) {
+            runCatching {
                 RandomAccessFile(canon, "rw").use { raf ->
                     val zeros = ByteArray(4096)
                     var remaining = len
@@ -139,7 +187,7 @@ class EncryptedAttachmentVault(
                     raf.fd.sync()
                 }
             }
-            canon.delete()
-        }.getOrDefault(false)
+        }
+        return canon.delete()
     }
 }
