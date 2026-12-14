@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.reticulum.interfaces
 
+import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -19,6 +20,18 @@ interface RnsInterface {
     val name: String
     val kind: Kind
     val bitrateBps: Long
+    val hwMtu: Int
+        get() = when (kind) {
+            Kind.TCP_CLIENT, Kind.IN_MEMORY -> RnsConstants.MAX_LINK_MTU
+            Kind.AUTO_LAN -> RnsConstants.AUTO_LAN_HW_MTU
+            else -> RnsConstants.MTU
+        }
+    val preferredLinkMtu: Int
+        get() = when (kind) {
+            Kind.TCP_CLIENT -> RnsConstants.MAX_LINK_MTU
+            Kind.AUTO_LAN -> RnsConstants.AUTO_LAN_HW_MTU
+            else -> RnsConstants.MTU
+        }
     val isOnline: Boolean
     val txBytes: Long
     val rxBytes: Long

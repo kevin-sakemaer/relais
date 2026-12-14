@@ -3,8 +3,8 @@ package fr.sakemaer.relais.reticulum.rns
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.MinimalMsgPack
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
 
@@ -14,12 +14,12 @@ import java.util.concurrent.atomic.AtomicLong
 class RnsResourceSender(
     private val link: RnsLink,
     private val payload: ByteArray,
-    partSize: Int = RnsResourceConstants.SDU,
+    partSize: Int = link.resourceSdu,
     private val segmentIndex: Int = 1,
     private val totalSegments: Int = 1,
     originalHashOverride: ByteArray? = null,
 ) {
-    private val effectivePartSize = partSize.coerceIn(32, RnsResourceConstants.SDU)
+    private val effectivePartSize = partSize.coerceIn(32, link.resourceSdu)
     private val completion = CompletableDeferred<Boolean>()
     private val firstRequestReceived = CompletableDeferred<Unit>()
     private val lastActivityMs = AtomicLong(System.currentTimeMillis())
@@ -167,7 +167,7 @@ class RnsResourceSender(
                 "m" to initialHashmap,
             )
             var packedAdv = MinimalMsgPack.pack(adv)
-            if (packedAdv.size > RnsResourceConstants.ADV_MAX_MDU) {
+            if (packedAdv.size > link.mdu) {
                 adv["m"] = ByteArray(0)
                 packedAdv = MinimalMsgPack.pack(adv)
             }
@@ -257,8 +257,8 @@ class RnsResourceSender(
                 markPartSent(idx)
             }
             sentInBatch++
-            if (sentInBatch % 24 == 0) {
-                delay(1L)
+            if (sentInBatch <= 2 || sentInBatch % 16 == 0) {
+                yield()
             }
         }
 
@@ -319,7 +319,7 @@ class RnsResourceSender(
         suspend fun sendAll(
             link: RnsLink,
             payload: ByteArray,
-            partSize: Int = RnsResourceConstants.SDU,
+            partSize: Int = link.resourceSdu,
             maxSegmentBytes: Int = RnsResourceConstants.MAX_SEGMENT_BYTES,
             timeoutMs: Long = computeTransferTimeoutMs(payload.size),
             inactivityTimeoutMs: Long = 20_000L,

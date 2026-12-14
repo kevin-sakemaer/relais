@@ -3,6 +3,7 @@ package fr.sakemaer.relais.reticulum.crypto
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import java.math.BigInteger
 import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.SecureRandom
 
 /**
@@ -73,17 +74,71 @@ object Ed25519 {
         return encodePoint(point)
     }
 
-    fun sign(seed32: ByteArray, message: ByteArray): ByteArray =
-        signParts(seed32, message)
+    class PreparedSigner internal constructor(
+        private var jcaPrivateKey: PrivateKey?,
+        private val a: BigInteger,
+        private var prefix32: ByteArray?,
+        private val pubKey32: ByteArray,
+    ) {
+        fun sign(vararg parts: ByteArray): ByteArray {
+            val jca = jcaPrivateKey
+            if (jca != null) {
+                Ed25519JcaAccelerator.sign(jca, *parts)?.let { return it }
+            }
+            val pfx = prefix32 ?: error("PreparedSigner has been wiped")
+            return signWithExpanded(a, pfx, pubKey32, parts)
+        }
 
-    fun signParts(seed32: ByteArray, vararg parts: ByteArray): ByteArray {
+        fun wipe() {
+            jcaPrivateKey = null
+            RelaisCryptoPrimitives.wipeBytes(prefix32)
+            prefix32 = null
+        }
+    }
+
+    fun isCanonicalS(signature64: ByteArray): Boolean =
+        signature64.size == SIGNATURE_BYTES && leBytesToBigInt(signature64.copyOfRange(32, 64)) < L
+
+    fun prepareSigner(seed32: ByteArray): PreparedSigner {
         require(seed32.size == SEED_BYTES) { "Ed25519 seed must be 32 bytes" }
         val h = sha512(seed32)
         val aBytes = clampScalarBytes(h.copyOfRange(0, 32))
         val a = leBytesToBigInt(aBytes)
         val prefix = h.copyOfRange(32, 64)
         val pubKey = encodePoint(scalarMult(BASE_POINT, a))
+        RelaisCryptoPrimitives.wipeBytes(h)
+        RelaisCryptoPrimitives.wipeBytes(aBytes)
+        return PreparedSigner(Ed25519JcaAccelerator.createPrivateKey(seed32), a, prefix, pubKey)
+    }
 
+    fun sign(seed32: ByteArray, message: ByteArray): ByteArray =
+        signParts(seed32, message)
+
+    fun signParts(seed32: ByteArray, vararg parts: ByteArray): ByteArray {
+        require(seed32.size == SEED_BYTES) { "Ed25519 seed must be 32 bytes" }
+        Ed25519JcaAccelerator.createPrivateKey(seed32)?.let { priv ->
+            Ed25519JcaAccelerator.sign(priv, *parts)?.let { return it }
+        }
+        val h = sha512(seed32)
+        val aBytes = clampScalarBytes(h.copyOfRange(0, 32))
+        val a = leBytesToBigInt(aBytes)
+        val prefix = h.copyOfRange(32, 64)
+        val pubKey = encodePoint(scalarMult(BASE_POINT, a))
+        return try {
+            signWithExpanded(a, prefix, pubKey, parts)
+        } finally {
+            RelaisCryptoPrimitives.wipeBytes(h)
+            RelaisCryptoPrimitives.wipeBytes(aBytes)
+            RelaisCryptoPrimitives.wipeBytes(prefix)
+        }
+    }
+
+    private fun signWithExpanded(
+        a: BigInteger,
+        prefix: ByteArray,
+        pubKey: ByteArray,
+        parts: Array<out ByteArray>,
+    ): ByteArray {
         val rMd = MessageDigest.getInstance("SHA-512")
         rMd.update(prefix)
         for (p in parts) rMd.update(p)
@@ -100,9 +155,6 @@ object Ed25519 {
         val s = r.add(k.multiply(a)).mod(L)
         val sEncoded = bigIntToLeBytes32(s)
 
-        RelaisCryptoPrimitives.wipeBytes(h)
-        RelaisCryptoPrimitives.wipeBytes(aBytes)
-        RelaisCryptoPrimitives.wipeBytes(prefix)
         RelaisCryptoPrimitives.wipeBytes(rDigest)
         RelaisCryptoPrimitives.wipeBytes(kDigest)
 
@@ -116,13 +168,12 @@ object Ed25519 {
         verifyParts(publicKey32, signature64, message)
 
     fun verifyParts(publicKey32: ByteArray, signature64: ByteArray, vararg parts: ByteArray): Boolean {
-        if (publicKey32.size != PUBLIC_KEY_BYTES || signature64.size != SIGNATURE_BYTES) {
-            return false
+        if (publicKey32.size != PUBLIC_KEY_BYTES || !isCanonicalS(signature64)) return false
+        Ed25519JcaAccelerator.createPublicKey(publicKey32)?.let { pub ->
+            Ed25519JcaAccelerator.verify(pub, signature64, *parts)?.let { return it }
         }
         val rBytes = signature64.copyOfRange(0, 32)
-        val sBytes = signature64.copyOfRange(32, 64)
-        val s = leBytesToBigInt(sBytes)
-        if (s >= L) return false
+        val s = leBytesToBigInt(signature64.copyOfRange(32, 64))
 
         val aPoint = decodePoint(publicKey32) ?: return false
         val rPoint = decodePoint(rBytes) ?: return false
@@ -145,13 +196,12 @@ object Ed25519 {
         sliceLen: Int,
         suffix: ByteArray,
     ): Boolean {
-        if (publicKey32.size != PUBLIC_KEY_BYTES || signature64.size != SIGNATURE_BYTES) {
-            return false
+        if (publicKey32.size != PUBLIC_KEY_BYTES || !isCanonicalS(signature64)) return false
+        Ed25519JcaAccelerator.createPublicKey(publicKey32)?.let { pub ->
+            Ed25519JcaAccelerator.verifySliceParts(pub, signature64, prefix1, prefix2, sliceBuf, sliceOff, sliceLen, suffix)?.let { return it }
         }
         val rBytes = signature64.copyOfRange(0, 32)
-        val sBytes = signature64.copyOfRange(32, 64)
-        val s = leBytesToBigInt(sBytes)
-        if (s >= L) return false
+        val s = leBytesToBigInt(signature64.copyOfRange(32, 64))
 
         val aPoint = decodePoint(publicKey32) ?: return false
         val rPoint = decodePoint(rBytes) ?: return false

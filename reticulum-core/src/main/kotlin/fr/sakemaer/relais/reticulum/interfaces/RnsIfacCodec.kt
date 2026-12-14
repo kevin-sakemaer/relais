@@ -99,10 +99,13 @@ class RnsIfacCodec private constructor(
             )
         }
 
+        private val hmacThreadLocal = ThreadLocal.withInitial { Mac.getInstance("HmacSHA256") }
+
         private fun rnsHkdfSha256(ikm: ByteArray, salt: ByteArray, length: Int): ByteArray {
             require(length >= 1) { "Invalid HKDF output length: $length" }
-            val prk = RelaisCryptoPrimitives.hkdfExtract(salt, ikm)
-            val mac = Mac.getInstance("HmacSHA256")
+            val mac = hmacThreadLocal.get()
+            mac.init(SecretKeySpec(if (salt.isEmpty()) ByteArray(32) else salt, "HmacSHA256"))
+            val prk = mac.doFinal(ikm)
             val prkSpec = SecretKeySpec(prk, "HmacSHA256")
             val out = ByteArray(length)
             var prevBlock = ByteArray(0)

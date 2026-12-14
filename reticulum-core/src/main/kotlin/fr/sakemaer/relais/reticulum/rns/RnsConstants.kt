@@ -5,6 +5,8 @@ package fr.sakemaer.relais.reticulum.rns
  */
 object RnsConstants {
     const val MTU = 500
+    const val AUTO_LAN_HW_MTU = 1_196
+    const val IFAC_MIN_SIZE = 1
     const val MAX_LINK_MTU = 16_384
     const val MAX_PACKET_SIZE = 32_768
     const val TRUNCATED_HASH_BYTES = 16

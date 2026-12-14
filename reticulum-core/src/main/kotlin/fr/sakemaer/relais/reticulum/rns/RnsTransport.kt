@@ -81,6 +81,14 @@ class RnsTransport(
 
     fun getInterfaceKind(interfaceId: String): RnsInterface.Kind? = interfaces[interfaceId]?.kind
 
+    fun interfaceHwMtu(interfaceId: String?): Int =
+        interfaceId?.let { interfaces[it]?.hwMtu } ?: RnsConstants.MTU
+
+    fun resolvePreferredLinkMtu(destHash: ByteArray, preferredInterfaceId: String? = null): Int {
+        val ifaceId = preferredInterfaceId ?: pathTable.getPath(destHash)?.interfaceId ?: return RnsConstants.MTU
+        return (interfaces[ifaceId]?.preferredLinkMtu ?: RnsConstants.MTU).coerceIn(RnsConstants.MTU, RnsConstants.MAX_LINK_MTU)
+    }
+
     private val _announces = MutableSharedFlow<InboundAnnounceEvent>(extraBufferCapacity = 128)
     val announces: SharedFlow<InboundAnnounceEvent> = _announces.asSharedFlow()
 
@@ -265,12 +273,11 @@ class RnsTransport(
                 path != null &&
                 (path.hops > 1 || !isDirectLocalInterface(path.interfaceId))
             ) {
-                val lanRaw = if (primaryPacket !== packet) packet.pack() else primaryRaw
                 for (iface in interfaces.values) {
                     if (iface.id != targetIfaceId &&
                         iface.kind == RnsInterface.Kind.AUTO_LAN &&
                         iface.isOnline &&
-                        iface.sendFrame(lanRaw)
+                        iface.sendFrame(RnsLinkWireCodec.clampLinkRequestMtu(packet, iface.hwMtu).pack())
                     ) {
                         lanMirrored = true
                     }

@@ -50,7 +50,7 @@ class TcpClientInterface(
     override val txBytes: Long get() = txCounter.get()
     override val rxBytes: Long get() = rxCounter.get()
 
-    private val _incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 256)
+    private val _incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 1024)
     override val incomingFrames: Flow<ByteArray> = _incoming.asSharedFlow()
 
     @Volatile
@@ -99,7 +99,7 @@ class TcpClientInterface(
                     val decoder = HdlcFramer.StreamDecoder(
                         maxFrameBytes = RnsConstants.MAX_PACKET_SIZE + (ifacCodec?.ifacSize ?: 0),
                     )
-                    val buf = ByteArray(4096)
+                    val buf = ByteArray(32_768)
                     val input = s.getInputStream()
                     while (isActive && running.get()) {
                         val n = input.read(buf)
