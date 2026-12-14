@@ -54,10 +54,10 @@
     "canonical": "https://relais.sakemaer.fr/fr/",
     "alt_canonical": "https://relais.sakemaer.fr/",
     "alt_href": "/",
-    "eyebrow": "Développement v{VERSION} · Reticulum License · Android, Linux, macOS, Windows",
+    "eyebrow": "Développement v{VERSION} · Reticulum License · Android & Linux (macOS/Windows exp.)",
     "h1_prefix": "La messagerie privée qui fonctionne ",
     "h1_accent": "même sans Internet.",
-    "sub": "Envoyez des messages, notes vocales, photos et appels vocaux clairs à vos proches sur Android, Linux, macOS et Windows. Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
+    "sub": "Envoyez des messages, notes vocales, photos et appels vocaux clairs à vos proches sur Android et Linux (avec builds CI expérimentales macOS et Windows). Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
     "cta_default": "Télécharger Relais",
     "cta_android": "Télécharger pour Android (.apk)",
     "cta_linux": "Télécharger pour Linux (.AppImage)",
@@ -67,7 +67,7 @@
     "metrics": [
       { "strong": "0", "label": "Numéro de téléphone ou compte" },
       { "strong": "Privé", "label": "Chiffrement par défaut" },
-      { "strong": "4 OS", "label": "Android, Linux, macOS, Windows" },
+      { "strong": "Android & PC", "label": "Linux testé ; macOS/Win exp." },
       { "strong": "Hors-ligne", "label": "Via Wi-Fi, Bluetooth ou radio" }
     ],
     "screen_tabs": [
@@ -124,8 +124,8 @@
         "span": "span-12",
         "badge": "Multi-appareils",
         "title": "Une même interface fluide et libre sur téléphone et ordinateur",
-        "body": "Retrouvez la même clarté sur Android, tablette, Linux, macOS et Windows avec glisser-déposer et code source entièrement ouvert.",
-        "chips": ["Android 8.0+", "Linux", "macOS", "Windows"]
+        "body": "Retrouvez la même clarté sur Android, tablette et Linux (avec builds CI expérimentales non testées pour macOS et Windows), glisser-déposer et code source vérifiable.",
+        "chips": ["Android 8.0+", "Linux", "macOS (exp.)", "Windows (exp.)"]
       }
     ],
     "compare_kicker": "Comparatifs factuels",
@@ -161,8 +161,8 @@
       },
       {
         "os": "macos",
-        "name": "macOS",
-        "desc": "Image native Apple Silicon (.dmg) avec clé maître protégée dans le Trousseau macOS.",
+        "name": "macOS (Expérimental)",
+        "desc": "Image Apple Silicon (.dmg) compilée en CI, non signée et non testée sur Mac. Si macOS Sequoia bloque l'ouverture : cliquez sur OK -> Réglages Système -> Confidentialité et sécurité -> Ouvrir quand même, ou lancez : xattr -cr /Applications/Relais.app.",
         "primary_label": "Télécharger le .dmg",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-macos-arm64.dmg",
         "secondary_label": "Notes de version macOS",
@@ -170,8 +170,8 @@
       },
       {
         "os": "windows",
-        "name": "Windows",
-        "desc": "Installeur Windows x64 (.msi) avec protection du coffre local via Windows DPAPI.",
+        "name": "Windows (Expérimental)",
+        "desc": "Installeur Windows x64 (.msi) compilé en CI, non signé et non testé sur Windows. Si Windows SmartScreen avertit : Informations complémentaires -> Exécuter quand même.",
         "primary_label": "Télécharger le .msi",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-windows-x64.msi",
         "secondary_label": "Empreintes SHA-256",
@@ -206,7 +206,7 @@
       },
       {
         "q": "Une version iPhone ou iOS existe-t-elle ?",
-        "a": "Pas encore. Relais est disponible sur Android (8.0+), Linux, macOS et Windows."
+        "a": "Pas encore. Relais est testé au quotidien sur Android (8.0+) et Linux, avec des builds CI expérimentales non signées pour macOS et Windows."
       }
     ]
   },
@@ -282,7 +282,7 @@
     "limits_sub": "La transparence technique impose de préciser ce que Relais ne fait pas aujourd'hui :",
     "limits_items": [
       "<strong>Statut pré-1.0 &amp; audit de sécurité :</strong> Relais est un logiciel en développement actif (v0.x.x) développé par Kevin Segaud (avec assistance IA déclarée) sous Reticulum License. Les frontières critiques imposent 100 % de couverture unitaire et une validation d'interopérabilité live contre RNS 1.6.2, LXMF 1.3.2 et LXST 0.6.2, mais le projet n'a pas encore subi d'audit cryptographique externe indépendant.",
-      "<strong>Systèmes &amp; matériels radio :</strong> Relais tourne sur Android 8.0+, Linux, macOS et Windows (pas encore d'iOS). Les tests réels sont menés principalement avec Sideband en Wi-Fi LAN, BLE et relais TCP/IFAC ; les pilotes LoRa RNode USB/BT sous Android sont expérimentaux et non testés sur matériel physique.",
+      "<strong>Systèmes &amp; matériels radio :</strong> Relais est testé au quotidien sur Android 8.0+ et Linux (pas encore d'iOS). Les installeurs macOS (.dmg) et Windows (.msi) sont compilés en CI, non signés/non notarisés et pas encore testés sur matériel physique (sous macOS Gatekeeper : Confidentialité et sécurité -> Ouvrir quand même ou <code>xattr -cr /Applications/Relais.app</code>). Les tests radio réels portent sur Wi-Fi LAN, BLE et relais TCP/IFAC avec Sideband ; les pilotes LoRa RNode USB/BT restent expérimentaux et non testés sur matériel physique.",
       "<strong>Choix cryptographiques face à Signal :</strong> Reticulum utilise des courbes classiques X25519 + Ed25519 et des clés éphémères par lien avec ratchets optionnels, adaptées aux paquets radio étroits. Il n'intègre pas de KEM post-quantique (Signal PQXDH) ni de Double Ratchet par message.",
       "<strong>Métadonnées sur relais Internet :</strong> Les paquets Reticulum ne contiennent pas d'adresse source et aucun annuaire central n'existe. Toutefois, en TCP sur Internet, le relais auquel vous vous connectez voit votre adresse IP source sauf passage par un relais auto-hébergé, le réseau local/radio ou un VPN/Tor.",
       "<strong>Taille des groupes :</strong> Les groupes chiffrent les messages vers chaque membre pour des échanges privés ou d'équipe, et ne visent pas les canaux publics à cent mille abonnés."

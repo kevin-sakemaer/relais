@@ -14,7 +14,7 @@
 
 ---
 
-Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice calls across **Android, Linux, macOS, and Windows** - **with or without Internet access**.
+Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice calls across **Android and Linux** (with experimental, untested CI builds for **macOS** and **Windows**) - **with or without Internet access**.
 
 Behind a clean, familiar everyday interface, Relais runs on the decentralized **Reticulum** network: at home over local Wi-Fi, nearby over Bluetooth, across miles with a small LoRa radio, or globally over public or self-hosted relays.
 
@@ -61,8 +61,12 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 | --- | --- | --- |
 | **Android** | Signed APK (`Android 8.0+`, phones & tablets) | [Download on GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
 | **Linux** | Portable `AppImage`, `.tar.gz` archive, Flatpak manifest | [Download](https://github.com/kevin-sakemaer/relais/releases/latest) · [Linux Guide](packaging/README.md) |
-| **macOS** | Disk image `.dmg` (Apple Silicon) | [Download on GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
-| **Windows** | Installer `.msi` (64-bit) | [Download on GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) |
+| **macOS** | Disk image `.dmg` (Apple Silicon, experimental / unsigned / untested on Mac hardware) | [Download on GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) · [Gatekeeper Note](packaging/README.md#macos-dmg---experimental--unsigned) |
+| **Windows** | Installer `.msi` (64-bit, experimental / unsigned / untested on Windows hardware) | [Download on GitHub Releases](https://github.com/kevin-sakemaer/relais/releases/latest) · [SmartScreen Note](packaging/README.md#windows-msi---experimental--unsigned) |
+
+> **Unsigned macOS & Windows CI builds:**
+> - **macOS (Sequoia / Gatekeeper)**: macOS `.dmg` releases are not Apple-signed or notarized, so macOS will show *"Relais" Not Opened*. Click **Done**, open **System Settings -> Privacy & Security**, scroll down and click **Open Anyway**; or after dragging `Relais.app` to `/Applications`, run `xattr -cr /Applications/Relais.app` in Terminal.
+> - **Windows (SmartScreen)**: Windows `.msi` releases are unsigned; if Windows Defender SmartScreen prompts, click **More info -> Run anyway**.
 
 ---
 
@@ -79,12 +83,13 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 - **Pre-1.0 development (`v0.x.x`)**: Relais is under active development. Wire protocol alignment or local database migrations may require updating paired devices (for example, `v0.4.0` moves Relais LXMF extension fields to `0x5201..0x5206` to match LXMF `1.3.2`).
 - **No independent third-party security audit yet**: Cryptography, key management, and transport implementations have automated 100% unit test coverage gates on core domain/crypto boundaries and live interop verification against upstream `rns==1.6.2`, `lxmf==1.3.2`, and `lxst==0.6.2`, but have **not** undergone a formal external cryptographic audit.
 - **Experimental LoRa RNode support**: The Android USB-OTG and Bluetooth RNode KISS drivers follow the RNode serial framing specification, but are **experimental and untested on physical LoRa hardware**.
+- **Experimental macOS & Windows desktop builds**: macOS (`.dmg`) and Windows (`.msi`) packages are compiled automatically in GitHub Actions, are **unsigned and unnotarized**, and have **not yet been tested by the maintainer on physical macOS or Windows hardware**.
 
 ## Development & Provenance
 
 - **Author & maintainer**: Developed by **Kevin Segaud**, with AI-assisted coding workflows documented in [AGENTS.md](AGENTS.md).
 - **Protocol conformance**: `:reticulum-core` implements **RNS `1.6.2`**, **LXMF `1.3.2`**, and wire-interoperable **`lxst.telephony` (`LXST 0.6.2`)** from the authoritative **PyPI / `rngit`** releases, verified offline via PyPI-generated golden vectors and live over TCP against unmodified upstream Python nodes (`rns==1.6.2`, `lxmf==1.3.2`, `lxst==0.6.2`).
-- **Real-device testing**: Daily hardware interoperability testing on Android and Linux is performed primarily against **Sideband** and `rnsd` over Wi-Fi LAN, BLE, and TCP/IFAC (excluding physical LoRa hardware).
+- **Real-device testing**: Daily hardware interoperability testing is performed on **Android** and **Linux** (primarily against **Sideband** and `rnsd` over Wi-Fi LAN, BLE, and TCP/IFAC), excluding physical LoRa hardware, macOS, and Windows.
 
 ## Licenses & Attributions
 

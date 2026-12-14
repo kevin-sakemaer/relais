@@ -80,6 +80,12 @@ compose.desktop {
                 dmgPackageVersion = macSafeVersion
                 packageBuildVersion = macSafeVersion
                 iconFile.set(rootProject.file("packaging/icons/relais.icns"))
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSMicrophoneUsageDescription</key>
+                        <string>Relais uses the microphone for encrypted voice notes and LXST voice calls.</string>
+                    """.trimIndent()
+                }
             }
             windows {
                 iconFile.set(rootProject.file("packaging/icons/relais.ico"))

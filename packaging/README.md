@@ -21,12 +21,29 @@
 3. **Flatpak**:
    Manifest at `packaging/linux/flatpak/fr.sakemaer.relais.yml` (`org.freedesktop.Platform//24.08`).
 
-## macOS (`.dmg` - build on macOS)
+## macOS (`.dmg` - experimental / unsigned)
+> **Status**: Built automatically in CI (`macos-latest`), **unsigned / unnotarized**, and **not yet tested on physical macOS hardware**.
+
+Build locally on macOS:
 ```bash
 ./gradlew :desktop:packageDmg
 ```
 
-## Windows (`.msi` - build on Windows with WiX)
+Opening an unsigned `.dmg` on macOS Sequoia (15+):
+1. When macOS shows *"Relais" Not Opened*, click **Done** (do not click *Move to Bin*).
+2. Open **System Settings -> Privacy & Security**, scroll to the **Security** section, and click **Open Anyway**.
+3. Alternatively, after copying `Relais.app` into `/Applications`, clear the browser quarantine attribute in Terminal:
+   ```bash
+   xattr -cr /Applications/Relais.app
+   ```
+
+## Windows (`.msi` - experimental / unsigned)
+> **Status**: Built automatically in CI (`windows-latest`), **unsigned**, and **not yet tested on physical Windows hardware**.
+
+Build locally on Windows (requires WiX):
 ```bash
 .\gradlew.bat :desktop:packageMsi
 ```
+
+Opening an unsigned `.msi` on Windows:
+- If Windows Defender SmartScreen displays *"Windows protected your PC"*, click **More info** -> **Run anyway**.
