@@ -8,8 +8,10 @@ import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.crypto.RnsToken
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -306,10 +308,9 @@ class RnsLink private constructor(
 
     suspend fun close() {
         if (state == State.CLOSED) return
-        if (state == State.ACTIVE) {
-            runCatching { sendEncrypted(RnsConstants.CONTEXT_LINKCLOSE, linkId) }
-        }
-        closeLocalOnly()
+        try {
+            if (state == State.ACTIVE) withContext(NonCancellable) { runCatching { sendEncrypted(RnsConstants.CONTEXT_LINKCLOSE, linkId) } }
+        } finally { closeLocalOnly() }
     }
 
     internal fun closeLocalOnly() {

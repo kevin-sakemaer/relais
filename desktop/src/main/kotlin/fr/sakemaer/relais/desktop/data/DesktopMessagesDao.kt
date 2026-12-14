@@ -195,6 +195,10 @@ class DesktopMessagesDao(
         conn.prepareStatement("DELETE FROM pending_outbound_queue WHERE queue_id = ?").use { it.setString(1, queueId); it.executeUpdate() }
     }
 
+    fun removeQueueEntriesForMessage(messageHash: String) = db.withDb { conn ->
+        conn.prepareStatement("DELETE FROM pending_outbound_queue WHERE message_hash = ?").use { it.setString(1, messageHash); it.executeUpdate() }
+    }
+
     fun bumpQueueRetry(queueId: String, attempts: Int) = db.withDb { conn ->
         val backoff = (10_000L shl attempts.coerceAtMost(5)).coerceAtMost(300_000L)
         conn.prepareStatement("UPDATE pending_outbound_queue SET attempts = ?, next_retry_ms = ? WHERE queue_id = ?").use { ps ->

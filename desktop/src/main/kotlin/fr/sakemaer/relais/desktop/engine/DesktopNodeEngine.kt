@@ -335,6 +335,9 @@ class DesktopNodeEngine(
         )
     }
 
+    val uploadProgressByMessage: Map<String, Float?> get() = outbound.currentUploadProgress()
+    fun cancelUpload(messageHash: String) = outbound.cancelUpload(messageHash, onStateUpdated)
+    fun retryFailedMessage(messageHash: String) { val r = router ?: return; val t = transport ?: return; scope.launch { outbound.retryFailedMessage(r, t, messageHash, onStateUpdated) } }
     suspend fun flushOutboundQueue() { if (!scope.isActive) return; val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
     fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
     fun sendReadReceipts(convId: String, hashes: List<String>) = outbound.sendReadReceipts(scope, router, transport, convId, hashes)

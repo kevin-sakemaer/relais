@@ -37,10 +37,12 @@ import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentRead
 import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
 import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
+import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
+import fr.sakemaer.relais.features.messaging.domain.model.MessageDeliveryStatus
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
@@ -95,6 +97,8 @@ fun ConversationScreen(
     onOpenHeaderInfo: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    onCancelUpload: (MessageModel) -> Unit = {},
+    onRetryMessage: (MessageModel) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -305,6 +309,7 @@ fun ConversationScreen(
                                 scope.launch { listState.animateScrollToItem(targetIdx) }
                             },
                             onSwipeReply = { replyTarget = it },
+                            onCancelUpload = onCancelUpload,
                         )
                     }
                 }
@@ -330,6 +335,9 @@ fun ConversationScreen(
             myDestHash = myDestHash,
             reactions = reactionsByMessage[msg.messageHash].orEmpty(),
             onToggleReaction = { emoji, mine -> onToggleReaction(msg.messageHash, emoji, mine) },
+            onRetry = if (MessageUploadPolicy.canRetryFailedMessage(msg.outgoing, msg.deliveryStatus == MessageDeliveryStatus.FAILED)) {
+                { onRetryMessage(msg) }
+            } else null,
             onReply = { replyTarget = msg },
             onCopy = { onCopyText(msg.body) },
             onSave = if (msg.attachmentPath.isNotBlank() && msg.messageKind != MessageContentKind.AUDIO) {

@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -82,6 +87,7 @@ fun MessageBubble(
     isHighlighted: Boolean = false,
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onSwipeReply: (MessageModel) -> Unit = {},
+    onCancelUpload: (MessageModel) -> Unit = {},
 ) {
     val isMine = message.outgoing
     val bubbleColor = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
@@ -187,34 +193,58 @@ fun MessageBubble(
                     onOpenUrl = onOpenUrl,
                 )
 
+                val hasAttachment = message.attachmentPath.isNotBlank() || message.attachmentSizeBytes > 0L
+                val isSendingOrQueued = message.deliveryStatus == MessageDeliveryStatus.SENDING ||
+                    message.deliveryStatus == MessageDeliveryStatus.QUEUED_WAITING_ONLINE
                 val uploadDisplay = MessageUploadPolicy.resolveUploadDisplay(
                     isOutgoing = isMine,
-                    hasAttachment = message.attachmentPath.isNotBlank() || message.attachmentSizeBytes > 0L,
+                    hasAttachment = hasAttachment,
                     isTrackedActive = isUploading,
                     trackedFraction = uploadProgress,
                 )
+                val showCancelCross = MessageUploadPolicy.canCancelUpload(
+                    isOutgoing = isMine,
+                    hasAttachment = hasAttachment,
+                    isTrackedActive = isUploading,
+                    isSendingOrQueued = isSendingOrQueued,
+                )
                 if (uploadDisplay != null) {
-                    Column(
+                    Row(
                         modifier = Modifier.padding(top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val barMod = Modifier
-                            .width(200.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                        if (uploadDisplay.fraction != null) {
-                            LinearProgressIndicator(progress = { uploadDisplay.fraction }, modifier = barMod)
-                            Text(
-                                text = stringResource(R.string.state_uploading_percent, uploadDisplay.percent ?: 0),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor.copy(alpha = 0.85f),
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = barMod)
-                            Text(
-                                text = stringResource(R.string.state_sending),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor.copy(alpha = 0.85f),
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val barMod = Modifier
+                                .width(184.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                            val fraction = uploadDisplay.fraction
+                            if (fraction != null) {
+                                LinearProgressIndicator(progress = { fraction }, modifier = barMod)
+                                Text(
+                                    text = stringResource(R.string.state_uploading_percent, uploadDisplay.percent ?: 0),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = contentColor.copy(alpha = 0.85f),
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = barMod)
+                                Text(
+                                    text = stringResource(R.string.state_sending),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = contentColor.copy(alpha = 0.85f),
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { onCancelUpload(message) },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.action_cancel_upload),
+                                modifier = Modifier.size(16.dp),
+                                tint = contentColor.copy(alpha = 0.85f),
                             )
                         }
                     }
@@ -233,6 +263,19 @@ fun MessageBubble(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                    }
+                    if (uploadDisplay == null && showCancelCross) {
+                        IconButton(
+                            onClick = { onCancelUpload(message) },
+                            modifier = Modifier.size(24.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.action_cancel_upload),
+                                modifier = Modifier.size(14.dp),
+                                tint = contentColor.copy(alpha = 0.8f),
+                            )
+                        }
                     }
                     Text(
                         text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestampMs)),

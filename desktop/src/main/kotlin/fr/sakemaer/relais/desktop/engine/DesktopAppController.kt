@@ -127,6 +127,7 @@ class DesktopAppController(
                 interfaces = ifaces,
                 announces = identityDao.listAnnounces(),
                 nomadBookmarks = identityDao.listNomadBookmarks(),
+                uploadProgressByMessage = engine.uploadProgressByMessage,
             )
         }
         if (needsFollowUpRefresh) scope.launch { refresh() }
@@ -273,7 +274,8 @@ class DesktopAppController(
         refresh()
         val r = engine.router ?: return
         scope.launch {
-            r.sendMessage(RelaisCryptoPrimitives.hexToBytes(msg.conversationId), fields = LxmfInteractionCodec.encodeReactionFields(msg.messageHash, emoji, remove = already))
+            val fields = LxmfInteractionCodec.encodeReactionFields(msg.messageHash, emoji, remove = already) + fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec.encodeCapabilityFields(LxmfConstants.CAP_DEFAULT_MASK)
+            r.sendMessage(RelaisCryptoPrimitives.hexToBytes(msg.conversationId), fields = fields)
         }
     }
 
@@ -337,7 +339,9 @@ class DesktopAppController(
     fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
     fun unblockContact(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun renameContact(dest: String, name: String) { contactsDao.renameContact(dest, name); refresh() }
-    fun deleteMessage(msg: SharedMessage) { messagesDao.deleteMessage(msg.messageHash); refresh() }
+    fun deleteMessage(msg: SharedMessage) { engine.cancelUpload(msg.messageHash); messagesDao.deleteMessage(msg.messageHash); refresh() }
+    fun cancelUpload(msg: SharedMessage) = engine.cancelUpload(msg.messageHash)
+    fun retryMessage(msg: SharedMessage) = engine.retryFailedMessage(msg.messageHash)
     fun togglePref(convId: String, col: String, value: Boolean) { messagesDao.setPref(convId, col, value); refresh() }
     fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.update { it.clearActiveConversation() }; refresh() }
     fun addContact(dest: String, name: String, idHash: String = "", pk: String = "") { contactsDao.upsertContact(dest, name, idHash, pk, "TRUSTED"); refresh() }
@@ -347,7 +351,7 @@ class DesktopAppController(
     fun togglePtt() = engine.togglePttMode()
     fun setPttTalking(talking: Boolean) = engine.setPttTalking(talking)
     fun sendTyping(convId: String, active: Boolean) = engine.sendTyping(convId, active)
-    fun introduce(targetDest: String, peer: SharedContact) { scope.launch { val r = engine.router ?: return@launch; r.sendMessage(RelaisCryptoPrimitives.hexToBytes(targetDest), content = peer.displayName, fields = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.encodeFields(fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.ContactCardPayload(peer.destHash, peer.displayName, peer.publicKeyHex))) } }
+    fun introduce(targetDest: String, peer: SharedContact) { scope.launch { val r = engine.router ?: return@launch; val card = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.ContactCardPayload(peer.destHash, peer.displayName, peer.publicKeyHex); r.sendMessage(RelaisCryptoPrimitives.hexToBytes(targetDest), content = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.buildFallbackBody(card), fields = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.encodeFields(card)) } }
     fun acceptGroup(gid: String) { contactsDao.upsertGroup(gid, contactsDao.getGroup(gid)?.name ?: "Group", "ACTIVE"); refresh() }
     fun declineGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); refresh() }
     fun renameGroup(gid: String, name: String) { contactsDao.upsertGroup(gid, name, "ACTIVE"); refresh() }

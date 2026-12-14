@@ -344,6 +344,10 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
         db.writableDatabase.delete("pending_outbound_queue", "queue_id = ?", arrayOf(queueId))
     }
 
+    fun removeQueueItemsForMessage(messageHash: String) {
+        db.writableDatabase.delete("pending_outbound_queue", "message_hash = ?", arrayOf(messageHash))
+    }
+
     fun countPendingQueueForMessage(messageHash: String): Int {
         db.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM pending_outbound_queue WHERE message_hash = ?",

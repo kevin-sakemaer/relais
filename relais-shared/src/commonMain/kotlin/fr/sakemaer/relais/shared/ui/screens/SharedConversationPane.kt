@@ -102,6 +102,9 @@ fun SharedConversationPane(
     onReact: (SharedMessage, String) -> Unit,
     onCopyText: (String) -> Unit,
     onDeleteMessage: (SharedMessage) -> Unit,
+    uploadProgressByMessage: Map<String, Float?> = emptyMap(),
+    onCancelUpload: (SharedMessage) -> Unit = {},
+    onRetryMessage: (SharedMessage) -> Unit = {},
 ) {
     var draft by remember(conversationId) { mutableStateOf("") }
     var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
@@ -301,6 +304,10 @@ fun SharedConversationPane(
                             onToggleQuotedVoicePlay = { quotedMsg?.let(onToggleVoicePlay) },
                             isHighlighted = highlightedMessageHash == msg.messageHash,
                             myDestHash = myDestHash,
+                            isUploading = msg.messageHash in uploadProgressByMessage,
+                            uploadProgress = uploadProgressByMessage[msg.messageHash],
+                            onCancelUpload = { onCancelUpload(msg) },
+                            onRetry = { onRetryMessage(msg) },
                             onShowInfo = { infoMessage = msg },
                             onJumpToReply = { replyHash, replyQuote ->
                                 val hasLeading = typingSummary != null

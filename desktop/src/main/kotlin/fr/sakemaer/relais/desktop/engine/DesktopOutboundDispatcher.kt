@@ -17,7 +17,9 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTypingCodec
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
+import fr.sakemaer.relais.shared.core.OutboundTransferRegistry
 import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.core.UploadCancelledException
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
@@ -43,6 +45,19 @@ internal class DesktopOutboundDispatcher(
     private val peerSendMutexes = ConcurrentHashMap<String, Mutex>()
     private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
     private val lastTypingSentByConv = ConcurrentHashMap<String, Pair<TypingKind?, Long>>()
+    private val transferRegistry = OutboundTransferRegistry()
+
+    fun currentUploadProgress(): Map<String, Float?> = transferRegistry.snapshotProgress()
+
+    fun cancelUpload(messageHash: String, onStateUpdated: (() -> Unit)? = null) {
+        transferRegistry.cancel(messageHash)
+        messagesDao.removeQueueEntriesForMessage(messageHash)
+        val cur = messagesDao.getMessage(messageHash)?.deliveryState
+        if (cur == SharedDeliveryState.SENDING) {
+            messagesDao.updateDeliveryState(messageHash, SharedDeliveryState.FAILED, 0L)
+        }
+        onStateUpdated?.invoke()
+    }
 
     fun resolveRecipientIdentity(targetHex: String, transport: RnsTransport): RnsIdentity? {
         val clean = LxmaUriCodec.normalizeDestHashHex(targetHex) ?: return null
@@ -141,10 +156,68 @@ internal class DesktopOutboundDispatcher(
         messagesDao.upsertMessage(localMsg)
         onStateUpdated?.invoke()
         if (isSelf) return
+        dispatchPreparedMessage(router, transport, msgHash, convId, isGroup, body, kind, plainBytes, attName, replyTo?.messageHash.orEmpty(), computedReplyQuote, onStateUpdated)
+    }
 
+    suspend fun retryFailedMessage(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        messageHash: String,
+        onStateUpdated: (() -> Unit)? = null,
+    ) {
+        val m = messagesDao.getMessage(messageHash) ?: return
+        if (!m.outgoing || m.deliveryState != SharedDeliveryState.FAILED || m.conversationId == SharedConstants.SELF_NOTE_ID) return
+        transferRegistry.clearCancelled(messageHash)
+        messagesDao.removeQueueEntriesForMessage(messageHash)
+        messagesDao.updateDeliveryState(messageHash, SharedDeliveryState.SENDING, 0L)
+        onStateUpdated?.invoke()
+        val bytes = if (m.attachmentPath.isNotBlank()) vault.readAttachmentBytes(m.attachmentPath) else null
+        dispatchPreparedMessage(router, transport, m.messageHash, m.conversationId, m.isGroup, m.body, m.kind, bytes, m.attachmentName, m.replyToHash, m.replyQuote, onStateUpdated)
+    }
+
+    private suspend fun withTrackedUpload(
+        msgHash: String,
+        trackUpload: Boolean,
+        onStateUpdated: (() -> Unit)?,
+        block: suspend (progressCb: ((Float) -> Unit)?) -> Unit,
+    ) {
+        if (trackUpload) {
+            transferRegistry.setProgress(msgHash, null)
+            onStateUpdated?.invoke()
+        }
+        try {
+            val cb: ((Float) -> Unit)? = if (trackUpload) {
+                { p -> transferRegistry.setProgress(msgHash, p); onStateUpdated?.invoke() }
+            } else null
+            transferRegistry.runCancellable(msgHash) { block(cb) }
+        } catch (_: UploadCancelledException) {
+            messagesDao.removeQueueEntriesForMessage(msgHash)
+            if (messagesDao.getMessage(msgHash)?.deliveryState == SharedDeliveryState.SENDING) {
+                messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.FAILED, 0L)
+            }
+        } finally {
+            if (trackUpload) transferRegistry.clearProgress(msgHash)
+            onStateUpdated?.invoke()
+        }
+    }
+
+    private suspend fun dispatchPreparedMessage(
+        router: LxmfRouter,
+        transport: RnsTransport,
+        msgHash: String,
+        convId: String,
+        isGroup: Boolean,
+        body: String,
+        kind: SharedMessageKind,
+        plainBytes: ByteArray?,
+        attName: String,
+        replyToHash: String,
+        computedReplyQuote: String,
+        onStateUpdated: (() -> Unit)?,
+    ) {
         val fields = LinkedHashMap<Int, Any?>()
         fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-        if (replyTo != null) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyTo.messageHash, computedReplyQuote))
+        if (replyToHash.isNotBlank()) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyToHash, computedReplyQuote))
         if (plainBytes != null) buildAttachmentFields(fields, kind, attName, plainBytes)
         val targets = if (isGroup) {
             val (gFields, gTargets) = buildGroupEnvelope(convId, router.deliveryDestHex)
@@ -157,39 +230,38 @@ internal class DesktopOutboundDispatcher(
         val serializeSmall = plainBytes == null || plainBytes.size <= SMALL_SERIALIZE_LIMIT_BYTES
         var anyDelivered = false
         var anyPropagated = false
-        for (target in targets) {
-            val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(target) }.getOrNull() ?: continue
-            val res = withPeerLockIfSmall(target, serializeSmall) {
-                router.sendMessage(
-                    destinationHash16 = destBytes,
-                    content = body,
-                    fields = fields,
-                    recipientIdentityHint = resolveRecipientIdentity(target, transport),
-                    preferDirectLink = plainBytes != null,
-                    onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msgHash, target) },
-                )
-            }
-            when (res.outcome) {
-                LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
-                LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC -> anyDelivered = true
-                LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED -> anyPropagated = true
-                LxmfRouter.DeliveryOutcome.FAILED_NO_PATH,
-                LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> {
-                    val alreadyRead = !isGroup && (messagesDao.getMessage(msgHash)?.peerReadAtMs ?: 0L) > 0L
-                    if (alreadyRead) {
-                        anyDelivered = true
-                    } else {
-                        messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msgHash, target, if (isGroup) convId else "")
+        withTrackedUpload(msgHash, plainBytes != null, onStateUpdated) { progressCb ->
+            for (target in targets) {
+                val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(target) }.getOrNull() ?: continue
+                val res = withPeerLockIfSmall(target, serializeSmall) {
+                    router.sendMessage(
+                        destinationHash16 = destBytes,
+                        content = body,
+                        fields = fields,
+                        recipientIdentityHint = resolveRecipientIdentity(target, transport),
+                        preferDirectLink = plainBytes != null,
+                        onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msgHash, target) },
+                        onProgress = progressCb,
+                    )
+                }
+                when (res.outcome) {
+                    LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
+                    LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC -> anyDelivered = true
+                    LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED -> anyPropagated = true
+                    LxmfRouter.DeliveryOutcome.FAILED_NO_PATH,
+                    LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> {
+                        val alreadyRead = !isGroup && (messagesDao.getMessage(msgHash)?.peerReadAtMs ?: 0L) > 0L
+                        if (alreadyRead) anyDelivered = true
+                        else messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msgHash, target, if (isGroup) convId else "")
                     }
                 }
             }
+            if (anyDelivered) {
+                messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
+            } else if (anyPropagated) {
+                messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.SENT, 0L)
+            }
         }
-        if (anyDelivered) {
-            messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
-        } else if (anyPropagated) {
-            messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.SENT, 0L)
-        }
-        onStateUpdated?.invoke()
     }
 
     suspend fun flushOutboundQueue(
@@ -213,6 +285,10 @@ internal class DesktopOutboundDispatcher(
             }
         }
         for (entry in msgItems) {
+            if (transferRegistry.isCancelled(entry.messageHash)) {
+                messagesDao.removeQueueEntriesForMessage(entry.messageHash)
+                continue
+            }
             if (!inFlightMessages.add(entry.messageHash)) continue
             try {
                 val m = messagesDao.getMessage(entry.messageHash)
@@ -231,27 +307,29 @@ internal class DesktopOutboundDispatcher(
                     fields.putAll(buildGroupEnvelope(entry.groupId, router.deliveryDestHex).first)
                 }
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(entry.targetDestHash) }.getOrNull() ?: continue
-                val res = withPeerLockIfSmall(entry.targetDestHash, bytes == null || bytes.size <= SMALL_SERIALIZE_LIMIT_BYTES) {
-                    router.sendMessage(
-                        destinationHash16 = destBytes,
-                        content = m.body,
-                        fields = fields,
-                        recipientIdentityHint = resolveRecipientIdentity(entry.targetDestHash, transport),
-                        preferDirectLink = bytes != null,
-                        onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, m.messageHash, entry.targetDestHash) },
-                    )
-                }
-                val mappedState = res.outcome.toSharedDeliveryStateOrNull()
-                if (mappedState != null) {
-                    messagesDao.removeQueueEntry(entry.queueId)
-                    if (mappedState == SharedDeliveryState.DELIVERED) {
-                        messagesDao.updateDeliveryState(m.messageHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
-                    } else if (m.deliveryState != SharedDeliveryState.DELIVERED) {
-                        messagesDao.updateDeliveryState(m.messageHash, SharedDeliveryState.SENT, 0L)
+                withTrackedUpload(m.messageHash, bytes != null, onStateUpdated) { progressCb ->
+                    val res = withPeerLockIfSmall(entry.targetDestHash, bytes == null || bytes.size <= SMALL_SERIALIZE_LIMIT_BYTES) {
+                        router.sendMessage(
+                            destinationHash16 = destBytes,
+                            content = m.body,
+                            fields = fields,
+                            recipientIdentityHint = resolveRecipientIdentity(entry.targetDestHash, transport),
+                            preferDirectLink = bytes != null,
+                            onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, m.messageHash, entry.targetDestHash) },
+                            onProgress = progressCb,
+                        )
                     }
-                    onStateUpdated?.invoke()
-                } else {
-                    messagesDao.bumpQueueRetry(entry.queueId, entry.attempts)
+                    val mappedState = res.outcome.toSharedDeliveryStateOrNull()
+                    if (mappedState != null) {
+                        messagesDao.removeQueueEntry(entry.queueId)
+                        if (mappedState == SharedDeliveryState.DELIVERED) {
+                            messagesDao.updateDeliveryState(m.messageHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
+                        } else if (m.deliveryState != SharedDeliveryState.DELIVERED) {
+                            messagesDao.updateDeliveryState(m.messageHash, SharedDeliveryState.SENT, 0L)
+                        }
+                    } else {
+                        messagesDao.bumpQueueRetry(entry.queueId, entry.attempts)
+                    }
                 }
             } finally {
                 inFlightMessages.remove(entry.messageHash)

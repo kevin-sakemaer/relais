@@ -291,6 +291,8 @@ fun RelaisConversationHost(
         onOpenHeaderInfo = onOpenHeaderInfo,
         onBack = onBack,
         showBackButton = showBackButton,
+        onCancelUpload = { msg -> scope.launch(Dispatchers.IO) { outboundGateway.cancelOutboundUpload(msg.messageHash) } },
+        onRetryMessage = { msg -> scope.launch(Dispatchers.IO) { outboundGateway.retryFailedMessage(msg.messageHash) } },
     )
 
     if (showLocationPicker) {

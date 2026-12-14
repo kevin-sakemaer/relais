@@ -290,6 +290,9 @@ private fun DesktopSplitShell(
                                     onReact = controller::toggleReaction,
                                     onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
                                     onDeleteMessage = controller::deleteMessage,
+                                    uploadProgressByMessage = state.uploadProgressByMessage,
+                                    onCancelUpload = controller::cancelUpload,
+                                    onRetryMessage = controller::retryMessage,
                                 )
                             }
                         }
