@@ -1,12 +1,12 @@
 # Relais Screenshots Gallery
 
-Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and Android Mobile in both Dark and Light themes.
+Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Android Tablet, and Android Phone in both Dark and Light themes. For screen-by-screen documentation of every UI element, see the **[Relais User Guide (GitHub Wiki)](https://github.com/kevin-sakemaer/relais/wiki)**.
 
 *(All screenshots use anonymized demo identities and synthetic addresses.)*
 
 ---
 
-## Desktop & Tablet (3/4-Pane Split Layout)
+## Desktop (3/4-Pane Split Layout)
 
 ### Encrypted Messaging & Contact Inspector (Dark Theme)
 ![Relais Desktop Messaging - Dark Theme](desktop-messaging-dark.png)
@@ -28,6 +28,13 @@ Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and An
 
 ---
 
+## Android Tablet (4-Pane Split Layout)
+
+### Encrypted Messaging & Contact Inspector (Light Theme)
+![Relais Android Tablet 4-Pane Messaging - Light Theme](tablet-messaging-light.png)
+
+---
+
 ## Android Phone
 
 <table>
@@ -36,11 +43,11 @@ Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Tablet, and An
     <td align="center"><strong>Conversation Thread (Light Theme)</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="mobile-chats-dark.png" alt="Mobile Chats List Dark Theme" width="320"></td>
-    <td align="center"><img src="mobile-conversation-light.png" alt="Mobile Conversation Light Theme" width="320"></td>
+    <td align="center"><img src="mobile-chats-dark.png" alt="Android Phone Chats List Dark Theme" width="320"></td>
+    <td align="center"><img src="mobile-conversation-light.png" alt="Android Phone Conversation Light Theme" width="320"></td>
   </tr>
 </table>
 
 ---
 
-← [Back to README](../../README.md)
+← [Back to README](../../README.md) · [User Guide (GitHub Wiki)](https://github.com/kevin-sakemaer/relais/wiki)

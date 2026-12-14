@@ -7,6 +7,7 @@
   <p>
     <a href="https://relais.sakemaer.fr/">Official Website (EN)</a> ·
     <a href="https://relais.sakemaer.fr/fr/">Site officiel (FR)</a> ·
+    <a href="https://github.com/kevin-sakemaer/relais/wiki">User Guide (Wiki)</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/releases/latest">Download</a> ·
     <a href="docs/screenshots/README.md">Screenshots Gallery</a>
   </p>
@@ -24,20 +25,22 @@ Behind a clean, familiar everyday interface, Relais runs on the decentralized **
 
 ![Relais Desktop - 4-Pane Workspace (Dark Theme)](docs/screenshots/desktop-messaging-dark.png)
 
+![Relais Android Tablet - 4-Pane Split Workspace (Light Theme)](docs/screenshots/tablet-messaging-light.png)
+
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-chats-dark.png" alt="Relais Mobile - Chats List" width="260"><br>
-      <sub>Direct chats, groups &amp; encrypted <em>Note to Self</em></sub>
+      <img src="docs/screenshots/mobile-chats-dark.png" alt="Relais Android Phone - Chats List (Dark Theme)" width="260"><br>
+      <sub><strong>Android Phone (Dark)</strong> · Direct chats, groups &amp; <em>Note to Self</em></sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-conversation-light.png" alt="Relais Mobile - Conversation Thread" width="260"><br>
-      <sub>Encrypted chat thread with read receipts</sub>
+      <img src="docs/screenshots/mobile-conversation-light.png" alt="Relais Android Phone - Conversation Thread (Light Theme)" width="260"><br>
+      <sub><strong>Android Phone (Light)</strong> · Encrypted chat thread with read receipts</sub>
     </td>
   </tr>
 </table>
 
-👉 **[Browse the full screenshots gallery (8 views: Light & Dark themes, Calls, QR Code, Settings, Onboarding)](docs/screenshots/README.md)**
+👉 **[Browse the full screenshots gallery (9 views: Desktop, Android Tablet & Phone, Light & Dark)](docs/screenshots/README.md)** · **[Read the illustrated User Guide on GitHub Wiki](https://github.com/kevin-sakemaer/relais/wiki)**
 
 ---
 
@@ -72,6 +75,7 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 
 ## Learn More
 
+- **[User Guide (GitHub Wiki)](https://github.com/kevin-sakemaer/relais/wiki)**: Complete illustrated documentation of every UI screen and mesh feature across Android Phone, Android Tablet, and Desktop.
 - **[ARCHITECTURE.md](ARCHITECTURE.md)**: Module breakdown, cryptography stack, Reticulum `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` protocols, and CI/CD pipelines.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: Prerequisites, building Android/Desktop, running tests, engineering rules, and Pull Request workflow.
 - **[packaging/README.md](packaging/README.md)**: Detailed Desktop packaging guide (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).
