@@ -337,7 +337,7 @@ class ProcessInboundLxmfUseCase(
         msg.fields[LxmfConstants.FIELD_AUDIO] == null &&
         msg.fields[LxmfConstants.FIELD_FILE_ATTACHMENTS] == null &&
         msg.fields[LxmfConstants.FIELD_TELEMETRY] == null &&
-        msg.fields[LxmfConstants.FIELD_READ_RECEIPT] == null &&
+        LxmfReadReceiptCodec.decodeReadReceipt(msg.fields) == null &&
         LxmfInteractionCodec.decodeReaction(msg.fields) == null &&
         LxmfContactCardCodec.decode(msg.fields, msg.content) == null
 

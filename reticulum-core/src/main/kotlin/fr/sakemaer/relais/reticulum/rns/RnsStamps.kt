@@ -3,7 +3,9 @@ package fr.sakemaer.relais.reticulum.rns
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.core.crypto.X25519Curve
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import java.math.BigInteger
 import kotlin.math.floor
 
@@ -202,18 +204,18 @@ object RnsStamps {
         stampSize: Int = RnsConstants.STAMP_LENGTH,
         timeoutMs: Long = 45_000L,
         workerCount: Int = defaultWorkerCount(),
-    ): StampResult? = withContext(Dispatchers.IO) {
+    ): StampResult? = runInterruptible(Dispatchers.IO) {
         generateStampBlocking(material, targetCost, stampSize, timeoutMs, workerCount)
-    }
+    }.also { currentCoroutineContext().ensureActive() }
 
     suspend fun generateStampedKey(
         material: ByteArray,
         targetCost: Double,
         timeoutMs: Long = 15_000L,
         workerCount: Int = defaultWorkerCount(),
-    ): StampedKeyResult? = withContext(Dispatchers.IO) {
+    ): StampedKeyResult? = runInterruptible(Dispatchers.IO) {
         generateStampedKeyBlocking(material, targetCost, timeoutMs, workerCount)
-    }
+    }.also { currentCoroutineContext().ensureActive() }
 
     fun generateStampBlocking(
         material: ByteArray,

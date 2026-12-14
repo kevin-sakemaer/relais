@@ -43,9 +43,9 @@ internal class DesktopRouteTracker {
         val persisted = identityDao.listAnnounces(500).firstOrNull {
             it.destHash.equals(clean, ignoreCase = true)
         } ?: return null
-        val ifaceType = identityDao.getInterfaces()
-            .firstOrNull { it.id == persisted.viaInterface }
-            ?.type
+        val configuredIface = identityDao.getInterfaces().firstOrNull { it.id == persisted.viaInterface }
+        if (configuredIface != null && !configuredIface.enabled) return null
+        val ifaceType = configuredIface?.type
         return PeerRouteClassifier.fromRoute(
             interfaceTypeOrKind = ifaceType,
             interfaceId = persisted.viaInterface,

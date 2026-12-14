@@ -68,9 +68,8 @@ internal object RnsLinkHandshakeCoordinator {
         if (!Ed25519.verify(peerId.ed25519Public32, signedData, signature)) return
 
         val derived = RnsLinkWireCodec.deriveSessionKey64(link.currentX25519Pair.privateKey, respEphXPub, link.linkId) ?: return
-        link.transport.pathTable.updatePath(
+        link.transport.pathTable.recordLinkProofPath(
             destHash = link.destinationHash,
-            nextHop = packet.transportId,
             hops = packet.hops.coerceAtLeast(1),
             interfaceId = interfaceId,
             preferDirectLocal = link.transport.isDirectLocalInterface(interfaceId),

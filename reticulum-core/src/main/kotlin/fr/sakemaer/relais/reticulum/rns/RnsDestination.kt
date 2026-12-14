@@ -98,6 +98,7 @@ object RnsDestination {
         context: Int = RnsConstants.CONTEXT_NONE,
         destinationStamp14: ByteArray? = null,
         linkRequestCost: Double = RnsConstants.DEFAULT_LR_COST,
+        announceEmittedSec: Long? = null,
     ): RnsPacket {
         require(identity.hasPrivateKey) { "Signing identity requires private key" }
         val nh = nameHash(appName, *aspects)
@@ -118,7 +119,7 @@ object RnsDestination {
         val pubKey = identity.publicKey
         val randomHash = ByteArray(RnsConstants.RANDOM_HASH_BYTES).apply {
             val timeBytes = ByteArray(5)
-            val nowSec = System.currentTimeMillis() / 1000L
+            val nowSec = announceEmittedSec ?: (System.currentTimeMillis() / 1000L)
             for (i in 0 until 5) {
                 timeBytes[4 - i] = ((nowSec ushr (i * 8)) and 0xFF).toByte()
             }

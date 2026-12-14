@@ -28,6 +28,8 @@ object LxstConstants {
     const val PROFILE_QUALITY_MAX = 0x60
     const val PROFILE_LATENCY_ULTRA_LOW = 0x70
     const val PROFILE_LATENCY_LOW = 0x80
+    const val PROFILE_STREAM_BALANCED = 0x90
+    const val PROFILE_STREAM_HIGH = 0xA0
     const val MODE_FULL_DUPLEX = 0x01
     const val MODE_HALF_DUPLEX = 0x02
 
@@ -58,6 +60,8 @@ enum class LxstCallProfile(
 
         fun fallbackForUnsupportedId(id: Int): LxstCallProfile = when (id) {
             LxstConstants.PROFILE_LATENCY_ULTRA_LOW -> LL
+            LxstConstants.PROFILE_STREAM_BALANCED,
+            LxstConstants.PROFILE_STREAM_HIGH -> SHQ
             else -> MQ
         }
     }

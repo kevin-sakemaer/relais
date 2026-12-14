@@ -18,14 +18,18 @@ class PathTable(
         val timestampMs: Long,
         val expiresAtMs: Long,
         val isDirectLocal: Boolean = false,
+        val randomBlobs: List<ByteArray> = emptyList(),
+        val state: PathState = PathState.UNKNOWN,
     )
 
     private val lock = Any()
     private val paths = HashMap<String, PathEntry>()
+    private val maxAnnounceEmittedByDestHex = HashMap<String, Long>()
     private val identitiesByDestHex = HashMap<String, RnsIdentity>()
     private val ratchetsByDestHex = HashMap<String, ByteArray>()
     private val linkCostByDestHex = HashMap<String, Double>()
     private val lxmfStampCostByDestHex = HashMap<String, Int>()
+    private val lxmfStampCostExactByDestHex = HashMap<String, Double>()
     private val propagationStampCostByDestHex = HashMap<String, Int>()
     private val propagationStampCostExactByDestHex = HashMap<String, Double>()
     private val propagationTransferLimitKbByDestHex = HashMap<String, Int>()
@@ -53,12 +57,30 @@ class PathTable(
         interfaceId: String,
         nowMs: Long = System.currentTimeMillis(),
         preferDirectLocal: Boolean = false,
+        randomBlob: ByteArray? = null,
+        isPathResponse: Boolean = false,
     ): Boolean {
         val hex = RelaisCryptoPrimitives.toHexLower(destHash)
         val newEntry = synchronized(lock) {
             val existing = paths[hex]
-            val shouldReplace = shouldReplaceEntry(existing, hops, interfaceId, preferDirectLocal, nowMs)
+            val maxEmitted = maxAnnounceEmittedByDestHex[hex] ?: 0L
+            val shouldReplace = PathSelectionPolicy.shouldAcceptAnnounce(
+                existing = existing,
+                maxObservedEmittedSec = maxEmitted,
+                hops = hops,
+                interfaceId = interfaceId,
+                preferDirectLocal = preferDirectLocal,
+                randomBlob = randomBlob,
+                isPathResponse = isPathResponse,
+                nowMs = nowMs,
+            )
             if (shouldReplace) {
+                val baseBlobs = if (existing != null && existing.expiresAtMs > nowMs) existing.randomBlobs else emptyList()
+                val mergedBlobs = PathSelectionPolicy.appendRandomBlob(baseBlobs, randomBlob)
+                if (randomBlob != null) {
+                    val emitted = PathSelectionPolicy.timebaseFromRandomBlob(randomBlob)
+                    if (emitted > maxEmitted) maxAnnounceEmittedByDestHex[hex] = emitted
+                }
                 PathEntry(
                     destHashHex = hex,
                     nextHop = nextHop?.copyOf(),
@@ -67,6 +89,8 @@ class PathTable(
                     timestampMs = nowMs,
                     expiresAtMs = nowMs + defaultPathTtlMs,
                     isDirectLocal = preferDirectLocal,
+                    randomBlobs = mergedBlobs,
+                    state = PathState.UNKNOWN,
                 ).also { paths[hex] = it }
             } else {
                 null
@@ -95,22 +119,106 @@ class PathTable(
         }
     }
 
-    private fun shouldReplaceEntry(
-        existing: PathEntry?,
+    fun canAcceptAnnounce(
+        destHash: ByteArray,
         hops: Int,
         interfaceId: String,
-        preferDirectLocal: Boolean,
-        nowMs: Long,
+        isDirectLocal: Boolean,
+        randomBlob: ByteArray?,
+        isPathResponse: Boolean,
+        nowMs: Long = System.currentTimeMillis(),
     ): Boolean {
-        if (existing == null || existing.expiresAtMs <= nowMs) return true
-        if (hops < existing.hops) return true
-        if (hops == existing.hops) {
-            return existing.interfaceId == interfaceId ||
-                preferDirectLocal ||
-                !existing.isDirectLocal ||
-                (nowMs - existing.timestampMs) > DIRECT_LOCAL_HOLD_MS
+        val hex = RelaisCryptoPrimitives.toHexLower(destHash)
+        synchronized(lock) {
+            return PathSelectionPolicy.shouldAcceptAnnounce(
+                existing = paths[hex],
+                maxObservedEmittedSec = maxAnnounceEmittedByDestHex[hex] ?: 0L,
+                hops = hops,
+                interfaceId = interfaceId,
+                preferDirectLocal = isDirectLocal,
+                randomBlob = randomBlob,
+                isPathResponse = isPathResponse,
+                nowMs = nowMs,
+            )
         }
-        return (nowMs - existing.timestampMs) > SHORTER_PATH_HOLD_MS
+    }
+
+    /**
+     * Records a verified `LRPROOF` path without wiping an existing multi-hop `nextHop`
+     * (`RNS/Transport.py:3098-3111`).
+     */
+    fun recordLinkProofPath(
+        destHash: ByteArray,
+        hops: Int,
+        interfaceId: String,
+        nowMs: Long = System.currentTimeMillis(),
+        preferDirectLocal: Boolean = false,
+    ): Boolean {
+        val hex = RelaisCryptoPrimitives.toHexLower(destHash)
+        val normalizedHops = hops.coerceAtLeast(1)
+        val updated = synchronized(lock) {
+            val existing = paths[hex]
+            if (normalizedHops <= 1) {
+                PathEntry(
+                    destHashHex = hex,
+                    nextHop = null,
+                    hops = 1,
+                    interfaceId = interfaceId,
+                    timestampMs = nowMs,
+                    expiresAtMs = nowMs + defaultPathTtlMs,
+                    isDirectLocal = preferDirectLocal,
+                    randomBlobs = existing?.randomBlobs.orEmpty(),
+                    state = PathState.RESPONSIVE,
+                ).also { paths[hex] = it }
+            } else if (existing != null && existing.interfaceId == interfaceId && existing.nextHop != null) {
+                existing.copy(
+                    hops = normalizedHops,
+                    timestampMs = nowMs,
+                    expiresAtMs = nowMs + defaultPathTtlMs,
+                    state = PathState.RESPONSIVE,
+                ).also { paths[hex] = it }
+            } else {
+                null
+            }
+        }
+        if (updated != null) {
+            onPathUpdated?.invoke(hex, updated)
+            return true
+        }
+        return false
+    }
+
+    fun markPathResponsive(destHash: ByteArray, nowMs: Long = System.currentTimeMillis()): Boolean =
+        updatePathState(destHash, PathState.RESPONSIVE, nowMs)
+
+    fun markPathUnresponsive(destHash: ByteArray, nowMs: Long = System.currentTimeMillis()): Boolean =
+        updatePathState(destHash, PathState.UNRESPONSIVE, nowMs)
+
+    private fun updatePathState(destHash: ByteArray, state: PathState, nowMs: Long): Boolean {
+        val hex = RelaisCryptoPrimitives.toHexLower(destHash)
+        val updated = synchronized(lock) {
+            val existing = paths[hex] ?: return@synchronized null
+            if (existing.expiresAtMs <= nowMs) return@synchronized null
+            existing.copy(state = state).also { paths[hex] = it }
+        } ?: return false
+        onPathUpdated?.invoke(hex, updated)
+        return true
+    }
+
+    fun invalidatePathsForInterface(interfaceId: String): Int {
+        val removedHexes = ArrayList<String>()
+        synchronized(lock) {
+            val iter = paths.entries.iterator()
+            while (iter.hasNext()) {
+                val entry = iter.next()
+                if (entry.value.interfaceId == interfaceId) {
+                    removedHexes.add(entry.key)
+                    iter.remove()
+                }
+            }
+        }
+        for (hex in removedHexes) onPathUpdated?.invoke(hex, null)
+        return removedHexes.size
     }
 
     fun getPath(destHash: ByteArray, nowMs: Long = System.currentTimeMillis()): PathEntry? {
@@ -190,6 +298,7 @@ class PathTable(
         val hex = RelaisCryptoPrimitives.toHexLower(destHash)
         synchronized(lock) {
             lxmfStampCostByDestHex[hex] = stampCost
+            lxmfStampCostExactByDestHex[hex] = stampCost.toDouble()
         }
     }
 
@@ -197,6 +306,21 @@ class PathTable(
         val hex = RelaisCryptoPrimitives.toHexLower(destHash)
         synchronized(lock) {
             return lxmfStampCostByDestHex[hex]
+        }
+    }
+
+    fun rememberLxmfStampCostExact(destHash: ByteArray, stampCost: Double) {
+        val hex = RelaisCryptoPrimitives.toHexLower(destHash)
+        synchronized(lock) {
+            lxmfStampCostExactByDestHex[hex] = stampCost
+            lxmfStampCostByDestHex[hex] = kotlin.math.ceil(stampCost).toInt()
+        }
+    }
+
+    fun recallLxmfStampCostExact(destHash: ByteArray): Double? {
+        val hex = RelaisCryptoPrimitives.toHexLower(destHash)
+        synchronized(lock) {
+            return lxmfStampCostExactByDestHex[hex] ?: lxmfStampCostByDestHex[hex]?.toDouble()
         }
     }
 
@@ -249,10 +373,12 @@ class PathTable(
 
     fun clear() = synchronized(lock) {
         paths.clear()
+        maxAnnounceEmittedByDestHex.clear()
         identitiesByDestHex.clear()
         ratchetsByDestHex.clear()
         linkCostByDestHex.clear()
         lxmfStampCostByDestHex.clear()
+        lxmfStampCostExactByDestHex.clear()
         propagationStampCostByDestHex.clear()
         propagationStampCostExactByDestHex.clear()
         propagationTransferLimitKbByDestHex.clear()

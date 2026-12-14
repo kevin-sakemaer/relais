@@ -38,7 +38,7 @@ flowchart TB
 | Module | Targets | Primary Responsibilities |
 | --- | --- | --- |
 | **`:relais-core`** | Pure Kotlin / JVM | Cryptographic primitives (`Ed25519`, `X25519`, `HKDF-SHA256`, `AES-256-GCM`), streaming chunked vault format (`BLKVAULT1`), portable encrypted backup codec (`RELBAK1` via `RelaisBackupCodec`), and `WallClock`. |
-| **`:reticulum-core`** | Pure Kotlin / JVM | Clean-room Reticulum stack (`RNS 1.6.2`, `PathTable`, `RnsLink`, split resources up to 1 GB, `IFAC`), **LXMF `1.3.2`** router & propagation sync, **LXST** voice call signaling (FDX/PTT), **NomadNet** Micron client, **Concentus Opus** / **RFC 7845 Ogg** containers, and **ZXing QR matrix** encoding (`QrMatrixCodec`). |
+| **`:reticulum-core`** | Pure Kotlin / JVM | Independent Kotlin Reticulum stack (`RNS 1.6.2`, `PathTable`, `RnsLink`, split resources up to 1 GB, `IFAC`), **LXMF `1.3.2`** router & propagation sync, **LXST `0.6.2`** wire-interoperable voice call signaling (FDX/PTT), **NomadNet** Micron client, **Concentus Opus** / **RFC 7845 Ogg** containers, and **ZXing QR matrix** encoding (`QrMatrixCodec`). (Authoritative specs: PyPI / `rngit`; official Python LXST `CC BY-NC-ND 4.0` code is not bundled or derived.) |
 | **`:relais-shared`** | KMP (`Android` + `Desktop JVM`) | **Single source of truth** across platforms for: (1) build version (`RelaisBuildVersion` generated from `version.properties`), bilingual EN/FR changelog (`SharedChangelog` + `SharedChangelogArchive`), open-source notices (`SharedOpenSourceNotices`), and string catalog (`SharedStringsCatalog` generated from Android `strings.xml`); (2) shared **pure-Kotlin `domain/`** models, policies, and use cases (`features.*.domain.*`); (3) adaptive navigation & split layout policy (`RelaisNavigationState`, `RelaisAdaptiveLayoutPolicy`); (4) Material 3 palette/shapes (`RelaisSharedTheme`), reusable UI building blocks (`SharedConversationComponents`, `SharedListComponents`, `SharedActionRow`, `SharedFilterChip`, `SharedTelemetrySensorsView`, `SharedMessagingWidgets`, `SharedSplitChrome`) consumed directly by both Android and Desktop, and shared Compose Multiplatform screens (`SharedSettingsSubScreens`, `SharedPickersAndOverlays`, `SharedAdvancedPanes`, `SharedCallsPane`, etc.). |
 | **`:android-reticulum-runtime`** | Android Library | Android hardware & socket drivers (`AutoInterface`, BLE Mesh GATT/Advertising, LoRa RNode USB-OTG & Bluetooth SPP, TCP client), `AudioRecord`/`AudioTrack` voice pipeline, and Camera2/audio helpers. **Invariant: zero `<uses-permission>` declarations in `AndroidManifest.xml`.** |
 | **`:app`** | Android Application | Android-only *feature-first* layer (`fr.sakemaer.relais`), Android Keystore-backed encrypted SQLite (`RelaisDatabaseSchema` + `RelaisVault`), persistent `RelaisNodeService` (`FOREGROUND_SERVICE_REMOTE_MESSAGING` + `stopWithTask="false"`), Koin 4.1.1 DI (`RelaisModules`), **MapLibre** maps, CameraX QR scanner, dynamic colors/edge-to-edge bars, and thin Compose delegates calling `:relais-shared`. |
@@ -64,7 +64,7 @@ Use this decision matrix before creating any file or adding logic:
 | **Desktop JDBC SQLite, OS Keyring, JavaSound, File dialogs, Native Installers** | `:desktop` | JVM Desktop I/O adapters implementing the same shared domain/storage contracts. |
 
 ### Canonical Precedence Rule (Android vs. Desktop)
-Whenever Android and Desktop diverge in business logic, wire formats, privacy gates, telemetry rules, or UI structure, **Android is the canonical source of truth** — **except** for Desktop pointer/mouse ergonomics introduced for desktop usability:
+Whenever Android and Desktop diverge in business logic, wire formats, privacy gates, telemetry rules, or UI structure, **Android is the canonical source of truth**, **except** for Desktop pointer/mouse ergonomics introduced for desktop usability:
 - `Modifier.handCursor()`, `SharedActionRow`, `SharedFilterChip` (`hoveredElevation = 0.dp`, zero raw `FilterChip(` across both `:relais-shared` screens and `:app` features), pill-clipped conversation header (`SharedConversationHeader`), clipped list/bubble hovers (`SharedConversationRowContent`), circular quick-reaction buttons (`SharedQuickReactionBar`), and right-click message context menus (`onSecondaryClick`), enforced automatically by `DesktopHoverAndCursorTest`.
 
 ---
@@ -73,7 +73,7 @@ Whenever Android and Desktop diverge in business logic, wire formats, privacy ga
 
 ### *Feature-First* Layering (`features/<feature>/`)
 Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN boundaries wired on Android via **Koin 4.1.1**:
-- **`domain/`** (**pure Kotlin only** — zero `android.*`, `androidx.*`, `java.sql.*`, `org.maplibre.*`, `java.awt.*`, or `javax.swing.*` imports):
+- **`domain/`** (**pure Kotlin only**: zero `android.*`, `androidx.*`, `java.sql.*`, `org.maplibre.*`, `java.awt.*`, or `javax.swing.*` imports):
   - `model/`: immutable domain models & invariants
   - `repository/`: port interfaces
   - `usecase/`: single-responsibility business actions (`1 UseCase = 1 action`)
@@ -107,12 +107,14 @@ Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN b
 - **Encryption at Rest**:
   - Media files & attachments encrypted using chunked `BLKVAULT1` (`AES-256-GCM`) bound to Android Keystore or Desktop OS keyring (`secret-tool` / Keychain / DPAPI).
   - Cross-device portable backups (`RELBAK1`) use PBKDF2 key derivation + `AES-256-GCM`.
-- **Optional Relais LXMF Extensions** (safely ignored by Sideband, Columba, and MeshChat):
-  - `0x41` (`FIELD_READ_RECEIPT`): encrypted read confirmations.
-  - `0x42` (`FIELD_CONTACT_CARD`): shared contact introductions.
-  - `0x43` (`FIELD_CLIENT_CAPABILITIES`): peer feature flags.
-  - `0x44` (`FIELD_LOCATION_PIN`): distinguishes explicit chat map pins from silent telemetry (`FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM`) persisted only in `contact_telemetry_samples`.
-  - `0x46` (`FIELD_TYPING_INDICATOR`): ephemeral typing/voice recording signals over fast LAN/TCP links only.
+- **Protocol Versions & Authoritative Upstream Source**: `:reticulum-core` aligns with **RNS `1.6.2`**, **LXMF `1.3.2`**, and **LXST `0.6.2`** as shipped on **PyPI / `rngit`** (`ReticulumSpecVersions.kt` and `scripts/interop/requirements-spec.txt`).
+- **Relais LXMF Extension Fields (`0x5201..0x5206`)** (strictly outside official LXMF `1.3.2` `0x00..0x80`, safely ignored by Sideband, Columba, and MeshChat, preserving official `FIELD_COMMENT = 0x41` and `FIELD_CONTINUATION = 0x42`):
+  - `0x5201` (`FIELD_READ_RECEIPT`): encrypted read confirmations.
+  - `0x5202` (`FIELD_CONTACT_CARD`): shared contact introductions.
+  - `0x5203` (`FIELD_CLIENT_CAPABILITIES`): peer feature flags.
+  - `0x5204` (`FIELD_LOCATION_PIN`): distinguishes explicit chat map pins from silent telemetry (`FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM`) persisted only in `contact_telemetry_samples`.
+  - `0x5205` (`FIELD_REACTION_REMOVE`): explicit reaction removal signal.
+  - `0x5206` (`FIELD_TYPING_INDICATOR`): ephemeral typing/voice recording signals over fast LAN/TCP links only.
 - **Closed Privacy Defaults**: unknown incoming messages and calls are disabled by default; optional **IFAC** network/passphrase credentials isolate private TCP relays.
 
 ---
@@ -120,10 +122,10 @@ Every feature across `:app` and `:relais-shared` enforces unidirectional CLEAN b
 ## 6. 4-Level Testing Contract & CI/CD
 
 ### Testing Contract
-1. **Level 1 — JVM Unit Tests** (`:relais-core`, `:reticulum-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`): domain policies, binary codecs, RNS 1.6.2 / LXMF 1.3.2 golden vectors, Desktop encrypted loopback & shared-domain parity tests, and headless Compose UI snapshot rendering.
-2. **Level 2 — Architecture & DI Tests**: domain purity across `:app`, `:android-reticulum-runtime`, and `:relais-shared/commonMain`, 400-line ceiling across all 6 modules, Koin `verify()`, manifest & signing checks, Desktop hover/cursor guards, and EN/FR string catalog completeness.
-3. **Level 3 — Non-Destructive Instrumented Tests (`am instrument`)**: isolated temporary storage cleaned up in `@After` (never `connectedAndroidTest`).
-4. **Level 4 — Release & Smoke Gate**: `aapt2` metadata + `apksigner` certificate checks, non-destructive `adb install -r`, clean `logcat`, and standalone Linux binary smoke run.
+1. **Level 1 - JVM Unit Tests** (`:relais-core`, `:reticulum-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`): domain policies, binary codecs, PyPI-generated RNS `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` golden vectors (`spec-golden-vectors.json`), live Python TCP interop (`scripts/interop/run-live-python-interop.py`), Desktop encrypted loopback & shared-domain parity tests, and headless Compose UI snapshot rendering.
+2. **Level 2 - Architecture & DI Tests**: domain purity across `:app`, `:android-reticulum-runtime`, and `:relais-shared/commonMain`, 400-line ceiling across all 6 modules, Koin `verify()`, manifest & signing checks, Desktop hover/cursor guards, and EN/FR string catalog completeness.
+3. **Level 3 - Non-Destructive Instrumented Tests (`am instrument`)**: isolated temporary storage cleaned up in `@After` (never `connectedAndroidTest`).
+4. **Level 4 - Release & Smoke Gate**: `aapt2` metadata + `apksigner` certificate checks, non-destructive `adb install -r`, clean `logcat`, and standalone Linux binary smoke run.
 
 ### GitHub Actions & GitHub Pages
 - **[.github/workflows/ci.yml](.github/workflows/ci.yml)** (`Verify (Tests, Architecture & Kover)`): required before every **Squash & Merge** to `main`; checks version/changelog alignment, site SEO validation, packaging script syntax, all unit/architecture tests, and all four **Kover 100%** gates (`:relais-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`).

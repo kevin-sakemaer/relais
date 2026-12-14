@@ -9,15 +9,15 @@ Applies to all modules in this repository (`:relais-core`, `:reticulum-core`, `:
   - Desktop JVM adapters (JDBC SQLite, OS keyring, JavaSound, OpenStreetMap tiles, native packaging) live in **`:desktop`**.
   - Pure cryptography, vault container (`BLKVAULT1`), and encrypted backup codec (`RELBAK1`) live in **`:relais-core`**; Reticulum / LXMF / LXST / NomadNet wire codecs, Concentus Opus / Ogg, and QR matrix codecs live in **`:reticulum-core`**.
 - **Strict layer boundaries** across `:app` and `:relais-shared`:
-  - `domain/` — **Pure Kotlin only** (`0 android.*`, `0 androidx.*`, `0 java.sql.*`, `0 org.maplibre.*`, `0 java.awt.*`, `0 javax.swing.*`):
+  - `domain/`: **Pure Kotlin only** (`0 android.*`, `0 androidx.*`, `0 java.sql.*`, `0 org.maplibre.*`, `0 java.awt.*`, `0 javax.swing.*`):
     - `model/`: immutable domain models & invariants
     - `repository/`: port interfaces
     - `usecase/`: single-responsibility business actions (`1 UseCase = 1 action`)
-  - `data/` (`:app`, `:desktop`) — I/O implementations (`dto/`, 1 `mapper/` per real boundary, `datasource/`, `repository/`).
-  - `presentation/` — UI state, thin ViewModel/Controller, thin Compose screens.
-  - `di/` — Koin modules verified statically by `RelaisKoinGraphVerificationTest`.
+  - `data/` (`:app`, `:desktop`): I/O implementations (`dto/`, 1 `mapper/` per real boundary, `datasource/`, `repository/`).
+  - `presentation/`: UI state, thin ViewModel/Controller, thin Compose screens.
+  - `di/`: Koin modules verified statically by `RelaisKoinGraphVerificationTest`.
 - **Canonical Precedence Rule (Android vs. Desktop)**:
-  - Whenever Android and Desktop diverge in business rules, wire formats, privacy defaults, telemetry behavior, or UI structure, **Android is canonical** — **except** Desktop pointer/hover/cursor ergonomics (`Modifier.handCursor()`, `SharedActionRow`, `SharedFilterChip`, zero raw `FilterChip(`, rounded pill header hover, clipped bubble hover, circular reaction buttons, and right-click context menus, guarded by `DesktopHoverAndCursorTest`).
+  - Whenever Android and Desktop diverge in business rules, wire formats, privacy defaults, telemetry behavior, or UI structure, **Android is canonical**, **except** Desktop pointer/hover/cursor ergonomics (`Modifier.handCursor()`, `SharedActionRow`, `SharedFilterChip`, zero raw `FilterChip(`, rounded pill header hover, clipped bubble hover, circular reaction buttons, and right-click context menus, guarded by `DesktopHoverAndCursorTest`).
 - **Single Owner**:
   - Hardware radios & node lifecycle: owned solely by `RelaisNodeEngineCoordinator` + `RelaisDriversManager` inside `RelaisNodeService` (`FOREGROUND_SERVICE_REMOTE_MESSAGING` + `stopWithTask="false"` for Android 15 boot safety; never `dataSync`).
   - Encrypted storage & attachment vault: owned solely by `RelaisVault` + `RelaisDatabaseSchema` (never downgrade `DB_VERSION >= 6`).
@@ -46,9 +46,10 @@ Applies to all modules in this repository (`:relais-core`, `:reticulum-core`, `:
 - **IRON RULE ON EXISTING TESTS**: NEVER modify or weaken an existing test silently to make a build green. Any modification to an existing test MUST be explicitly explained and justified to the user (contract change vs proven test bug).
 - **Single-Source Versioning & Changelog**: for every user-facing feature or fix shipped, bump `versionName` and `versionCode` (+1) in root `version.properties` (automatically propagated to `:app`, `:desktop`, `RelaisBuildVersion`, `SharedConstants.APP_VERSION`, packaging scripts, and `site/`), prepend a bilingual (EN/FR) entry in `relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelog.kt` (archiving older releases into `SharedChangelogArchive.kt` if needed to stay `<= 400` lines), update any stale current-version test assertions (explicitly explained per the Iron Rule), and verify with `python3 scripts/extract-release-info.py --check` (which extracts **English-only** GitHub Release notes).
 
-## 4. Protocol Interop & Privacy Invariants
-- **Standard LXMF/LXST compatibility**: remain interoperable with Sideband, Columba, MeshChat, and Reticulum propagation/NomadNet nodes while keeping Relais extension fields (`0x41` read receipts, `0x42` contact cards, `0x43` capabilities, `0x44` explicit location pin, `0x46` typing indicator) optional and safely ignorable by non-Relais peers.
-- **Telemetry vs Chat Pins**: silent live telemetry and Sideband piggybacked `FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM` updates feed `contact_telemetry_samples` without creating spurious `LOCATION` chat bubbles unless `FIELD_LOCATION_PIN (0x44)` is present.
+## 4. Protocol Interop, Legal Boundary & Privacy Invariants
+- **Pinned Spec Versions (PyPI / `rngit`)**: target **RNS `1.6.2`**, **LXMF `1.3.2`**, and **LXST `0.6.2`** (`ReticulumSpecVersions.kt`, `scripts/interop/requirements-spec.txt`) as shipped on PyPI and `rngit`. Never derive or copy code from official Python `LXST` (`CC BY-NC-ND 4.0`); `:reticulum-core`'s `lxst/` is an independent Kotlin wire-interoperability implementation validated black-box against unmodified `lxst==0.6.2`.
+- **Standard LXMF/LXST compatibility**: remain interoperable with Sideband, Columba, MeshChat, and Reticulum propagation/NomadNet nodes. Preserve official LXMF `1.3.2` keys (`FIELD_COMMENT = 0x41`, `FIELD_CONTINUATION = 0x42`) and keep Relais extension fields strictly in `0x5201..0x5206` (`0x5201` read receipts, `0x5202` contact cards, `0x5203` capabilities, `0x5204` explicit location pin, `0x5205` reaction remove, `0x5206` typing indicator), optional and safely ignorable by non-Relais peers.
+- **Telemetry vs Chat Pins**: silent live telemetry and Sideband piggybacked `FIELD_TELEMETRY` / `FIELD_TELEMETRY_STREAM` updates feed `contact_telemetry_samples` without creating spurious `LOCATION` chat bubbles unless `FIELD_LOCATION_PIN (0x5204)` is present.
 - **Default-Closed Privacy**: unknown incoming messages and unknown incoming calls remain disabled by default; untrusted callers/senders never pollute the main inbox or trigger notifications when blocked.
 
 ## 5. GitHub Workflow, CI & Releases (Trunk-Based Development)

@@ -68,7 +68,8 @@ class DesktopInboundHandler(
             }
             "lxmf.delivery" -> {
                 val meta = LxmaUriCodec.decodeAnnounceAppData(ann.appData)
-                meta.stampCost?.let { transport?.pathTable?.rememberLxmfStampCost(ann.destinationHash, it) }
+                meta.stampCostExact?.let { transport?.pathTable?.rememberLxmfStampCostExact(ann.destinationHash, it) }
+                    ?: meta.stampCost?.let { transport?.pathTable?.rememberLxmfStampCost(ann.destinationHash, it) }
                 meta.displayName
             }
             else -> LxmaUriCodec.decodeAnnounceAppData(ann.appData).displayName

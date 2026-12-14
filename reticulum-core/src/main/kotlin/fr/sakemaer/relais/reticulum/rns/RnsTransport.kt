@@ -52,6 +52,7 @@ class RnsTransport(
         val identity: RnsIdentity,
         val onData: suspend (InboundDataPacket) -> Unit,
         val onLinkRequest: (suspend (RnsPacket, String) -> Unit)? = null,
+        val onPathRequest: (suspend (interfaceId: String) -> Unit)? = null,
     )
 
     private val transportJob = SupervisorJob(scope.coroutineContext[Job])
@@ -86,8 +87,13 @@ class RnsTransport(
     private val _proofs = MutableSharedFlow<InboundProofEvent>(extraBufferCapacity = 64)
     val proofs: SharedFlow<InboundProofEvent> = _proofs.asSharedFlow()
 
+    private fun detachInterface(interfaceId: String) {
+        interfaceJobs.remove(interfaceId)?.cancel()
+        interfaces.remove(interfaceId)
+    }
+
     fun registerInterface(iface: RnsInterface) {
-        unregisterInterface(iface.id)
+        detachInterface(iface.id)
         interfaces[iface.id] = iface
         interfaceJobs[iface.id] = transportScope.launch(start = CoroutineStart.UNDISPATCHED) {
             iface.incomingFrames.collect { raw ->
@@ -101,8 +107,8 @@ class RnsTransport(
     }
 
     fun unregisterInterface(interfaceId: String) {
-        interfaceJobs.remove(interfaceId)?.cancel()
-        interfaces.remove(interfaceId)
+        detachInterface(interfaceId)
+        pathTable.invalidatePathsForInterface(interfaceId)
     }
 
     fun getRegisteredInterfaces(): List<RnsInterface> =
@@ -275,11 +281,7 @@ class RnsTransport(
             }
         }
 
-        val fallbackRaw = if (primaryIface != null && primaryPacket !== packet) {
-            packet.pack()
-        } else {
-            primaryRaw
-        }
+        val fallbackRaw = if (primaryIface != null && primaryPacket !== packet) packet.pack() else primaryRaw
         if (fallbackRaw.size > RnsConstants.MAX_PACKET_SIZE) return lanMirrored
 
         var anySent = lanMirrored
@@ -295,14 +297,11 @@ class RnsTransport(
 
     suspend fun handleRawInbound(raw: ByteArray, interfaceId: String) {
         val unpacked = RnsPacket.unpack(raw) ?: return
-        val pktHash = unpacked.packetHash()
-        val isNewPacket = unpacked.context == RnsConstants.CONTEXT_KEEPALIVE || pathTable.markPacketSeenIfNew(pktHash)
-        if (!isNewPacket) {
-            if (unpacked.packetType != RnsConstants.PKT_ANNOUNCE) return
-            val candidateHops = (unpacked.hops + 1).coerceAtLeast(1)
-            val isLocal = isDirectLocalInterface(interfaceId)
-            if (!pathTable.canImprovePath(unpacked.destinationHash, candidateHops, isLocal)) return
-        }
+        val decision = RnsTransportPacketFilter.evaluateInbound(
+            unpacked, localTransportIdHash, pathTable, interfaceId, isDirectLocalInterface(interfaceId),
+        )
+        if (decision == RnsTransportPacketFilter.InboundDecision.DROP) return
+        val isNewPacket = decision == RnsTransportPacketFilter.InboundDecision.PROCESS_NEW
         // Increment hop count on reception matching RNS/Transport.py
         val packet = unpacked.withIncrementedHop()
         val nowMs = System.currentTimeMillis()
@@ -323,6 +322,8 @@ class RnsTransport(
                     interfaceId = interfaceId,
                     nowMs = nowMs,
                     preferDirectLocal = isDirectLocalInterface(interfaceId),
+                    randomBlob = info.randomHash,
+                    isPathResponse = packet.context == RnsConstants.CONTEXT_PATH_RESPONSE,
                 )
                 if (isNewPacket) {
                     _announces.tryEmit(InboundAnnounceEvent(info, interfaceId))
@@ -358,8 +359,11 @@ class RnsTransport(
                     packet.data.size >= RnsConstants.TRUNCATED_HASH_BYTES
                 ) {
                     val reqDest = packet.data.copyOfRange(0, RnsConstants.TRUNCATED_HASH_BYTES)
-                    if (localDestinations.containsKey(RelaisCryptoPrimitives.toHexLower(reqDest))) {
-                        onLocalPathRequest?.invoke(reqDest, interfaceId)
+                    val reqHandler = localDestinations[RelaisCryptoPrimitives.toHexLower(reqDest)] ?: return
+                    transportScope.launch {
+                        runCatching {
+                            reqHandler.onPathRequest?.invoke(interfaceId) ?: onLocalPathRequest?.invoke(reqDest, interfaceId)
+                        }
                     }
                 } else {
                     val handler = localDestinations[destHex] ?: return

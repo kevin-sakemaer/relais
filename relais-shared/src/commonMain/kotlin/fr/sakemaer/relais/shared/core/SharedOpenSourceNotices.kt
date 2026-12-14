@@ -30,9 +30,15 @@ enum class SharedLicenseType(
         """.trimIndent(),
     ),
     RETICULUM_MIT(
-        spdxLabel = "Reticulum License (MIT)",
+        spdxLabel = "Reticulum License",
         noticeSummary = """
-            Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the Reticulum / MIT License conditions.
+            Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the Reticulum License conditions (non-harm and non-AI/ML training dataset clauses).
+        """.trimIndent(),
+    ),
+    CC_BY_NC_ND_4(
+        spdxLabel = "CC BY-NC-ND 4.0 (Wire Reference Only)",
+        noticeSummary = """
+            Official Python LXST is copyrighted by Mark Qvist and separately licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nc-nd/4.0/). Official LXST source is not bundled or derived; Relais provides independent Kotlin wire interoperability for lxst.telephony.
         """.trimIndent(),
     ),
     ODBL(
@@ -60,12 +66,20 @@ object SharedOpenSourceNotices {
 
     val coreLibraries: List<SharedOpenSourceLibrary> = listOf(
         SharedOpenSourceLibrary(
-            name = "Reticulum Network Stack, LXMF & LXST",
-            version = "Protocol 1.6.2 / 1.3.2",
+            name = "Reticulum Network Stack & LXMF",
+            version = "RNS 1.6.2 / LXMF 1.3.2",
             author = "Mark Qvist (unsigned.io)",
             license = SharedLicenseType.RETICULUM_MIT,
             url = "https://reticulum.network",
-            description = "Cryptographic mesh networking, LXMF messaging, and LXST real-time voice transport.",
+            description = "Cryptographic mesh networking, routing, resources, stamps, and LXMF store-and-forward messaging protocols (PyPI / rngit).",
+        ),
+        SharedOpenSourceLibrary(
+            name = "LXST Telephony Wire Protocol (Interop Reference)",
+            version = "LXST 0.6.2 (Wire Spec)",
+            author = "Mark Qvist (unsigned.io)",
+            license = SharedLicenseType.CC_BY_NC_ND_4,
+            url = "https://unsigned.io",
+            description = "Independent Kotlin wire interoperability with lxst.telephony signaling and audio frames. Official Python LXST is separately licensed and not bundled.",
         ),
         SharedOpenSourceLibrary(
             name = "Kotlin Standard Library, Coroutines & Serialization",
