@@ -19,9 +19,16 @@ object LxmaUriCodec {
         val publicKeyHex: String? = null,
     )
 
+    const val SF_COMPRESSION = 0x00
+    const val PN_META_VERSION = 0x00
+    const val PN_META_NAME = 0x01
+    const val PN_META_IMPL_NAME = 0xFE
+
     data class AnnounceMetadata(
         val displayName: String,
         val stampCost: Int?,
+        val stampCostExact: Double? = stampCost?.toDouble(),
+        val compressionSupported: Boolean = false,
     )
 
     data class PropagationNodeMetadata(
@@ -31,6 +38,9 @@ object LxmaUriCodec {
         val perTransferLimitKb: Int? = null,
         val stampCostExact: Double? = null,
         val stampCostFlexibility: Double? = null,
+        val implName: String? = null,
+        val version: String? = null,
+        val isSpec132Valid: Boolean = false,
     )
 
     fun isPublicKeyMatchingLxmfDest(publicKeyHex: String?, destHashHex: String?): Boolean {
@@ -135,8 +145,22 @@ object LxmaUriCodec {
                 is String -> nameRaw.trim()
                 else -> ""
             }
-            val cost = (unpacked.getOrNull(1) as? Number)?.toInt()
-            return AnnounceMetadata(displayName = name, stampCost = cost)
+            val costInt = (unpacked.getOrNull(1) as? Number)?.toInt()
+            val peerFlags = unpacked.getOrNull(2)
+            val compressionSupported = when (peerFlags) {
+                is Number -> (peerFlags.toInt() and (1 shl SF_COMPRESSION)) != 0 || peerFlags.toInt() != 0
+                is Boolean -> peerFlags
+                else -> false
+            }
+            val fractional = (unpacked.getOrNull(3) as? Number)?.toDouble()
+            val costExact = fractional ?: costInt?.toDouble()
+            val effectiveInt = costInt ?: fractional?.let { kotlin.math.ceil(it).toInt() }
+            return AnnounceMetadata(
+                displayName = name,
+                stampCost = effectiveInt,
+                stampCostExact = costExact,
+                compressionSupported = compressionSupported,
+            )
         }
         // Legacy UTF-8 display name fallback
         val legacy = String(appData, Charsets.UTF_8).trim()
@@ -145,9 +169,9 @@ object LxmaUriCodec {
     }
 
     /**
-     * Parses `lxmf.propagation` announce `app_data` per `markqvist/LXMF` (`PN_META_NAME = 0x01`).
-     * Supports `[legacy, timebase, node_state, transfer_limit, sync_limit, stamp_cost, metadata_dict]`
-     * where `stamp_cost` can be either an integer or `[target_cost, flexibility, peering_cost]`.
+     * Parses `lxmf.propagation` announce `app_data` per `LXMF 1.3.2` (`PN_META_*`).
+     * Supports `[legacy, timebase, node_state, transfer_limit, sync_limit, stamp_cost, metadata_dict, ...]`
+     * and validates `pn_announce_data_is_valid` metadata (`PN_META_IMPL_NAME = 0xFE`, `PN_META_VERSION = 0x00`).
      */
     fun decodePropagationAnnounceAppData(appData: ByteArray?): PropagationNodeMetadata {
         if (appData == null || appData.isEmpty()) {
@@ -170,14 +194,10 @@ object LxmaUriCodec {
             val stampCostFlexibility = (rawFractionalCosts?.getOrNull(1) as? Number)?.toDouble()
                 ?: ((rawStampCost as? List<*>)?.getOrNull(1) as? Number)?.toDouble()
             val metaMap = unpacked.getOrNull(6) as? Map<*, *>
-            val rawName = metaMap?.entries?.firstOrNull { (k, _) ->
-                (k as? Number)?.toInt() == 1 || k?.toString() == "1"
-            }?.value
-            val name = when (rawName) {
-                is ByteArray -> String(rawName, Charsets.UTF_8).trim()
-                is String -> rawName.trim()
-                else -> ""
-            }
+            val name = decodeMetaText(lookupMetaValue(metaMap, PN_META_NAME))
+            val implName = decodeMetaText(lookupMetaValue(metaMap, PN_META_IMPL_NAME)).ifBlank { null }
+            val version = decodeMetaText(lookupMetaValue(metaMap, PN_META_VERSION)).ifBlank { null }
+            val isSpecValid = isPnAnnounceSpec132Valid(unpacked, metaMap)
             return PropagationNodeMetadata(
                 displayName = name,
                 active = active,
@@ -185,13 +205,38 @@ object LxmaUriCodec {
                 perTransferLimitKb = transferLimit,
                 stampCostExact = stampCostExact,
                 stampCostFlexibility = stampCostFlexibility,
+                implName = implName,
+                version = version,
+                isSpec132Valid = isSpecValid,
             )
         }
         val fallback = decodeAnnounceAppData(appData)
         return PropagationNodeMetadata(
             displayName = fallback.displayName,
             stampCost = fallback.stampCost,
+            stampCostExact = fallback.stampCostExact,
         )
+    }
+
+    private fun lookupMetaValue(metaMap: Map<*, *>?, key: Int): Any? =
+        metaMap?.entries?.firstOrNull { (k, _) ->
+            (k as? Number)?.toInt() == key || k?.toString() == key.toString()
+        }?.value
+
+    private fun decodeMetaText(raw: Any?): String = when (raw) {
+        is ByteArray -> String(raw, Charsets.UTF_8).trim()
+        is String -> raw.trim()
+        else -> ""
+    }
+
+    private fun isPnAnnounceSpec132Valid(data: List<*>, metaMap: Map<*, *>?): Boolean {
+        if (data.size < 7 || metaMap == null) return false
+        if (data[1] !is Number || data[2] !is Boolean || data[3] !is Number || data[4] !is Number) return false
+        val stampCosts = data[5] as? List<*> ?: return false
+        if (stampCosts.size < 3 || stampCosts.take(3).any { it !is Number }) return false
+        if (lookupMetaValue(metaMap, PN_META_IMPL_NAME) == null || lookupMetaValue(metaMap, PN_META_VERSION) == null) return false
+        val frac = data.getOrNull(7) ?: return true
+        return frac is List<*> && frac.size >= 3 && frac.take(3).all { it is Number }
     }
 
     fun formatShortHash(destHashHex: String): String {

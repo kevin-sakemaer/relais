@@ -28,25 +28,42 @@ internal object LxstOutboundDialer {
         }
         val effectivePeerId = peerIdentityHint ?: transport.pathTable.recallIdentity(peerTelephonyDestHash16)
 
-        if (!transport.pathTable.hasPath(peerTelephonyDestHash16)) {
+        suspend fun awaitPathIfMissing(capMs: Long): Boolean {
+            if (transport.pathTable.hasPath(peerTelephonyDestHash16)) return true
             engine.emitLog("Requesting path for telephony dest ${RelaisCryptoPrimitives.toHexLower(peerTelephonyDestHash16).take(12)}…")
             transport.requestPath(peerTelephonyDestHash16)
             var waited = 0L
-            while (waited < 1_200L && !transport.pathTable.hasPath(peerTelephonyDestHash16)) {
+            while (waited < capMs && !transport.pathTable.hasPath(peerTelephonyDestHash16)) {
                 if (!engine.isDialGenerationActive(myGen)) return false
-                delay(150L)
-                waited += 150L
+                delay(100L)
+                waited += 100L
             }
+            return engine.isDialGenerationActive(myGen)
         }
 
-        val link = RnsLink.createOutbound(transport, peerTelephonyDestHash16, effectivePeerId)
-        if (!engine.attachOutboundLink(myGen, link)) {
+        val hadCachedPathInitially = transport.pathTable.hasPath(peerTelephonyDestHash16)
+        if (!awaitPathIfMissing(minOf(establishTimeoutMs, 2_000L))) return false
+
+        var link = RnsLink.createOutbound(transport, peerTelephonyDestHash16, effectivePeerId)
+        if (!engine.attachOutboundLink(myGen, link, bindClose = !hadCachedPathInitially)) {
             runCatching { link.close() }
             return false
         }
 
         engine.emitLog("TX LINKREQUEST -> ${RelaisCryptoPrimitives.toHexLower(peerTelephonyDestHash16).take(12)} (link ${link.linkIdHex.take(8)})")
-        val established = link.establish(timeoutMs = establishTimeoutMs)
+        var established = link.establish(timeoutMs = establishTimeoutMs)
+        if (!established && hadCachedPathInitially && engine.isDialGenerationActive(myGen)) {
+            runCatching { link.close() }
+            transport.pathTable.invalidatePath(peerTelephonyDestHash16)
+            if (!awaitPathIfMissing(minOf(establishTimeoutMs, 3_000L))) return false
+            link = RnsLink.createOutbound(transport, peerTelephonyDestHash16, effectivePeerId)
+            if (!engine.attachOutboundLink(myGen, link)) {
+                runCatching { link.close() }
+                return false
+            }
+            engine.emitLog("Retry TX LINKREQUEST after path invalidation -> link ${link.linkIdHex.take(8)}")
+            established = link.establish(timeoutMs = establishTimeoutMs)
+        }
         if (!established || !engine.markOutboundLinkEstablished(myGen, link)) {
             engine.emitLog("Link ${link.linkIdHex.take(8)} failed to establish or cancelled (established=$established)")
             engine.failOutboundEstablish(myGen, link, peerHex)

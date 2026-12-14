@@ -1,7 +1,7 @@
 package fr.sakemaer.relais.reticulum.lxmf
 
 /**
- * Ephemeral LXMF typing indicator field codec (`FIELD_TYPING_INDICATOR = 0x46`):
+ * Ephemeral LXMF typing indicator field codec (`FIELD_TYPING_INDICATOR = 0x5206`):
  * `{ TYPING_ACTION (0x00): Int (0=STOP, 1=TEXT, 2=VOICE), TYPING_TTL_MS (0x01): Long }`.
  * Sent exclusively as unacknowledged fire-and-forget opportunistic single packets to capable peers
  * over fast links (LAN/TCP), never persisted or relayed via Propagation Nodes.

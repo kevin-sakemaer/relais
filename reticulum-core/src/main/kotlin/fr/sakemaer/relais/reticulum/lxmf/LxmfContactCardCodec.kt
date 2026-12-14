@@ -3,7 +3,7 @@ package fr.sakemaer.relais.reticulum.lxmf
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 
 /**
- * Interoperable LXMF contact card field codec (`FIELD_CONTACT_CARD = 0x42`).
+ * Interoperable LXMF contact card field codec (`FIELD_CONTACT_CARD = 0x5202`).
  * Includes cryptographic validation that any embedded 64-byte public key matches
  * the advertised 16-byte `lxmf.delivery` destination hash.
  */

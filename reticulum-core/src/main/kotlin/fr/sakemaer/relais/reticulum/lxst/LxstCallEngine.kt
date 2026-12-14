@@ -2,6 +2,7 @@ package fr.sakemaer.relais.reticulum.lxst
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
+import fr.sakemaer.relais.reticulum.rns.RnsAnnounceTimebase
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
@@ -53,6 +54,7 @@ class LxstCallEngine(
     private var callGeneration: Long = 0L
     private var outboundTimeoutJob: Job? = null
     private var activeSession: LxstActiveCallSession? = null
+    @Volatile private var lastLocalPathReplyMs: Long = 0L
 
     @Volatile var onCallCompleted: ((LxstCompletedCall) -> Unit)? = null
     @Volatile var onAudioFrameReceived: ((codecId: Int, frameBytes: ByteArray) -> Unit)? = null
@@ -66,12 +68,15 @@ class LxstCallEngine(
         val snap = _snapshot.value
         return LxstSignalingCodec.isTransmitAllowed(snap.activeMode, snap.isPttTalking)
     }
-
-    internal fun emitLog(msg: String) {
-        onLog?.invoke(msg)
+    internal fun emitLog(msg: String) { onLog?.invoke(msg) }
+    suspend fun handleLocalPathRequest(interfaceId: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastLocalPathReplyMs >= 3_000L) {
+            lastLocalPathReplyMs = now
+            announceTelephony(preferredInterfaceId = interfaceId, pathResponse = true)
+        }
     }
-
-    suspend fun announceTelephony(preferredInterfaceId: String? = null): Boolean {
+    suspend fun announceTelephony(preferredInterfaceId: String? = null, pathResponse: Boolean = false): Boolean {
         val nameHash = RnsDestination.nameHash(LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)
         val dstStamp = transport.getOrCreateDestinationStamp(telephonyDestHash, localIdentity.publicKey, nameHash)
         if (transport.stampConfig.stampDestinations && dstStamp == null) return false
@@ -80,8 +85,10 @@ class LxstCallEngine(
             appName = LxstConstants.APP_NAME,
             LxstConstants.ASPECT_TELEPHONY,
             appData = null,
+            context = if (pathResponse) RnsConstants.CONTEXT_PATH_RESPONSE else RnsConstants.CONTEXT_NONE,
             destinationStamp14 = dstStamp,
             linkRequestCost = transport.stampConfig.destinationLinkCost,
+            announceEmittedSec = RnsAnnounceTimebase.nextEmittedTimeSec(telephonyDestHex),
         )
         return transport.sendPacket(pkt, preferredInterfaceId)
     }
@@ -253,10 +260,11 @@ class LxstCallEngine(
         }
     }
 
-    internal fun bindLinkCallbacks(link: RnsLink, isIncoming: Boolean) {
+    internal fun bindLinkCallbacks(link: RnsLink, isIncoming: Boolean, bindClose: Boolean = true) {
         link.onPacket = { context, plaintext ->
             LxstSignalingHandler.handleLxstPacket(this, localIdentity, link, context, plaintext, isIncoming)
         }
+        if (!bindClose) return
         link.onClosed = {
             val completed = synchronized(stateLock) {
                 if (activeLink === link && _snapshot.value.state != CallState.ENDED && _snapshot.value.state != CallState.IDLE) {
@@ -295,15 +303,13 @@ class LxstCallEngine(
     }
 
     internal fun isDialGenerationActive(gen: Long): Boolean = synchronized(stateLock) { callGeneration == gen && isDialing }
-    internal fun attachOutboundLink(gen: Long, link: RnsLink): Boolean = synchronized(stateLock) {
-        if (callGeneration != gen || !isDialing) false else { activeLink = link; bindLinkCallbacks(link, false); true }
+    internal fun attachOutboundLink(gen: Long, link: RnsLink, bindClose: Boolean = true): Boolean = synchronized(stateLock) {
+        if (callGeneration != gen || !isDialing) false else { activeLink = link; bindLinkCallbacks(link, false, bindClose); true }
     }
     internal fun markOutboundLinkEstablished(gen: Long, link: RnsLink): Boolean = synchronized(stateLock) {
         if (callGeneration != gen || activeLink !== link) false else {
-            outboundEstablished = true
-            if (_snapshot.value.state == CallState.OUTGOING_RINGING && _snapshot.value.statusDetail == "CONNECTING…") {
-                _snapshot.value = _snapshot.value.copy(statusDetail = "WAITING FOR LINE…")
-            }
+            outboundEstablished = true; bindLinkCallbacks(link, false, true)
+            if (_snapshot.value.state == CallState.OUTGOING_RINGING && _snapshot.value.statusDetail == "CONNECTING…") _snapshot.value = _snapshot.value.copy(statusDetail = "WAITING FOR LINE…")
             true
         }
     }
@@ -385,8 +391,7 @@ class LxstCallEngine(
     private fun finishSessionLocked(reason: String, fallbackPeerHex: String = ""): LxstCompletedCall? =
         activeSession?.also { activeSession = null }?.toCompleted(reason, System.currentTimeMillis(), fallbackPeerHex)
     internal fun notifyMissedBusyCall(peerHex: String) {
-        val now = System.currentTimeMillis()
-        if (peerHex.isNotBlank()) onCallCompleted?.invoke(LxstCompletedCall(peerHex, true, false, now, 0L, now, "BUSY"))
+        val now = System.currentTimeMillis(); if (peerHex.isNotBlank()) onCallCompleted?.invoke(LxstCompletedCall(peerHex, true, false, now, 0L, now, "BUSY"))
     }
     internal suspend fun sendSignaling(link: RnsLink, signals: List<Int>): Boolean =
         link.sendEncrypted(RnsConstants.CONTEXT_NONE, LxstSignalingCodec.encodeSignalingPacket(signals))

@@ -9,43 +9,6 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Spec-compliant RNS Resource transfer constants (`markqvist/Reticulum` `RNS/Resource.py`).
- */
-object RnsResourceConstants {
-    const val SDU = 464
-    const val MAPHASH_LEN = 4
-    const val RANDOM_HASH_SIZE = 4
-    const val HASHMAP_MAX_LEN = 74
-    const val WINDOW_FAST = 75
-    const val RECEIVER_WINDOW = 16
-    const val WINDOW_MIN = 4
-    const val WINDOW_SLOW_MAX = 10
-    const val WINDOW_FLEXIBILITY = 4
-    const val FAST_LINK_RTT_THRESHOLD_SEC = 1.5
-    const val COLLISION_GUARD_SIZE = 2 * WINDOW_FAST + HASHMAP_MAX_LEN // 224
-    const val ADV_MAX_MDU = 431
-
-    fun computeNextWindow(currentWindow: Int, rttSeconds: Double, hadTimeout: Boolean): Int {
-        val maxWin = if (rttSeconds <= FAST_LINK_RTT_THRESHOLD_SEC) WINDOW_FAST else WINDOW_SLOW_MAX
-        if (hadTimeout) return (currentWindow / 2).coerceIn(WINDOW_MIN, maxWin)
-        val step = if (rttSeconds <= 0.5) 8 else WINDOW_FLEXIBILITY
-        return (currentWindow + step).coerceIn(WINDOW_MIN, maxWin)
-    }
-
-    const val MAX_SEGMENT_BYTES = 1 * 1024 * 1024 - 1
-    const val MAX_SPLIT_TOTAL_BYTES = 128 * 1024 * 1024
-
-    const val HASHMAP_IS_NOT_EXHAUSTED = 0x00
-    const val HASHMAP_IS_EXHAUSTED = 0xFF
-    const val HASHMAP_IS_EMPTY = 0xFE
-
-    const val FLAG_ENCRYPTED = 0x01
-    const val FLAG_COMPRESSED = 0x02
-    const val FLAG_SPLIT = 0x04
-    const val FLAG_HAS_METADATA = 0x20
-}
-
-/**
  * Sender-side engine for streaming encrypted [RnsLink] `Resource` transfers.
  */
 class RnsResourceSender(
@@ -58,6 +21,7 @@ class RnsResourceSender(
 ) {
     private val effectivePartSize = partSize.coerceIn(32, RnsResourceConstants.SDU)
     private val completion = CompletableDeferred<Boolean>()
+    private val firstRequestReceived = CompletableDeferred<Unit>()
     private val lastActivityMs = AtomicLong(System.currentTimeMillis())
 
     val encryptedStream: ByteArray
@@ -173,8 +137,7 @@ class RnsResourceSender(
             when (ctx) {
                 RnsConstants.CONTEXT_RESOURCE_REQ -> handleRequest(data)
                 RnsConstants.CONTEXT_RESOURCE_PRF -> handleProof(data)
-                RnsConstants.CONTEXT_RESOURCE_RCL,
-                RnsConstants.CONTEXT_RESOURCE_ICL -> completion.complete(false)
+                RnsConstants.CONTEXT_RESOURCE_RCL -> completion.complete(false)
                 else -> previousHandler?.invoke(ctx, data)
             }
         }
@@ -215,6 +178,22 @@ class RnsResourceSender(
             }
 
             val hardDeadline = System.currentTimeMillis() + timeoutMs
+            var advAttempt = 0
+            while (!firstRequestReceived.isCompleted && !completion.isCompleted &&
+                advAttempt < RnsResourceConstants.MAX_ADV_RETRIES
+            ) {
+                if (link.state != RnsLink.State.ACTIVE) return false
+                val remaining = hardDeadline - System.currentTimeMillis()
+                if (remaining <= 0L) return false
+                val retryWait = minOf(RnsResourceConstants.computeAdvRetryDelayMs(link.rttSeconds, advAttempt), remaining)
+                withTimeoutOrNull(retryWait) { firstRequestReceived.await() }
+                if (!firstRequestReceived.isCompleted && !completion.isCompleted && link.state == RnsLink.State.ACTIVE) {
+                    advAttempt++
+                    lastActivityMs.set(System.currentTimeMillis())
+                    link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_ADV, packedAdv)
+                }
+            }
+
             while (!completion.isCompleted) {
                 if (link.state != RnsLink.State.ACTIVE) return false
                 val now = System.currentTimeMillis()
@@ -234,7 +213,7 @@ class RnsResourceSender(
     }
 
     private suspend fun handleRequest(plaintext: ByteArray) {
-        if (plaintext.size < 1 + 32) return
+        if (completion.isCompleted || plaintext.size < 1 + 32) return
         val flag = plaintext[0].toInt() and 0xFF
         val hashmapIsEmpty = flag == RnsResourceConstants.HASHMAP_IS_EMPTY
         val wantsMoreHashmap = flag == RnsResourceConstants.HASHMAP_IS_EXHAUSTED || hashmapIsEmpty
@@ -249,6 +228,7 @@ class RnsResourceSender(
         if (pos + 32 > plaintext.size) return
         val reqHash = plaintext.copyOfRange(pos, pos + 32)
         if (!reqHash.contentEquals(resourceHash)) return
+        firstRequestReceived.complete(Unit)
         pos += 32
 
         val searchStart = receiverMinConsecutiveHeight
@@ -272,7 +252,7 @@ class RnsResourceSender(
 
         var sentInBatch = 0
         for (idx in indices) {
-            if (link.state != RnsLink.State.ACTIVE) return
+            if (completion.isCompleted || link.state != RnsLink.State.ACTIVE) return
             if (link.sendRaw(RnsConstants.CONTEXT_RESOURCE, parts[idx])) {
                 markPartSent(idx)
             }

@@ -25,3 +25,11 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
 }
+
+tasks.register("printInteropClasspath") {
+    dependsOn("testClasses")
+    doLast {
+        val cp = sourceSets["test"].runtimeClasspath.asPath
+        println("INTEROP_CP=$cp")
+    }
+}

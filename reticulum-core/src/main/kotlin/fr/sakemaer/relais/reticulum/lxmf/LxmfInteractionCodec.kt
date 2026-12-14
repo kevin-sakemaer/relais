@@ -26,6 +26,28 @@ object LxmfInteractionCodec {
         val isRemoval: Boolean = false,
     )
 
+    data class DecodedComment(
+        val targetMessageHashHex: String,
+    )
+
+    data class DecodedContinuation(
+        val parentMessageHashHex: String,
+    )
+
+    fun decodeComment(fields: Map<Int, Any?>): DecodedComment? {
+        val rawMap = fields[LxmfConstants.FIELD_COMMENT] as? Map<*, *> ?: return null
+        val rawHash = lookupIntKey(rawMap, LxmfConstants.COMMENT_FOR) ?: lookupStringKey(rawMap, "for")
+        val targetHex = extractHashHex(rawHash) ?: return null
+        return DecodedComment(targetMessageHashHex = targetHex)
+    }
+
+    fun decodeContinuation(fields: Map<Int, Any?>): DecodedContinuation? {
+        val rawMap = fields[LxmfConstants.FIELD_CONTINUATION] as? Map<*, *> ?: return null
+        val rawHash = lookupIntKey(rawMap, LxmfConstants.CONTINUATION_OF) ?: lookupStringKey(rawMap, "of")
+        val parentHex = extractHashHex(rawHash) ?: return null
+        return DecodedContinuation(parentMessageHashHex = parentHex)
+    }
+
     fun encodeReplyFields(
         replyToHashHex: String,
         replyQuote: String = "",

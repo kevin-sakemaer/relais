@@ -41,9 +41,11 @@ internal class RelaisPropagationNodeSelector(
     }
 
     fun attachPeerRouteTracking(transport: RnsTransport) {
-        val ifaceTypes = networkDao.listInterfaces().associateBy({ it.id }, { it.type })
+        val ifaces = networkDao.listInterfaces()
+        val ifaceTypes = ifaces.associateBy({ it.id }, { it.type })
+        val disabledIds = ifaces.asSequence().filter { !it.enabled }.map { it.id }.toSet()
         val seeded = networkDao.listAnnounces(500)
-            .filter { it.aspect == "lxmf.delivery" }
+            .filter { it.aspect == "lxmf.delivery" && it.viaInterface !in disabledIds }
             .associate { row ->
                 row.destHash to RelaisRuntimeState.PeerRouteSnapshot(
                     interfaceType = ifaceTypes[row.viaInterface].orEmpty(),
@@ -95,7 +97,8 @@ internal class RelaisPropagationNodeSelector(
             }
             "lxmf.delivery" -> {
                 val meta = LxmaUriCodec.decodeAnnounceAppData(ann.appData)
-                meta.stampCost?.let { transport.pathTable.rememberLxmfStampCost(ann.destinationHash, it) }
+                meta.stampCostExact?.let { transport.pathTable.rememberLxmfStampCostExact(ann.destinationHash, it) }
+                    ?: meta.stampCost?.let { transport.pathTable.rememberLxmfStampCost(ann.destinationHash, it) }
                 meta.displayName
             }
             else -> LxmaUriCodec.decodeAnnounceAppData(ann.appData).displayName

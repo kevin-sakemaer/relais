@@ -44,6 +44,7 @@ internal object RnsStampMiners {
         val targetW0 = readIntBE(target32, 0)
         val targetW1 = readIntBE(target32, 4)
 
+        if (Thread.currentThread().isInterrupted) return null
         val midstate = Sha256MidstateEngine(material, stampSize)
         val stopped = AtomicBoolean(false)
         val winner = AtomicReference<RnsStamps.StampResult?>(null)
@@ -85,11 +86,7 @@ internal object RnsStampMiners {
             threads.add(t)
             t.start()
         }
-        for (t in threads) {
-            val remainingMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).coerceAtLeast(1L)
-            t.join(remainingMs + 250L)
-        }
-        stopped.set(true)
+        if (!awaitWorkers(threads, stopped, deadlineNs)) return null
         return winner.get()
     }
 
@@ -108,6 +105,7 @@ internal object RnsStampMiners {
         val targetW0 = readIntBE(target32, 0)
         val targetW1 = readIntBE(target32, 4)
 
+        if (Thread.currentThread().isInterrupted) return null
         val midstate = Sha256MidstateEngine(material, X25519Curve.KEY_BYTES)
         val stopped = AtomicBoolean(false)
         val winner = AtomicReference<RnsStamps.StampedKeyResult?>(null)
@@ -166,12 +164,29 @@ internal object RnsStampMiners {
             threads.add(t)
             t.start()
         }
-        for (t in threads) {
-            val remainingMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).coerceAtLeast(1L)
-            t.join(remainingMs + 250L)
-        }
-        stopped.set(true)
+        if (!awaitWorkers(threads, stopped, deadlineNs)) return null
         return winner.get()
+    }
+
+    private fun awaitWorkers(
+        threads: List<Thread>,
+        stopped: AtomicBoolean,
+        deadlineNs: Long,
+    ): Boolean {
+        try {
+            for (t in threads) {
+                val remainingMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).coerceAtLeast(1L)
+                t.join(remainingMs + 250L)
+            }
+            return true
+        } catch (_: InterruptedException) {
+            stopped.set(true)
+            threads.forEach { it.interrupt() }
+            Thread.currentThread().interrupt()
+            return false
+        } finally {
+            stopped.set(true)
+        }
     }
 
     private fun readIntBE(buf: ByteArray, offset: Int): Int =

@@ -2,6 +2,7 @@ package fr.sakemaer.relais.reticulum.lxmf
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
+import fr.sakemaer.relais.reticulum.rns.RnsAnnounceTimebase
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
@@ -68,26 +69,28 @@ class LxmfRouter(
     }
 
     fun start() {
-        transport.onLocalPathRequest = { reqDest, ifaceId ->
-            val now = System.currentTimeMillis()
-            if (reqDest.contentEquals(deliveryDestHash) && now - lastLocalPathReplyMs >= 3_000L) {
-                lastLocalPathReplyMs = now
-                announce(preferredInterfaceId = ifaceId)
-            }
-        }
         transport.registerLocalDestination(
             RnsTransport.LocalDestinationHandler(
                 destHash = deliveryDestHash,
                 identity = identity,
                 onData = { inbound -> handleSinglePacketData(inbound.packet, inbound.interfaceId) },
                 onLinkRequest = { reqPkt, ifaceId -> handleIncomingLink(reqPkt, ifaceId) },
+                onPathRequest = { ifaceId -> handleLocalPathRequest(ifaceId) },
             ),
         )
     }
 
-    fun stop() { transport.onLocalPathRequest = null; transport.unregisterLocalDestination(deliveryDestHash) }
+    fun stop() { transport.unregisterLocalDestination(deliveryDestHash) }
 
-    suspend fun announce(preferredInterfaceId: String? = null): Boolean {
+    private suspend fun handleLocalPathRequest(ifaceId: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastLocalPathReplyMs >= 3_000L) {
+            lastLocalPathReplyMs = now
+            announce(preferredInterfaceId = ifaceId, pathResponse = true)
+        }
+    }
+
+    suspend fun announce(preferredInterfaceId: String? = null, pathResponse: Boolean = false): Boolean {
         val appData = LxmaUriCodec.encodeAnnounceAppData(displayName, stampCost)
         val nameHash = RnsDestination.nameHash(LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
         val dstStamp = transport.getOrCreateDestinationStamp(deliveryDestHash, identity.publicKey, nameHash)
@@ -100,8 +103,10 @@ class LxmfRouter(
             appName = LxmfConstants.APP_NAME,
             LxmfConstants.ASPECT_DELIVERY,
             appData = appData,
+            context = if (pathResponse) RnsConstants.CONTEXT_PATH_RESPONSE else RnsConstants.CONTEXT_NONE,
             destinationStamp14 = dstStamp,
             linkRequestCost = transport.stampConfig.destinationLinkCost,
+            announceEmittedSec = RnsAnnounceTimebase.nextEmittedTimeSec(deliveryDestHex),
         )
         return transport.sendPacket(pkt, preferredInterfaceId)
     }
@@ -129,11 +134,11 @@ class LxmfRouter(
             fields = fields,
         )
         val initialPacked = LxmfCodec.packDirect(msg, identity)
-        val peerLxmfStampCost = transport.pathTable.recallLxmfStampCost(destinationHash16)
-        val packed = if (peerLxmfStampCost != null && peerLxmfStampCost > 0) {
+        val peerLxmfStampCost = transport.pathTable.recallLxmfStampCostExact(destinationHash16)
+        val packed = if (peerLxmfStampCost != null && peerLxmfStampCost > 0.0) {
             val stamped = RnsStamps.generateStamp(
                 material = initialPacked.messageHash,
-                targetCost = peerLxmfStampCost.toDouble(),
+                targetCost = peerLxmfStampCost,
                 stampSize = RnsConstants.LXMF_STAMP_LENGTH,
                 timeoutMs = 15_000L,
             )
@@ -179,6 +184,7 @@ class LxmfRouter(
                     if (transport.sendPacket(pkt)) {
                         opportunisticProved = withTimeoutOrNull(opportunisticTimeoutMs) { proofWait.await() } == true
                         if (opportunisticProved) {
+                            transport.pathTable.markPathResponsive(destinationHash16)
                             lastPeerActivityMs[destHex] = System.currentTimeMillis()
                             onProgress?.invoke(1f)
                             return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_OPPORTUNISTIC)
@@ -193,7 +199,7 @@ class LxmfRouter(
                     if (stale != null) {
                         log("Opportunistic unproved; invalidating cached path via ${stale.interfaceId} before Direct Link")
                         transport.pathTable.invalidatePath(destinationHash16)
-                        refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 2_500L))
+                        refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
                         pathRequested = true
                     }
                 }
@@ -234,14 +240,14 @@ class LxmfRouter(
                 }
                 log("Direct link failed via cached path ${cachedPath.interfaceId}; invalidating path and retrying broadcast")
                 transport.pathTable.invalidatePath(destinationHash16)
-                refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 2_500L))
+                refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
                 onProgress?.invoke(0f)
                 if (attemptDirectDelivery(directLinkTimeoutMs)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
                 }
             } else {
                 if (!pathRequested) {
-                    refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 2_500L))
+                    refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
                 }
                 if (attemptDirectDelivery(directLinkTimeoutMs)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
@@ -288,31 +294,9 @@ class LxmfRouter(
         destinationHash16: ByteArray,
         fields: Map<Int, Any?>,
         recipientIdentityHint: RnsIdentity? = null,
-    ): Boolean {
-        if (!transport.pathTable.hasPath(destinationHash16)) return false
-        val recipientId = recipientIdentityHint ?: transport.pathTable.recallIdentity(destinationHash16) ?: return false
-        val msg = LxmfMessage(
-            destinationHash = destinationHash16.copyOf(),
-            sourceHash = deliveryDestHash.copyOf(),
-            timestampSeconds = System.currentTimeMillis() / 1000.0,
-            title = "",
-            content = "",
-            fields = fields,
-        )
-        val packed = LxmfCodec.packDirect(msg, identity)
-        if (packed.opportunisticSize > 300) return false
-        val encrypted = recipientId.encrypt(packed.opportunisticBytes, transport.pathTable.recallRatchet(destinationHash16))
-        if (encrypted.size + RnsConstants.HEADER_MINSIZE > RnsConstants.MTU) return false
-        val pkt = RnsPacket(
-            headerType = RnsConstants.HEADER_1,
-            destinationType = RnsConstants.DEST_SINGLE,
-            packetType = RnsConstants.PKT_DATA,
-            destinationHash = destinationHash16,
-            context = RnsConstants.CONTEXT_NONE,
-            data = encrypted,
-        )
-        return transport.sendPacket(pkt)
-    }
+    ): Boolean = LxmfOpportunisticSender.sendEphemeral(
+        transport, identity, deliveryDestHash, destinationHash16, fields, recipientIdentityHint,
+    )
 
     private suspend fun refreshPathAfterInvalidate(destHash: ByteArray, waitCapMs: Long) {
         transport.requestPath(destHash)
@@ -341,23 +325,7 @@ class LxmfRouter(
         log("RX opportunistic msg=${decoded.messageHashHex.take(8)} src=${decoded.sourceHex.take(8)} sigOk=${decoded.signatureValid} fields=${decoded.fields.keys}")
 
         // Send canonical RNS ProofDestination packet receipt proof back to sender
-        val pktHash = packet.packetHash()
-        val proofDestHash = pktHash.copyOfRange(0, RnsConstants.TRUNCATED_HASH_BYTES)
-        val sig = identity.sign(pktHash)
-        val proofData = ByteArray(pktHash.size + sig.size).apply {
-            System.arraycopy(pktHash, 0, this, 0, pktHash.size)
-            System.arraycopy(sig, 0, this, pktHash.size, sig.size)
-        }
-        transport.sendPacket(
-            RnsPacket(
-                headerType = RnsConstants.HEADER_1,
-                destinationType = RnsConstants.DEST_SINGLE,
-                packetType = RnsConstants.PKT_PROOF,
-                destinationHash = proofDestHash,
-                data = proofData,
-            ),
-            preferredInterfaceId = interfaceId,
-        )
+        LxmfOpportunisticSender.sendPacketProof(transport, identity, packet, interfaceId)
         lastPeerActivityMs[decoded.sourceHex.lowercase()] = System.currentTimeMillis()
         _inboundMessages.tryEmit(decoded)
     }

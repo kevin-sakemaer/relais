@@ -102,6 +102,7 @@ class RelaisCallCoordinator(
                         engine.attachIncomingLink(link)
                     }
                 },
+                onPathRequest = { ifaceId -> engine.handleLocalPathRequest(ifaceId) },
             ),
         )
 

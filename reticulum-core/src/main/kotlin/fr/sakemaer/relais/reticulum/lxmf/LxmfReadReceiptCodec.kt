@@ -4,9 +4,9 @@ import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 
 /**
  * Interoperable LXMF read-receipt and client-capability advertisement codec:
- * - `FIELD_CLIENT_CAPABILITIES (0x43)`: integer bitmask (`CAP_READ_RECEIPTS = 1`).
- *   Non-Relais clients (Sideband, MeshChat, etc.) omit `0x43` and ignore unknown extension keys.
- * - `FIELD_READ_RECEIPT (0x41)`: MsgPack map
+ * - `FIELD_CLIENT_CAPABILITIES (0x5203)`: integer bitmask (`CAP_READ_RECEIPTS = 1`).
+ *   Non-Relais clients (Sideband, MeshChat, etc.) omit `0x5203` and ignore unknown extension keys.
+ * - `FIELD_READ_RECEIPT (0x5201)`: MsgPack map
  *   `{ READ_RECEIPT_TARGETS (0x00): List<ByteArray(32)>, READ_RECEIPT_AT_MS (0x01): Long }`.
  */
 object LxmfReadReceiptCodec {

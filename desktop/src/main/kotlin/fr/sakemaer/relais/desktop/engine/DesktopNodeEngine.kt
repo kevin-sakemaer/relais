@@ -27,12 +27,15 @@ import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -141,6 +144,7 @@ class DesktopNodeEngine(
                 onLinkRequest = { pkt, ifaceId ->
                     RnsLink.acceptInbound(t, pkt, id, ifaceId) { link -> c.attachIncomingLink(link) }
                 },
+                onPathRequest = { ifaceId -> c.handleLocalPathRequest(ifaceId) },
             ),
         )
 
@@ -155,8 +159,9 @@ class DesktopNodeEngine(
                 if (aspect == "lxmf.propagation") {
                     propagationSelector.onPropagationAnnounce(r, t, scope)
                 }
+                if (!isActive) return@collect
                 flushOutboundQueue()
-                onStateUpdated?.invoke()
+                if (isActive) onStateUpdated?.invoke()
             }
         }
         inboundJob?.cancel()
@@ -183,13 +188,16 @@ class DesktopNodeEngine(
                     if (NodeMaintenancePolicy.shouldPeriodicReannounce(now, lastAnnounceMs)) {
                         announceNow()
                     }
+                    if (!isActive) break
                     flushOutboundQueue()
+                    if (!isActive) break
                     if (NodeMaintenancePolicy.shouldSyncPropagation(now, lastPropSyncAttemptMs, isForegroundUi = true)) {
                         syncPropagationNow()
                     }
                 } else {
                     flushOutboundQueue()
                 }
+                if (!isActive) break
                 onStateUpdated?.invoke()
                 delay(10_000L)
             }
@@ -235,10 +243,11 @@ class DesktopNodeEngine(
         if (now - lastLanPeerAnnounceMs < 5_000L) return
         lastLanPeerAnnounceMs = now
         scope.launch {
-            runCatching { r.announce(preferredInterfaceId = ifaceId) }
-            runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }
+            runCatching { r.announce(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }
+            runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }
+            if (!isActive) return@launch
             flushOutboundQueue()
-            onStateUpdated?.invoke()
+            if (isActive) onStateUpdated?.invoke()
         }
     }
 
@@ -246,12 +255,14 @@ class DesktopNodeEngine(
         val r = router ?: return
         scope.launch {
             delay(300L)
-            val sent = runCatching { r.announce(preferredInterfaceId = ifaceId) }.getOrDefault(false)
+            val sent = runCatching { r.announce(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
             if (sent) {
                 lastAnnounceMs = System.currentTimeMillis()
-                runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }
+                runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }
             }
+            if (!isActive) return@launch
             flushOutboundQueue()
+            if (!isActive) return@launch
             syncPropagationNow()
         }
     }
@@ -276,11 +287,13 @@ class DesktopNodeEngine(
     }
 
     suspend fun announceNow() {
+        if (!scope.isActive) return
+        currentCoroutineContext().ensureActive()
         val r = router ?: return
         identityDao.getLocalIdentityRow()?.displayName?.let { r.setDisplayName(it) }
-        val sent = runCatching { r.announce() }.getOrDefault(false)
+        val sent = runCatching { r.announce() }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
         if (sent) lastAnnounceMs = System.currentTimeMillis()
-        runCatching { callEngine?.announceTelephony() }
+        runCatching { callEngine?.announceTelephony() }.onFailure { if (it is CancellationException) throw it }
     }
 
     suspend fun syncPropagationNow() {
@@ -322,7 +335,7 @@ class DesktopNodeEngine(
         )
     }
 
-    suspend fun flushOutboundQueue() { val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
+    suspend fun flushOutboundQueue() { if (!scope.isActive) return; val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
     fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
     fun sendReadReceipts(convId: String, hashes: List<String>) = outbound.sendReadReceipts(scope, router, transport, convId, hashes)
     fun resolvePeerRoute(destHash: String): PeerRouteInfo? = routeTracker.resolvePeerRoute(destHash, transport, identityDao)

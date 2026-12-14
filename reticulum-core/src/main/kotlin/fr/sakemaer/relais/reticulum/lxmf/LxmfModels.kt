@@ -32,6 +32,8 @@ object LxmfConstants {
     const val FIELD_RESULTS = 0x0A
     const val FIELD_GROUP = 0x0B
     const val FIELD_TICKET = 0x0C
+    const val FIELD_EVENT = 0x0D
+    const val FIELD_RNR_REFS = 0x0E
     const val FIELD_RENDERER = 0x0F
 
     // App-extension legacy map (fallback for older Columba / MeshChatX peers)
@@ -41,7 +43,7 @@ object LxmfConstants {
     const val FIELD_REPLY_TO = 0x30
     const val FIELD_REPLY_QUOTE = 0x31
 
-    // Canonical LXMF 1.3.2 / Columba tap-back reaction field and inner map keys
+    // Canonical LXMF 1.3.2 / Columba interaction fields (0x40..0x42)
     const val FIELD_REACTION = 0x40
     const val REACTION_TO = 0x00
     const val REACTION_CONTENT = 0x01
@@ -49,32 +51,43 @@ object LxmfConstants {
     const val REACTION_ACTION_ADD = 1
     const val REACTION_ACTION_REMOVE = 2
 
-    // Relais explicit reaction removal field, safely ignored by non-Relais peers
-    const val FIELD_REACTION_REMOVE = 0x45
+    const val FIELD_COMMENT = 0x41
+    const val COMMENT_FOR = 0x00
+    const val FIELD_CONTINUATION = 0x42
+    const val CONTINUATION_OF = 0x00
 
-    // Relais read receipts & client capability advertisement
-    const val FIELD_READ_RECEIPT = 0x41
+    // Official LXMF 1.3.2 custom / non-specific / debug fields
+    const val FIELD_CUSTOM_TYPE = 0xFB
+    const val FIELD_CUSTOM_DATA = 0xFC
+    const val FIELD_CUSTOM_META = 0xFD
+    const val FIELD_NON_SPECIFIC = 0xFE
+    const val FIELD_DEBUG = 0xFF
+
+    // Relais extension fields (0x5201..0x5206), strictly outside official 0x00..0x80 range
+    const val FIELD_READ_RECEIPT = 0x5201
     const val READ_RECEIPT_TARGETS = 0x00
     const val READ_RECEIPT_AT_MS = 0x01
 
-    // Relais / Interoperable contact card field and inner map keys
-    const val FIELD_CONTACT_CARD = 0x42
+    const val FIELD_CONTACT_CARD = 0x5202
     const val CONTACT_DEST_HASH = 0x00
     const val CONTACT_NAME = 0x01
     const val CONTACT_PUBLIC_KEY = 0x02
     const val CONTACT_NOTE = 0x03
 
-    const val FIELD_CLIENT_CAPABILITIES = 0x43
+    const val FIELD_CLIENT_CAPABILITIES = 0x5203
     const val CAP_READ_RECEIPTS = 1
     const val CAP_TYPING_INDICATOR = 2
     const val CAP_DEFAULT_MASK = CAP_READ_RECEIPTS or CAP_TYPING_INDICATOR
 
-    // Relais explicit chat location pin marker (`1` / `true`), distinguishing intentional in-chat pins
-    // from silent live telemetry or Sideband piggybacked telemetry. Non-Relais peers safely ignore unknown keys.
-    const val FIELD_LOCATION_PIN = 0x44
+    // Explicit chat location pin marker (`1` / `true`), distinguishing intentional in-chat pins
+    // from silent live telemetry or Sideband piggybacked telemetry. Non-Relais peers ignore unknown keys.
+    const val FIELD_LOCATION_PIN = 0x5204
 
-    // Ephemeral typing indicator (`FIELD_TYPING_INDICATOR = 0x46`)
-    const val FIELD_TYPING_INDICATOR = 0x46
+    // Explicit reaction removal field, safely ignored by non-Relais peers
+    const val FIELD_REACTION_REMOVE = 0x5205
+
+    // Ephemeral typing indicator (`FIELD_TYPING_INDICATOR = 0x5206`)
+    const val FIELD_TYPING_INDICATOR = 0x5206
     const val TYPING_ACTION = 0x00
     const val TYPING_TTL_MS = 0x01
     const val TYPING_ACTION_STOP = 0
