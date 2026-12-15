@@ -41,6 +41,8 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_upload">Cancel upload</string>
     <string name="action_save">Save</string>
+    <string name="action_open_external">Open in external app</string>
+    <string name="video_playback_error">Unable to play this video here.</string>
     <string name="action_download">Download</string>
     <string name="action_continue">Continue</string>
     <string name="action_close">Close</string>

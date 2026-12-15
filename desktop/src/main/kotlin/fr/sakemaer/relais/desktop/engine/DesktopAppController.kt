@@ -60,6 +60,7 @@ class DesktopAppController(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshLock = Any()
+    private val exportHelper = DesktopAttachmentExportHelper(vault.dirs, vault, platform)
     private var inboundSeq = 0L
     private var isCallMuted = false
     @Volatile
@@ -371,15 +372,11 @@ class DesktopAppController(
     }
 
     fun saveVaultFileTo(msg: SharedMessage, destFile: File) {
-        val bytes = vault.readAttachmentBytes(msg.attachmentPath) ?: return
-        runCatching { destFile.writeBytes(bytes); showToast("Saved: ${destFile.name}") }
+        scope.launch { exportHelper.saveTo(msg, destFile, ::showToast) }
     }
 
     fun openVaultFileExternally(msg: SharedMessage) {
-        val bytes = vault.readAttachmentBytes(msg.attachmentPath) ?: return
-        val tmp = File.createTempFile("relais_", "_${msg.attachmentName.ifBlank { "file" }}")
-        tmp.deleteOnExit(); tmp.writeBytes(bytes)
-        platform.openFileExternally(tmp)
+        scope.launch { exportHelper.openExternally(msg, ::showToast) }
     }
 
     fun resolveSenderName(destHash: String): String =

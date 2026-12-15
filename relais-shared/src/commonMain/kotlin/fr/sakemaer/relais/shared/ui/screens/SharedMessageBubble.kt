@@ -79,6 +79,7 @@ fun SharedMessageBubble(
     senderLabel: String?,
     isPlayingVoice: Boolean,
     imageLoader: (String) -> ImageBitmap?,
+    videoThumbLoader: ((String) -> ImageBitmap?)? = null,
     displayReplyQuote: String = message.replyQuote,
     quotedMessage: SharedMessage? = null,
     isPlayingQuotedVoice: Boolean = false,
@@ -183,17 +184,16 @@ fun SharedMessageBubble(
                                 mediaDurationMs = quotedMessage.mediaDurationMs,
                             )
                             val leading: (@Composable () -> Unit)? = when (rich.visualKind) {
-                                ReplyQuoteVisualKind.IMAGE,
-                                ReplyQuoteVisualKind.VIDEO -> {
+                                ReplyQuoteVisualKind.IMAGE -> {
                                     {
                                         val bmp = remember(quotedMessage.attachmentPath) {
                                             if (quotedMessage.attachmentPath.isNotBlank()) imageLoader(quotedMessage.attachmentPath) else null
                                         }
-                                        SharedReplyMediaThumbnail(
-                                            bitmap = bmp,
-                                            isVideo = rich.visualKind == ReplyQuoteVisualKind.VIDEO,
-                                        )
+                                        SharedReplyMediaThumbnail(bitmap = bmp, isVideo = false)
                                     }
+                                }
+                                ReplyQuoteVisualKind.VIDEO -> {
+                                    { SharedReplyMediaThumbnail(bitmap = null, isVideo = true) }
                                 }
                                 ReplyQuoteVisualKind.AUDIO -> {
                                     { SharedReplyVoicePlayButton(isPlaying = isPlayingQuotedVoice, onTogglePlay = onToggleQuotedVoicePlay) }
@@ -220,6 +220,7 @@ fun SharedMessageBubble(
                         fgColor = fgColor,
                         isPlayingVoice = isPlayingVoice,
                         imageLoader = imageLoader,
+                        videoThumbLoader = videoThumbLoader,
                         onToggleVoicePlay = onToggleVoicePlay,
                         onOpenImage = onOpenImage,
                         onOpenAttachment = onOpenAttachment,

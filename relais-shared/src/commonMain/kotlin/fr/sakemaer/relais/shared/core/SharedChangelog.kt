@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.3",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Reliable Video Playback & Aspect-Ratio Thumbnails",
+                fr = "Lecture vidéo fiable & vignettes au bon ratio",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Fixed Android black-screen video playback by rendering Media3 PlayerView with TextureView inside the Compose dialog, adding loading/error states, lifecycle pause/resume, and an external player fallback.",
+                    fr = "Correction de l’écran noir lors de la lecture vidéo sur Android grâce à l’utilisation de TextureView dans PlayerView, avec indicateur de chargement, gestion d’erreurs, cycle de vie et ouverture externe de secours.",
+                ),
+                SharedLocalizedText(
+                    en = "Fixed Desktop video opening (off-EDT streaming decryption into a private export cache, sanitized filenames with fallback extensions, Linux xdg-open priority, and clickable videos in Shared Media) and preserved original aspect ratios on image and video thumbnails across Android and Desktop.",
+                    fr = "Correction de l’ouverture des vidéos sur Bureau (déchiffrement en streaming hors thread UI dans un cache privé, noms assainis avec extension de secours, priorité xdg-open sous Linux et lecture depuis Médias partagés) et conservation du ratio d’origine des vignettes image et vidéo sur Android et Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.2",
             date = "2026-12-15",
             title = SharedLocalizedText(

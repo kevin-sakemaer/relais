@@ -55,19 +55,37 @@ class DesktopPlatformActions(
         return result
     }
 
-    fun openFileExternally(file: File) {
-        runCatching {
+    fun openFileExternally(file: File): Boolean {
+        if (!file.isFile) return false
+        if (dirs.os == DesktopOsKind.LINUX) {
+            val xdgOk = runCatching {
+                ProcessBuilder("xdg-open", file.absolutePath)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                true
+            }.getOrDefault(false)
+            if (xdgOk) return true
+        }
+        val awtOk = runCatching {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(file)
-            } else {
-                val cmd = when (dirs.os) {
-                    DesktopOsKind.MACOS -> listOf("open", file.absolutePath)
-                    DesktopOsKind.WINDOWS -> listOf("cmd", "/c", "start", "", file.absolutePath)
-                    DesktopOsKind.LINUX -> listOf("xdg-open", file.absolutePath)
-                }
-                ProcessBuilder(cmd).start()
+                true
+            } else false
+        }.getOrDefault(false)
+        if (awtOk) return true
+        return runCatching {
+            val cmd = when (dirs.os) {
+                DesktopOsKind.MACOS -> listOf("open", file.absolutePath)
+                DesktopOsKind.WINDOWS -> listOf("cmd", "/c", "start", "", file.absolutePath)
+                DesktopOsKind.LINUX -> listOf("xdg-open", file.absolutePath)
             }
-        }
+            ProcessBuilder(cmd)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            true
+        }.getOrDefault(false)
     }
 
     fun openUrl(url: String) {

@@ -18,6 +18,7 @@ data class DesktopAppDirs(
     val vaultDir: File,
     val tileCacheDir: File,
     val keyFallbackFile: File,
+    val exportCacheDir: File = File(dataDir, "exports"),
 )
 
 object DesktopOsPaths {
@@ -53,9 +54,11 @@ object DesktopOsPaths {
         }
         val vaultDir = File(root, "vault")
         val tileCacheDir = File(root, "tiles")
+        val exportCacheDir = File(root, "exports")
         ensurePrivateDir(root, os)
         ensurePrivateDir(vaultDir, os)
         ensurePrivateDir(tileCacheDir, os)
+        ensurePrivateDir(exportCacheDir, os)
         return DesktopAppDirs(
             os = os,
             dataDir = root,
@@ -63,6 +66,7 @@ object DesktopOsPaths {
             vaultDir = vaultDir,
             tileCacheDir = tileCacheDir,
             keyFallbackFile = File(root, "vault_master.key"),
+            exportCacheDir = exportCacheDir,
         )
     }
 
@@ -89,6 +93,42 @@ object DesktopOsPaths {
                     file.toPath(),
                     setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
                 )
+            }
+        }
+    }
+
+    fun buildSafeExportFileName(rawName: String, mime: String, kindName: String): String {
+        val baseOnly = rawName.trim().substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            .trim('_')
+        val cleanBase = baseOnly.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "relais_media"
+        if (cleanBase.contains('.') && cleanBase.substringAfterLast('.').length in 1..8) {
+            return cleanBase
+        }
+        val m = mime.trim().lowercase(Locale.ROOT)
+        val ext = when {
+            m.contains("mp4") -> "mp4"
+            m.contains("webm") -> "webm"
+            m.contains("matroska") || m.contains("mkv") -> "mkv"
+            m.contains("quicktime") || m.contains("mov") -> "mov"
+            m.startsWith("video/") -> "mp4"
+            m.contains("png") -> "png"
+            m.contains("webp") -> "webp"
+            m.startsWith("image/") -> "jpg"
+            m.contains("ogg") -> "ogg"
+            kindName.equals("VIDEO", ignoreCase = true) -> "mp4"
+            kindName.equals("IMAGE", ignoreCase = true) -> "jpg"
+            kindName.equals("AUDIO", ignoreCase = true) -> "ogg"
+            else -> "bin"
+        }
+        return "$cleanBase.$ext"
+    }
+
+    fun pruneExportCache(exportDir: File, maxAgeMs: Long = 3_600_000L, nowMs: Long = System.currentTimeMillis()) {
+        val cutoff = nowMs - maxAgeMs
+        exportDir.listFiles()?.forEach { f ->
+            if (f.isFile && f.lastModified() in 1 until cutoff) {
+                runCatching { f.delete() }
             }
         }
     }

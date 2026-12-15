@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.media.domain.MediaThumbnailAspectPolicy
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
 import fr.sakemaer.relais.features.media.presentation.MediaThumbnailCache
 import fr.sakemaer.relais.features.media.presentation.RelaisHeroImageThumbnail
@@ -58,9 +59,6 @@ import fr.sakemaer.relais.ui.components.RelaisAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-
-private val MEDIA_THUMB_WIDTH = 220.dp
-private val MEDIA_THUMB_HEIGHT = 165.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -103,9 +101,13 @@ fun MessageMediaContent(
                     value = decoded
                 }
             }
+            val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
+                intrinsicWidth = thumb?.width ?: 0,
+                intrinsicHeight = thumb?.height ?: 0,
+            )
             Box(
                 modifier = Modifier
-                    .size(width = MEDIA_THUMB_WIDTH, height = MEDIA_THUMB_HEIGHT)
+                    .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black)
                     .combinedClickable(onClick = { onOpenVideo(message) }, onLongClick = { onLongPress(message) }),
@@ -115,7 +117,7 @@ fun MessageMediaContent(
                     Image(
                         bitmap = it.asImageBitmap(),
                         contentDescription = stringResource(R.string.bubble_video),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.matchParentSize(),
                     )
                 }
@@ -316,9 +318,13 @@ private fun ImageThumbnailContent(
     }
     val (loaded, bmp) = imageState
     if (bmp != null || !loaded) {
+        val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
+            intrinsicWidth = bmp?.width ?: 0,
+            intrinsicHeight = bmp?.height ?: 0,
+        )
         Box(
             modifier = Modifier
-                .size(width = MEDIA_THUMB_WIDTH, height = MEDIA_THUMB_HEIGHT)
+                .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                 .combinedClickable(onClick = { onOpenImage(message) }, onLongClick = { onLongPress(message) }),
@@ -333,7 +339,7 @@ private fun ImageThumbnailContent(
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = message.attachmentName,
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

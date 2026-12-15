@@ -109,6 +109,7 @@ fun SharedConversationPane(
     uploadProgressByMessage: Map<String, Float?> = emptyMap(),
     onCancelUpload: (SharedMessage) -> Unit = {},
     onRetryMessage: (SharedMessage) -> Unit = {},
+    videoThumbLoader: ((String) -> ImageBitmap?)? = null,
 ) {
     var draft by remember(conversationId) { mutableStateOf("") }
     var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
@@ -178,17 +179,16 @@ fun SharedConversationPane(
                         mediaDurationMs = target.mediaDurationMs,
                     )
                     val bannerLeading: (@Composable () -> Unit)? = when (bannerDisplay.visualKind) {
-                        ReplyQuoteVisualKind.IMAGE,
-                        ReplyQuoteVisualKind.VIDEO -> {
+                        ReplyQuoteVisualKind.IMAGE -> {
                             {
                                 val bmp = remember(target.attachmentPath) {
                                     if (target.attachmentPath.isNotBlank()) imageLoader(target.attachmentPath) else null
                                 }
-                                SharedReplyMediaThumbnail(
-                                    bitmap = bmp,
-                                    isVideo = bannerDisplay.visualKind == ReplyQuoteVisualKind.VIDEO,
-                                )
+                                SharedReplyMediaThumbnail(bitmap = bmp, isVideo = false)
                             }
+                        }
+                        ReplyQuoteVisualKind.VIDEO -> {
+                            { SharedReplyMediaThumbnail(bitmap = null, isVideo = true) }
                         }
                         ReplyQuoteVisualKind.AUDIO -> { { SharedReplyVoiceBadge() } }
                         ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
@@ -295,6 +295,7 @@ fun SharedConversationPane(
                             senderLabel = senderLabel,
                             isPlayingVoice = playingMessageHash == msg.messageHash,
                             imageLoader = imageLoader,
+                            videoThumbLoader = videoThumbLoader,
                             displayReplyQuote = resolvedReplyQuote,
                             quotedMessage = quotedMsg,
                             isPlayingQuotedVoice = quotedMsg != null && playingMessageHash == quotedMsg.messageHash,

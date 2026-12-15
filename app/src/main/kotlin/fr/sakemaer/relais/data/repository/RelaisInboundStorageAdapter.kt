@@ -154,6 +154,15 @@ class RelaisInboundStorageAdapter(
             durMs = attachment.durationMs
             if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(attachment.bytes)) {
                 durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, attachment.bytes)
+            } else if (durMs <= 0L && msg.kind == "VIDEO" && attPath.isNotBlank()) {
+                val tmp = java.io.File.createTempFile("relais_in_vid_", ".${attachment.extension.ifBlank { "mp4" }}")
+                try {
+                    if (db.vault.attachments.exportDecryptedToTempFile(attPath, tmp)) {
+                        durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
+                    }
+                } finally {
+                    tmp.delete()
+                }
             }
         }
         messagesDao.upsertMessage(

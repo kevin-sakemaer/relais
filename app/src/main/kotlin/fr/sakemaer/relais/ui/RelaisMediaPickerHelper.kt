@@ -67,14 +67,34 @@ object RelaisMediaPickerHelper {
         outboundGateway: RelaisOutboundGateway,
     ): Boolean {
         val prep = RelaisMediaHelper.prepareArbitraryFile(context, uri) ?: return false
+        val mimeLower = prep.mimeType.trim().lowercase()
         val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(prep.bytes)
-        val isImage = prep.mimeType.trim().lowercase().startsWith("image/") ||
+        val isImage = mimeLower.startsWith("image/") ||
             LxmfAttachmentsCodec.isImageFileName(prep.fileName) ||
             sniffExt != null
+        val isVideo = !isImage && (mimeLower.startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(prep.fileName))
         val finalPrep = if (isImage) RelaisMediaHelper.prepareImage(context, uri) ?: prep else prep
-        val ext = finalPrep.fileName.substringAfterLast('.', sniffExt ?: "bin").lowercase()
+        val fallbackExt = when {
+            isImage -> sniffExt ?: "jpg"
+            isVideo -> "mp4"
+            else -> "bin"
+        }
+        val ext = finalPrep.fileName.substringAfterLast('.', fallbackExt).lowercase()
         val storedPath = db.vault.attachments.storeBytes(ext, finalPrep.bytes) ?: return false
-        val kind = if (isImage) MessageKind.IMAGE else MessageKind.FILE
+        val kind = when {
+            isImage -> MessageKind.IMAGE
+            isVideo -> MessageKind.VIDEO
+            else -> MessageKind.FILE
+        }
+        val durationMs = if (isVideo) {
+            val tmp = java.io.File.createTempFile("relais_pick_vid_", ".$ext", context.cacheDir)
+            try {
+                tmp.writeBytes(finalPrep.bytes)
+                RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
+            } finally {
+                tmp.delete()
+            }
+        } else 0L
         outboundGateway.sendMediaMessage(
             conversationId = conversationId,
             isGroup = isGroup,
@@ -83,6 +103,7 @@ object RelaisMediaPickerHelper {
             attachmentMime = finalPrep.mimeType,
             attachmentName = finalPrep.fileName,
             attachmentSizeBytes = finalPrep.bytes.size.toLong(),
+            mediaDurationMs = durationMs,
         )
         return true
     }

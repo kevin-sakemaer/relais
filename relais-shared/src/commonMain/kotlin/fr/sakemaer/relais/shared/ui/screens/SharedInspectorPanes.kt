@@ -30,7 +30,9 @@ import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -286,6 +288,7 @@ fun SharedMediaGalleryPane(
     onSaveAttachment: (SharedMessage) -> Unit,
     onBackToProfile: () -> Unit,
     onClosePanel: (() -> Unit)?,
+    onOpenAttachment: (SharedMessage) -> Unit = {},
 ) {
     var selectedFilter by remember { mutableStateOf(SharedMediaTab.ALL) }
     val filtered = remember(messages, selectedFilter) {
@@ -346,10 +349,24 @@ fun SharedMediaGalleryPane(
                                 )
                             }
                         } else {
+                            val openable = m.kind == SharedMessageKind.VIDEO || m.kind == SharedMessageKind.FILE
                             ListItem(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .handCursor(openable)
+                                    .clickable(enabled = openable) { onOpenAttachment(m) },
                                 headlineContent = { Text(m.attachmentName.ifBlank { m.kind.name }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = { Text(formatAttachmentSize(m.attachmentSizeBytes)) },
-                                leadingContent = { Icon(Icons.Default.AttachFile, null) },
+                                leadingContent = {
+                                    Icon(
+                                        when (m.kind) {
+                                            SharedMessageKind.VIDEO -> Icons.Default.Videocam
+                                            SharedMessageKind.AUDIO -> Icons.Default.PlayArrow
+                                            else -> Icons.Default.AttachFile
+                                        },
+                                        contentDescription = null,
+                                    )
+                                },
                                 trailingContent = {
                                     IconButton(onClick = { onSaveAttachment(m) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Download, contentDescription = tr("action_download")) }
                                 },

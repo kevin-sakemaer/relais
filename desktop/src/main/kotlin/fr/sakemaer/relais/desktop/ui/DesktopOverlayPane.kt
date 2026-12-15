@@ -120,6 +120,7 @@ internal fun DesktopOverlayPane(
                 isSelfNote = ov.isSelfNote,
                 imageLoader = controller.media::loadVaultImageBitmap,
                 onOpenImage = { controller.setLightbox(it) },
+                onOpenAttachment = controller::openVaultFileExternally,
                 onSaveAttachment = { m -> controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) } },
                 onBackToProfile = {
                     controller.updateNavState(navState.copy(overlay = if (ov.isSelfNote) RelaisOverlayDestination.None else RelaisOverlayDestination.ContactProfile(ov.targetId)))
