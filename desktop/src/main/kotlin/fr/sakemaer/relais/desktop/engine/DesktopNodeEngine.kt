@@ -339,6 +339,8 @@ class DesktopNodeEngine(
     }
 
     val uploadProgressByMessage: Map<String, Float?> get() = outbound.currentUploadProgress()
+    internal suspend fun forwardPrepared(sourceMessageHash: String, targets: List<Pair<String, Boolean>>): Int =
+        DesktopMessageForwarder.forwardMessage(messagesDao, vault, outbound, identityDao.getLocalIdentityRow()?.lxmfDestHex.orEmpty(), router, transport, sourceMessageHash, targets, onStateUpdated)
     fun cancelUpload(messageHash: String) = outbound.cancelUpload(messageHash, onStateUpdated)
     fun retryFailedMessage(messageHash: String) { val r = router ?: return; val t = transport ?: return; scope.launch { outbound.retryFailedMessage(r, t, messageHash, onStateUpdated) } }
     suspend fun flushOutboundQueue() { if (!scope.isActive) return; val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }

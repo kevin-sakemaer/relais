@@ -133,6 +133,27 @@ class EncryptedAttachmentVault(
         }.getOrDefault(false)
     }
 
+    fun cloneFile(sourcePath: String, extensionHint: String = "bin"): String? {
+        if (sourcePath.isBlank()) return null
+        val src = File(sourcePath)
+        if (!src.isFile) return null
+        val key = getOrCreateMasterKey32() ?: return null
+        val safeExt = extensionHint.replace(Regex("[^a-zA-Z0-9]"), "").ifBlank { "bin" }.take(8)
+        val tmpPlain = File(vaultDir, "${UUID.randomUUID()}.clone.tmp")
+        val target = File(vaultDir, "${UUID.randomUUID()}.$safeExt.relv")
+        return try {
+            src.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(key, inp, out) } }
+            tmpPlain.inputStream().use { inp -> target.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(key, inp, out) } }
+            target.absolutePath
+        } catch (_: Exception) {
+            runCatching { target.delete() }
+            null
+        } finally {
+            secureDelete(tmpPlain)
+            RelaisCryptoPrimitives.wipeBytes(key)
+        }
+    }
+
     /**
      * Atomically upgrades existing `BLKVAULT1` vault files to `RELVAULT1` in-place so existing
      * DB `attachmentPath` pointers keep working unchanged.

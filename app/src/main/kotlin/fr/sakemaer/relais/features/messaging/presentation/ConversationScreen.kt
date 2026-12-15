@@ -37,6 +37,7 @@ import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentRead
 import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
 import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
+import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
@@ -100,6 +101,7 @@ fun ConversationScreen(
     showBackButton: Boolean = true,
         onCancelUpload: (MessageModel) -> Unit = {},
     onRetryMessage: (MessageModel) -> Unit = {},
+    onForwardMessage: (MessageModel) -> Unit = {},
     draft: String? = null,
     onDraftChange: ((String) -> Unit)? = null,
 ) {
@@ -345,10 +347,9 @@ fun ConversationScreen(
                 { onRetryMessage(msg) }
             } else null,
             onReply = { replyTarget = msg },
+            onForward = if (MessageForwardPolicy.canForward(msg.messageKind.name, msg.body, msg.attachmentPath, msg.metadataJson)) { { onForwardMessage(msg) } } else null,
             onCopy = { onCopyText(msg.body) },
-            onSave = if (msg.attachmentPath.isNotBlank() && msg.messageKind != MessageContentKind.AUDIO) {
-                { onSaveMediaToDevice(msg) }
-            } else null,
+            onSave = if (msg.attachmentPath.isNotBlank() && msg.messageKind != MessageContentKind.AUDIO) { { onSaveMediaToDevice(msg) } } else null,
             onInfo = { infoMsg = msg },
             onDelete = { pendingDeleteMsg = msg },
             onDismiss = { selectedMessage = null },

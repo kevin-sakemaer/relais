@@ -86,6 +86,25 @@ class DesktopVault(
         runCatching { File(dirs.vaultDir, File(vaultName).name).delete() }
     }
 
+    fun cloneAttachment(sourceVaultName: String): String? {
+        if (sourceVaultName.isBlank()) return null
+        val src = File(dirs.vaultDir, File(sourceVaultName).name)
+        if (!src.isFile) return null
+        val tmpPlain = File(dirs.vaultDir, "${UUID.randomUUID()}.clone.tmp")
+        val dest = File(dirs.vaultDir, "${UUID.randomUUID()}.bin")
+        return try {
+            src.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out) } }
+            tmpPlain.inputStream().use { inp -> dest.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(masterKey, inp, out) } }
+            DesktopOsPaths.ensurePrivateFile(dest, dirs.os)
+            dest.name
+        } catch (_: Exception) {
+            runCatching { dest.delete() }
+            null
+        } finally {
+            runCatching { tmpPlain.delete() }
+        }
+    }
+
     /**
      * Atomically upgrades legacy `BLKVAULT1` vault files to `RELVAULT1` in-place.
      */

@@ -74,19 +74,12 @@ class RelaisOutboundGateway(
         caption: String = "",
     ) {
         RelaisTypingDispatcher.resetLocalThrottle(conversationId)
-        val row = createLocalMessage(
-            conversationId = conversationId,
-            isGroup = isGroup,
-            body = caption.trim(),
-            kind = kind,
-            attachmentPath = attachmentPath,
-            attachmentMime = attachmentMime,
-            attachmentName = attachmentName,
-            attachmentSizeBytes = attachmentSizeBytes,
-            mediaDurationMs = mediaDurationMs,
-        )
+        val row = createLocalMessage(conversationId, isGroup, caption.trim(), kind, attachmentPath, attachmentMime, attachmentName, attachmentSizeBytes, mediaDurationMs)
         dispatchAsync(row)
     }
+
+    internal fun sendForwardedMessage(conversationId: String, isGroup: Boolean, kind: MessageKind, body: String, attachmentPath: String, attachmentMime: String, attachmentName: String, attachmentSizeBytes: Long, mediaDurationMs: Long, metadataJson: String) =
+        dispatchAsync(createLocalMessage(conversationId, isGroup, body, kind, attachmentPath, attachmentMime, attachmentName, attachmentSizeBytes, mediaDurationMs, metadataJson))
 
     fun sendLocationPin(
         conversationId: String,

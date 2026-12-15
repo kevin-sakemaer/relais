@@ -19,6 +19,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.features.messaging.domain.repository.MessagingQueryPort
+import fr.sakemaer.relais.service.RelaisMessageForwarder
 import fr.sakemaer.relais.service.RelaisNotificationPresenter
 import fr.sakemaer.relais.service.RelaisOutboundGateway
 import fr.sakemaer.relais.service.RelaisRuntimeState
@@ -188,4 +189,9 @@ class RelaisMessagingQueryRepository(
     ) = withContext(Dispatchers.IO) {
         outboundGateway.toggleReaction(conversationId, isGroup, targetHash, emoji, currentlyMine)
     }
+
+    override suspend fun forwardMessage(sourceMessageHash: String, targets: List<Pair<String, Boolean>>): Int =
+        withContext(Dispatchers.IO) {
+            RelaisMessageForwarder.forwardMessage(db, messagesDao, outboundGateway, sourceMessageHash, targets)
+        }
 }

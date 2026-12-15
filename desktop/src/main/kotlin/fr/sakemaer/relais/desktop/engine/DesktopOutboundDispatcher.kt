@@ -10,10 +10,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTypingCodec
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
@@ -84,37 +81,6 @@ internal class DesktopOutboundDispatcher(
         return mutex.withLock { block() }
     }
 
-    private fun buildAttachmentFields(
-        fields: MutableMap<Int, Any?>,
-        kind: SharedMessageKind,
-        attName: String,
-        bytes: ByteArray,
-    ) {
-        when (kind) {
-            SharedMessageKind.IMAGE -> fields.putAll(
-                LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment(attName.substringAfterLast('.', "jpg"), bytes)),
-            )
-            SharedMessageKind.AUDIO -> fields.putAll(
-                LxmfAttachmentsCodec.encodeFields(audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, bytes)),
-            )
-            else -> fields.putAll(
-                LxmfAttachmentsCodec.encodeFields(files = listOf(LxmfAttachmentsCodec.FileAttachment(attName.ifBlank { "file.bin" }, bytes))),
-            )
-        }
-    }
-
-    private fun buildGroupEnvelope(convId: String, localDestHex: String): Pair<Map<Int, Any?>, List<String>> {
-        val g = contactsDao.getGroup(convId)
-        val members = contactsDao.listGroupMembers(convId).map {
-            LxmfGroupCodec.GroupMemberDescriptor(it.memberDestHash, it.displayName, it.publicKeyHex.takeIf { p -> p.length == 128 })
-        }
-        val fields = LxmfGroupCodec.encodeFields(
-            LxmfGroupCodec.GroupEnvelope(convId, LxmfGroupCodec.GroupAction.MESSAGE, g?.name.orEmpty(), members, localDestHex),
-        )
-        val targets = members.map { it.destHashHex }.filter { !it.equals(localDestHex, ignoreCase = true) }
-        return fields to targets
-    }
-
     suspend fun sendTextOrMedia(
         router: LxmfRouter,
         transport: RnsTransport,
@@ -133,6 +99,7 @@ internal class DesktopOutboundDispatcher(
         val msgHash = RelaisCryptoPrimitives.sha256Hex("${router.deliveryDestHex}:$convId:${System.nanoTime()}".toByteArray())
         val isSelf = convId == SharedConstants.SELF_NOTE_ID
         val computedReplyQuote = replyTo?.let { formatSharedReplyPreview(it.kind.name, it.body, it.attachmentName) }.orEmpty()
+        val now = System.currentTimeMillis()
         val localMsg = SharedMessage(
             messageHash = msgHash,
             conversationId = convId,
@@ -149,14 +116,14 @@ internal class DesktopOutboundDispatcher(
             mediaDurationMs = mediaDurationMs,
             replyToHash = replyTo?.messageHash.orEmpty(),
             replyQuote = computedReplyQuote,
-            timestampMs = System.currentTimeMillis(),
-            deliveredAtMs = if (isSelf) System.currentTimeMillis() else 0L,
-            peerReadAtMs = if (isSelf) System.currentTimeMillis() else 0L,
+            timestampMs = now,
+            deliveredAtMs = if (isSelf) now else 0L,
+            peerReadAtMs = if (isSelf) now else 0L,
         )
         messagesDao.upsertMessage(localMsg)
         onStateUpdated?.invoke()
         if (isSelf) return
-        dispatchPreparedMessage(router, transport, msgHash, convId, isGroup, body, kind, plainBytes, attName, replyTo?.messageHash.orEmpty(), computedReplyQuote, onStateUpdated)
+        dispatchExistingMessage(router, transport, localMsg, onStateUpdated)
     }
 
     suspend fun retryFailedMessage(
@@ -171,8 +138,7 @@ internal class DesktopOutboundDispatcher(
         messagesDao.removeQueueEntriesForMessage(messageHash)
         messagesDao.updateDeliveryState(messageHash, SharedDeliveryState.SENDING, 0L)
         onStateUpdated?.invoke()
-        val bytes = if (m.attachmentPath.isNotBlank()) vault.readAttachmentBytes(m.attachmentPath) else null
-        dispatchPreparedMessage(router, transport, m.messageHash, m.conversationId, m.isGroup, m.body, m.kind, bytes, m.attachmentName, m.replyToHash, m.replyQuote, onStateUpdated)
+        dispatchExistingMessage(router, transport, m.copy(deliveryState = SharedDeliveryState.SENDING), onStateUpdated)
     }
 
     private suspend fun withTrackedUpload(
@@ -201,46 +167,28 @@ internal class DesktopOutboundDispatcher(
         }
     }
 
-    private suspend fun dispatchPreparedMessage(
+    suspend fun dispatchExistingMessage(
         router: LxmfRouter,
         transport: RnsTransport,
-        msgHash: String,
-        convId: String,
-        isGroup: Boolean,
-        body: String,
-        kind: SharedMessageKind,
-        plainBytes: ByteArray?,
-        attName: String,
-        replyToHash: String,
-        computedReplyQuote: String,
+        msg: SharedMessage,
         onStateUpdated: (() -> Unit)?,
     ) {
-        val fields = LinkedHashMap<Int, Any?>()
-        fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-        if (replyToHash.isNotBlank()) fields.putAll(LxmfInteractionCodec.encodeReplyFields(replyToHash, computedReplyQuote))
-        if (plainBytes != null) buildAttachmentFields(fields, kind, attName, plainBytes)
-        val targets = if (isGroup) {
-            val (gFields, gTargets) = buildGroupEnvelope(convId, router.deliveryDestHex)
-            fields.putAll(gFields)
-            gTargets
-        } else {
-            listOf(convId)
-        }
-
-        val serializeSmall = plainBytes == null || plainBytes.size <= SMALL_SERIALIZE_LIMIT_BYTES
+        val (fields, targets) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, msg, router.deliveryDestHex)
+        val hasAttachment = msg.attachmentPath.isNotBlank()
+        val serializeSmall = !hasAttachment || msg.attachmentSizeBytes <= SMALL_SERIALIZE_LIMIT_BYTES
         var anyDelivered = false
         var anyPropagated = false
-        withTrackedUpload(msgHash, plainBytes != null, onStateUpdated) { progressCb ->
+        withTrackedUpload(msg.messageHash, hasAttachment, onStateUpdated) { progressCb ->
             for (target in targets) {
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(target) }.getOrNull() ?: continue
                 val res = withPeerLockIfSmall(target, serializeSmall) {
                     router.sendMessage(
                         destinationHash16 = destBytes,
-                        content = body,
+                        content = msg.body,
                         fields = fields,
                         recipientIdentityHint = resolveRecipientIdentity(target, transport),
-                        preferDirectLink = plainBytes != null,
-                        onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msgHash, target) },
+                        preferDirectLink = hasAttachment,
+                        onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msg.messageHash, target) },
                         onProgress = progressCb,
                     )
                 }
@@ -250,16 +198,16 @@ internal class DesktopOutboundDispatcher(
                     LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED -> anyPropagated = true
                     LxmfRouter.DeliveryOutcome.FAILED_NO_PATH,
                     LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> {
-                        val alreadyRead = !isGroup && (messagesDao.getMessage(msgHash)?.peerReadAtMs ?: 0L) > 0L
+                        val alreadyRead = !msg.isGroup && (messagesDao.getMessage(msg.messageHash)?.peerReadAtMs ?: 0L) > 0L
                         if (alreadyRead) anyDelivered = true
-                        else messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msgHash, target, if (isGroup) convId else "")
+                        else messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msg.messageHash, target, if (msg.isGroup) msg.conversationId else "")
                     }
                 }
             }
             if (anyDelivered) {
-                messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
+                messagesDao.updateDeliveryState(msg.messageHash, SharedDeliveryState.DELIVERED, System.currentTimeMillis())
             } else if (anyPropagated) {
-                messagesDao.updateDeliveryState(msgHash, SharedDeliveryState.SENT, 0L)
+                messagesDao.updateDeliveryState(msg.messageHash, SharedDeliveryState.SENT, 0L)
             }
         }
     }
@@ -296,25 +244,17 @@ internal class DesktopOutboundDispatcher(
                     messagesDao.removeQueueEntry(entry.queueId)
                     continue
                 }
-                val bytes = if (m.attachmentPath.isNotBlank()) vault.readAttachmentBytes(m.attachmentPath) else null
-                val fields = LinkedHashMap<Int, Any?>()
-                fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
-                if (m.replyToHash.isNotBlank()) {
-                    fields.putAll(LxmfInteractionCodec.encodeReplyFields(m.replyToHash, m.replyQuote))
-                }
-                if (bytes != null) buildAttachmentFields(fields, m.kind, m.attachmentName, bytes)
-                if (entry.groupId.isNotBlank()) {
-                    fields.putAll(buildGroupEnvelope(entry.groupId, router.deliveryDestHex).first)
-                }
+                val hasAtt = m.attachmentPath.isNotBlank()
+                val (fields, _) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, m, router.deliveryDestHex)
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(entry.targetDestHash) }.getOrNull() ?: continue
-                withTrackedUpload(m.messageHash, bytes != null, onStateUpdated) { progressCb ->
-                    val res = withPeerLockIfSmall(entry.targetDestHash, bytes == null || bytes.size <= SMALL_SERIALIZE_LIMIT_BYTES) {
+                withTrackedUpload(m.messageHash, hasAtt, onStateUpdated) { progressCb ->
+                    val res = withPeerLockIfSmall(entry.targetDestHash, !hasAtt || m.attachmentSizeBytes <= SMALL_SERIALIZE_LIMIT_BYTES) {
                         router.sendMessage(
                             destinationHash16 = destBytes,
                             content = m.body,
                             fields = fields,
                             recipientIdentityHint = resolveRecipientIdentity(entry.targetDestHash, transport),
-                            preferDirectLink = bytes != null,
+                            preferDirectLink = hasAtt,
                             onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, m.messageHash, entry.targetDestHash) },
                             onProgress = progressCb,
                         )

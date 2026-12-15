@@ -20,19 +20,26 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.features.messaging.domain.ForwardTarget
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
+import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
 import fr.sakemaer.relais.shared.ui.screens.SharedCallDetailPane
 import fr.sakemaer.relais.shared.ui.screens.SharedCallsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsSearchPane
 import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
+import fr.sakemaer.relais.shared.ui.screens.SharedForwardPickerDialog
 import fr.sakemaer.relais.shared.ui.screens.SharedImageLightboxDialog
 import fr.sakemaer.relais.shared.ui.screens.SharedOnboardingPane
 import fr.sakemaer.relais.shared.ui.screens.SharedTelemetryDialog
@@ -60,6 +67,7 @@ fun DesktopRootContent(
     controller: DesktopAppController,
 ) {
     val snackbar = remember { SnackbarHostState() }
+    var forwardSource by remember { mutableStateOf<SharedMessage?>(null) }
     LaunchedEffect(state.toastMessage) {
         val m = state.toastMessage ?: return@LaunchedEffect
         snackbar.showSnackbar(m)
@@ -75,7 +83,7 @@ fun DesktopRootContent(
                         onContinue = controller::completeOnboarding,
                     )
                 } else {
-                    DesktopSplitShell(state = state, controller = controller)
+                    DesktopSplitShell(state = state, controller = controller, onForwardMessage = { forwardSource = it })
                 }
             }
         }
@@ -101,6 +109,39 @@ fun DesktopRootContent(
                 onDismiss = { controller.setLightbox(null) },
             )
         }
+
+        forwardSource?.let { src ->
+            val groupLabel = tr("forward_group_subtitle")
+            val selfTitle = tr("self_note_title")
+            val targets = remember(state.chats, state.archivedChats, state.trustedContacts, groupLabel, selfTitle) {
+                buildList {
+                    add(ForwardTarget(SharedConstants.SELF_NOTE_ID, isGroup = false, displayName = selfTitle))
+                    (state.chats + state.archivedChats).filter { it.isGroup }.forEach { g ->
+                        add(ForwardTarget(g.id, isGroup = true, displayName = g.title, subtitle = groupLabel))
+                    }
+                    state.trustedContacts.forEach { c ->
+                        add(ForwardTarget(c.destHash, isGroup = false, displayName = c.displayName))
+                    }
+                }
+            }
+            val preview = remember(src) { formatSharedReplyPreview(src.kind.name, src.body, src.attachmentName) }
+            SharedForwardPickerDialog(
+                targets = targets,
+                previewText = preview,
+                onConfirm = { chosen ->
+                    forwardSource = null
+                    controller.forwardMessage(src.messageHash, chosen.map { it.conversationId to it.isGroup }) { count ->
+                        val toast = when {
+                            count <= 0 -> SharedStringsCatalog.resolve("forward_failed")
+                            count == 1 -> SharedStringsCatalog.resolve("forward_sent")
+                            else -> SharedStringsCatalog.format("forward_sent_count", count)
+                        }
+                        controller.showToast(toast)
+                    }
+                },
+                onDismiss = { forwardSource = null },
+            )
+        }
     }
 }
 
@@ -108,6 +149,7 @@ fun DesktopRootContent(
 private fun DesktopSplitShell(
     state: DesktopUiState,
     controller: DesktopAppController,
+    onForwardMessage: (SharedMessage) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val windowMode = SharedLayoutPolicy.resolveWindowMode(maxWidth.value.toInt()).let {
@@ -284,6 +326,7 @@ private fun DesktopSplitShell(
                                 uploadProgressByMessage = state.uploadProgressByMessage,
                                 onCancelUpload = controller::cancelUpload,
                                 onRetryMessage = controller::retryMessage,
+                                onForwardMessage = onForwardMessage,
                                 draft = state.draftsByConversation[convKey].orEmpty(),
                                 onDraftChange = { controller.updateDraft(conv.id, it) },
                                 replyTarget = state.replyTargetsByConversation[convKey],

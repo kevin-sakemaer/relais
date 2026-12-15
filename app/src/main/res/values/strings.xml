@@ -480,4 +480,13 @@
     <string name="split_empty_calls_subtitle">Choose a recent call on the left or start a new encrypted voice call.</string>
     <string name="split_return_to_call_banner">Call in progress · %1$s</string>
     <string name="split_return_to_call_action">Return</string>
+    <string name="action_forward">Forward</string>
+    <string name="forward_to_title">Forward to</string>
+    <string name="forward_search_hint">Search chats or groups…</string>
+    <string name="forward_confirm_count">Forward (%1$d)</string>
+    <string name="forward_sent">Message forwarded</string>
+    <string name="forward_sent_count">Forwarded to %1$d chats</string>
+    <string name="forward_failed">Unable to forward message</string>
+    <string name="forward_no_targets">No available chats or groups</string>
+    <string name="forward_group_subtitle">Group</string>
 </resources>

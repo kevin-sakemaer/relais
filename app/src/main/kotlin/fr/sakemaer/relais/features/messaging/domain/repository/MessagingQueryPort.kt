@@ -53,4 +53,5 @@ interface MessagingQueryPort {
         emoji: String,
         currentlyMine: Boolean,
     )
+    suspend fun forwardMessage(sourceMessageHash: String, targets: List<Pair<String, Boolean>>): Int = 0
 }
