@@ -15,7 +15,9 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 
 class DesktopMediaAndTileHelper(
@@ -23,6 +25,8 @@ class DesktopMediaAndTileHelper(
     private val vault: DesktopVault,
 ) {
     private val imageCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val videoThumbCache = ConcurrentHashMap<String, ImageBitmap>()
+    private val videoThumbMisses = ConcurrentHashMap.newKeySet<String>()
 
     fun loadVaultImageBitmap(vaultName: String): ImageBitmap? {
         if (vaultName.isBlank()) return null
@@ -31,6 +35,51 @@ class DesktopMediaAndTileHelper(
         val bmp = runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull() ?: return null
         if (imageCache.size < 128) imageCache[vaultName] = bmp
         return bmp
+    }
+
+    fun loadVaultVideoThumbnailBitmap(vaultName: String): ImageBitmap? {
+        if (vaultName.isBlank()) return null
+        videoThumbCache[vaultName]?.let { return it }
+        if (videoThumbMisses.contains(vaultName)) return null
+        DesktopOsPaths.ensurePrivateDir(dirs.exportCacheDir, dirs.os)
+        val id = UUID.randomUUID().toString().take(8)
+        val tmpVideo = File(dirs.exportCacheDir, "vthumb_in_$id.mp4")
+        val tmpFrame = File(dirs.exportCacheDir, "vthumb_out_$id.jpg")
+        try {
+            if (!vault.exportAttachmentToFile(vaultName, tmpVideo)) {
+                videoThumbMisses.add(vaultName)
+                return null
+            }
+            val proc = runCatching {
+                ProcessBuilder(
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-i", tmpVideo.absolutePath,
+                    "-frames:v", "1", "-q:v", "4",
+                    tmpFrame.absolutePath,
+                ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+            }.getOrNull() ?: run {
+                videoThumbMisses.add(vaultName)
+                return null
+            }
+            val finished = proc.waitFor(4, TimeUnit.SECONDS)
+            if (!finished || proc.exitValue() != 0 || !tmpFrame.isFile || tmpFrame.length() == 0L) {
+                if (!finished) proc.destroyForcibly()
+                videoThumbMisses.add(vaultName)
+                return null
+            }
+            val bmp = runCatching { Image.makeFromEncoded(tmpFrame.readBytes()).toComposeImageBitmap() }.getOrNull()
+            if (bmp != null) {
+                if (videoThumbCache.size < 64) videoThumbCache[vaultName] = bmp
+                return bmp
+            }
+            videoThumbMisses.add(vaultName)
+            return null
+        } finally {
+            runCatching { tmpVideo.delete() }
+            runCatching { tmpFrame.delete() }
+        }
     }
 
     fun stripExifIfImage(rawBytes: ByteArray, fileName: String): ByteArray {

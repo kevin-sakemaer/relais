@@ -13,7 +13,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopVault(
-    private val dirs: DesktopAppDirs,
+    internal val dirs: DesktopAppDirs,
     secretStore: DesktopSecretStore,
 ) {
     private val masterKey: ByteArray by lazy { secretStore.getOrCreateMasterKey() }
@@ -60,6 +60,25 @@ class DesktopVault(
             file.inputStream().use { inp -> RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out) }
             out.toByteArray()
         }.getOrNull()
+    }
+
+    fun exportAttachmentToFile(vaultName: String, targetFile: File): Boolean {
+        if (vaultName.isBlank()) return false
+        val src = File(dirs.vaultDir, File(vaultName).name)
+        if (!src.isFile) return false
+        targetFile.parentFile?.let { DesktopOsPaths.ensurePrivateDir(it, dirs.os) }
+        val ok = runCatching {
+            src.inputStream().use { inp ->
+                targetFile.outputStream().use { out ->
+                    RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out)
+                    out.flush()
+                }
+            }
+            DesktopOsPaths.ensurePrivateFile(targetFile, dirs.os)
+            targetFile.isFile && targetFile.length() > 0L
+        }.getOrDefault(false)
+        if (!ok) runCatching { targetFile.delete() }
+        return ok
     }
 
     fun deleteAttachment(vaultName: String) {

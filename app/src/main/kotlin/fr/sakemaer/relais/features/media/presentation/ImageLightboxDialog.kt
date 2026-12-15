@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -188,7 +189,10 @@ fun ImageLightboxDialog(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
         ImageLightboxContent(
             attachmentPath = attachmentPath,
@@ -215,6 +219,7 @@ private fun ImageLightboxContent(
     onDismiss: () -> Unit,
 ) {
     val cachedPreview = remember(attachmentPath) { MediaThumbnailCache.getImage(attachmentPath) }
+    ForceLightSystemBarIconsEffect(active = true)
     val bitmap by produceState<Bitmap?>(initialValue = cachedPreview, key1 = attachmentPath) {
         val decoded = withContext(Dispatchers.IO) {
             val bytes = attachmentReader.readBytes(attachmentPath) ?: return@withContext null
@@ -260,6 +265,10 @@ private fun ImageLightboxContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .navigationBarsPadding()
+                .padding(top = 56.dp, bottom = 12.dp)
                 .graphicsLayer {
                     scaleX = dragScale
                     scaleY = dragScale
@@ -291,7 +300,7 @@ private fun ImageLightboxContent(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(12.dp),
         ) {
             IconButton(onClick = onDismiss) {

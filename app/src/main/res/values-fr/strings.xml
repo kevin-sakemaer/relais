@@ -41,6 +41,8 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_cancel_upload">Annuler l\'envoi</string>
     <string name="action_save">Enregistrer</string>
+    <string name="action_open_external">Ouvrir avec une autre appli</string>
+    <string name="video_playback_error">Impossible de lire cette vidéo ici.</string>
     <string name="action_download">Télécharger</string>
     <string name="action_continue">Continuer</string>
     <string name="action_close">Fermer</string>

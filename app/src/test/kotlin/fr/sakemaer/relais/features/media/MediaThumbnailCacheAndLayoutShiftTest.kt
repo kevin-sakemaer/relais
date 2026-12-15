@@ -65,9 +65,8 @@ class MediaThumbnailCacheAndLayoutShiftTest {
         val mediaSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/messaging/presentation/MessageMediaContent.kt").readText()
         val screenSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/messaging/presentation/ConversationScreen.kt").readText()
 
-        assertTrue(mediaSrc.contains("private val MEDIA_THUMB_WIDTH"))
-        assertTrue(mediaSrc.contains("private val MEDIA_THUMB_HEIGHT"))
-        assertTrue(mediaSrc.contains(".size(width = MEDIA_THUMB_WIDTH, height = MEDIA_THUMB_HEIGHT)"))
+        assertTrue(mediaSrc.contains("MediaThumbnailAspectPolicy.computeThumbnailSize("))
+        assertTrue(mediaSrc.contains(".size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)"))
         assertFalse("Old mismatched 160.dp x 120.dp image placeholder must not return", mediaSrc.contains("160.dp, height = 120.dp"))
         assertTrue(mediaSrc.contains("MediaThumbnailCache.getImage("))
         assertTrue(mediaSrc.contains("MediaThumbnailCache.putImage("))
