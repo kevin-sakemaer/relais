@@ -42,6 +42,8 @@ data class InboundNotificationEvent(
     val conversationId: String,
     val title: String,
     val preview: String,
+    val messageHash: String = "",
+    val timestampMs: Long = 0L,
 )
 
 interface InboundStoragePort {
@@ -58,10 +60,35 @@ interface InboundStoragePort {
     fun applyGroupMutation(envelope: LxmfGroupCodec.GroupEnvelope, senderDestHash: String)
     fun storeInboundReaction(targetHash: String, conversationId: String, senderHash: String, emoji: String, tsMs: Long)
     fun removeInboundReaction(targetHash: String, conversationId: String, senderHash: String, emoji: String) {}
-    fun storeInboundMessage(msg: InboundMessageToPersist)
+    fun hasStoredMessage(messageHash: String): Boolean = false
+    fun upsertGroupInviteIfNew(
+        groupIdHex: String,
+        groupName: String,
+        invitedByHash: String,
+        members: List<LxmfGroupCodec.GroupMemberDescriptor>,
+    ): Boolean {
+        upsertGroupInvite(groupIdHex, groupName, invitedByHash, members)
+        return true
+    }
+    fun storeInboundReactionIfNew(
+        targetHash: String,
+        conversationId: String,
+        senderHash: String,
+        emoji: String,
+        tsMs: Long,
+    ): Boolean {
+        storeInboundReaction(targetHash, conversationId, senderHash, emoji, tsMs)
+        return true
+    }
+    fun storeInboundMessageIfNew(msg: InboundMessageToPersist): Boolean {
+        if (hasStoredMessage(msg.messageHash)) return false
+        storeInboundMessage(msg)
+        return true
+    }
     fun storeInboundTelemetrySample(sample: InboundTelemetrySample) {}
     fun rememberContactPublicKeyIfVerified(destHash: String, publicKeyHex: String)
     fun getGroupDisplayName(groupIdHex: String): String?
+    fun storeInboundMessage(msg: InboundMessageToPersist)
     fun markPeerSupportsReadReceipts(destHash: String) {}
     fun markPeerCapabilities(destHash: String, mask: Int) {
         if ((mask and 1) != 0) markPeerSupportsReadReceipts(destHash)

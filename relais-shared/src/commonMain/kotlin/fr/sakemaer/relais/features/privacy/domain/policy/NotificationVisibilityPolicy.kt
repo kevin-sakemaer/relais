@@ -8,17 +8,25 @@ enum class CallNotificationAction {
 }
 
 /**
- * Pure domain visibility policy for incoming message and call notifications.
+ * Pure domain visibility policy for incoming message and call notifications across Android & Desktop.
  */
 object NotificationVisibilityPolicy {
+
+    const val DEFAULT_DESKTOP_MAX_AGE_MS = 15L * 60_000L
 
     fun shouldShowMessageNotification(
         appInForeground: Boolean,
         isConversationMuted: Boolean = false,
         activeConversationId: String? = null,
         incomingConversationId: String? = null,
+        messageTimestampMs: Long = 0L,
+        nowMs: Long = 0L,
+        maxAgeMs: Long = Long.MAX_VALUE,
     ): Boolean {
         if (isConversationMuted) return false
+        if (maxAgeMs < Long.MAX_VALUE && messageTimestampMs > 0L && nowMs > 0L && (nowMs - messageTimestampMs) > maxAgeMs) {
+            return false
+        }
         if (!appInForeground) return true
         val active = activeConversationId?.trim().orEmpty()
         val incoming = incomingConversationId?.trim().orEmpty()

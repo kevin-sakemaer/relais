@@ -12,6 +12,7 @@ import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.features.messaging.domain.usecase.ProcessInboundLxmfUseCase
+import fr.sakemaer.relais.features.privacy.domain.policy.NotificationVisibilityPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfMessage
@@ -52,6 +53,8 @@ class DesktopInboundHandler(
 
     var onDataChanged: (() -> Unit)? = null
     var onInboundMessageSeqIncrement: (() -> Unit)? = null
+    @Volatile var isWindowFocusedProvider: () -> Boolean = { true }
+    @Volatile var visibleConversationIdProvider: () -> String? = { null }
     private val typingPruneScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var typingPruneJob: Job? = null
 
@@ -145,7 +148,18 @@ class DesktopInboundHandler(
 
         val notif = processInboundUseCase.execute(msg)
         if (notif != null) {
-            platform.notifyMessage(notif.title, notif.preview)
+            val shouldPopup = NotificationVisibilityPolicy.shouldShowMessageNotification(
+                appInForeground = isWindowFocusedProvider(),
+                isConversationMuted = messagesDao.isMuted(notif.conversationId),
+                activeConversationId = visibleConversationIdProvider(),
+                incomingConversationId = notif.conversationId,
+                messageTimestampMs = if (notif.timestampMs > 0L) notif.timestampMs else (msg.timestampSeconds * 1000.0).toLong(),
+                nowMs = System.currentTimeMillis(),
+                maxAgeMs = NotificationVisibilityPolicy.DEFAULT_DESKTOP_MAX_AGE_MS,
+            )
+            if (shouldPopup) {
+                platform.notifyMessage(notif.title, notif.preview, notif.conversationId)
+            }
         }
         if (typingStates.values.any { it.isNotEmpty() }) {
             scheduleTypingExpiryRefresh()

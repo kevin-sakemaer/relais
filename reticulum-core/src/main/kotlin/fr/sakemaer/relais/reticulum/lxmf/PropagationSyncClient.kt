@@ -110,13 +110,20 @@ class PropagationSyncClient(
             val maxBytes = maxTransferKb.toLong() * 1024L
             var plannedBytes = 0L
             val wants = ArrayList<ByteArray>()
+            val haves = ArrayList<ByteArray>()
             for (entry in availableEntries) {
                 when (entry) {
-                    is ByteArray -> wants.add(entry)
+                    is ByteArray -> {
+                        val tidHex = RelaisCryptoPrimitives.toHexLower(entry)
+                        if (router.hasDeliveredId(tidHex)) haves.add(entry) else wants.add(entry)
+                    }
                     is List<*> -> {
                         val tid = entry.getOrNull(0) as? ByteArray ?: continue
                         val size = (entry.getOrNull(1) as? Number)?.toLong() ?: 0L
-                        if (wants.isEmpty() || plannedBytes + size <= maxBytes) {
+                        val tidHex = RelaisCryptoPrimitives.toHexLower(tid)
+                        if (router.hasDeliveredId(tidHex)) {
+                            haves.add(tid)
+                        } else if (wants.isEmpty() || plannedBytes + size <= maxBytes) {
                             if (size <= RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES.toLong()) {
                                 wants.add(tid)
                                 plannedBytes += size
@@ -125,74 +132,96 @@ class PropagationSyncClient(
                     }
                 }
             }
+            if (haves.isNotEmpty() && wants.isEmpty()) {
+                for (batch in haves.chunked(MAX_HASHES_PER_GET_REQUEST)) {
+                    runCatching { link.request("/get", listOf<Any?>(null, batch), timeoutMs = 8_000L) }
+                }
+                return SyncOutcome(success = true, fetchedCount = 0)
+            }
             if (wants.isEmpty()) {
                 return SyncOutcome(success = true, fetchedCount = 0)
             }
 
-            // Phase 2: Fetch `[wants, [], transferLimit]`
+            // Phase 2: Fetch `[wants, haves, transferLimit]` in MDU-safe batches (<= 8 hashes/request)
             val fetchTimeoutMs = maxOf(
                 timeoutMs,
                 RnsResourceSender.computeTransferTimeoutMs(
                     plannedBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 ),
             )
-            val fetchResp = link.request(
-                "/get",
-                listOf<Any?>(wants, emptyList<ByteArray>(), maxTransferKb),
-                timeoutMs = fetchTimeoutMs,
-            ) ?: legacyResourceChannel.tryReceive().getOrNull()
-
-            if (fetchResp is Number) {
-                val code = fetchResp.toLong()
-                return if (code == 0L) {
-                    SyncOutcome(success = true, fetchedCount = 0)
-                } else {
-                    SyncOutcome(
-                        success = false,
-                        fetchedCount = 0,
-                        error = "Propagation fetch rejected (0x${code.toString(16)})",
-                    )
-                }
-            }
-
-            val rawList = fetchResp as? List<*> ?: return SyncOutcome(success = true, fetchedCount = 0)
             var count = 0
             val ackHashes = ArrayList<ByteArray>()
-            for (item in rawList) {
-                val blob = item as? ByteArray ?: continue
-                if (blob.size < 16 + 32) continue
-                val dest = blob.copyOfRange(0, 16)
-                if (!dest.contentEquals(router.deliveryDestHash)) continue
+            val remainingHaves = haves.chunked(MAX_HASHES_PER_GET_REQUEST).toMutableList()
+            for (wantBatch in wants.chunked(MAX_HASHES_PER_GET_REQUEST)) {
+                val haveBatch = if (remainingHaves.isNotEmpty()) remainingHaves.removeAt(0) else emptyList()
+                val fetchResp = link.request(
+                    "/get",
+                    listOf<Any?>(wantBatch, haveBatch, maxTransferKb),
+                    timeoutMs = fetchTimeoutMs,
+                ) ?: legacyResourceChannel.tryReceive().getOrNull()
 
-                var decryptedBody = router.identity.decrypt(blob.copyOfRange(16, blob.size))
-                var tid = RelaisCryptoPrimitives.sha256(blob)
-                if (decryptedBody == null && blob.size > 16 + 32 + 32) {
-                    val stripped = blob.copyOfRange(0, blob.size - 32)
-                    decryptedBody = router.identity.decrypt(stripped.copyOfRange(16, stripped.size))
-                    if (decryptedBody != null) {
-                        tid = RelaisCryptoPrimitives.sha256(stripped)
+                if (fetchResp is Number) {
+                    val code = fetchResp.toLong()
+                    if (code != 0L && count == 0) {
+                        return SyncOutcome(
+                            success = false,
+                            fetchedCount = 0,
+                            error = "Propagation fetch rejected (0x${code.toString(16)})",
+                        )
                     }
+                    continue
                 }
-                if (decryptedBody == null) continue
 
-                val fullLxm = ByteArray(16 + decryptedBody.size).apply {
-                    System.arraycopy(dest, 0, this, 0, 16)
-                    System.arraycopy(decryptedBody, 0, this, 16, decryptedBody.size)
+                val rawList = fetchResp as? List<*> ?: continue
+                for (item in rawList) {
+                    val blob = item as? ByteArray ?: continue
+                    if (blob.size < 16 + 32) continue
+                    val dest = blob.copyOfRange(0, 16)
+                    if (!dest.contentEquals(router.deliveryDestHash)) continue
+
+                    var decryptedBody = router.identity.decrypt(blob.copyOfRange(16, blob.size))
+                    var tid = RelaisCryptoPrimitives.sha256(blob)
+                    if (decryptedBody == null && blob.size > 16 + 32 + 32) {
+                        val stripped = blob.copyOfRange(0, blob.size - 32)
+                        decryptedBody = router.identity.decrypt(stripped.copyOfRange(16, stripped.size))
+                        if (decryptedBody != null) {
+                            tid = RelaisCryptoPrimitives.sha256(stripped)
+                        }
+                    }
+                    if (decryptedBody == null) continue
+
+                    val tidHex = RelaisCryptoPrimitives.toHexLower(tid)
+                    val alreadyKnown = router.hasDeliveredId(tidHex)
+                    router.markDeliveredId(tidHex)
+                    if (!alreadyKnown) {
+                        val fullLxm = ByteArray(16 + decryptedBody.size).apply {
+                            System.arraycopy(dest, 0, this, 0, 16)
+                            System.arraycopy(decryptedBody, 0, this, 16, decryptedBody.size)
+                        }
+                        if (router.emitUnpackedPropagatedMessage(fullLxm)) {
+                            count++
+                        }
+                    }
+                    ackHashes.add(tid)
                 }
-                router.emitUnpackedPropagatedMessage(fullLxm)
-                ackHashes.add(tid)
-                count++
+            }
+            for (extraHaveBatch in remainingHaves) {
+                runCatching { link.request("/get", listOf<Any?>(null, extraHaveBatch), timeoutMs = 8_000L) }
             }
 
-            // Phase 3: ACK / Purge `[null, haves]`
-            if (ackHashes.isNotEmpty()) {
+            // Phase 3: ACK / Purge `[null, haves]` in MDU-safe batches (<= 8 hashes/request)
+            for (ackBatch in ackHashes.chunked(MAX_HASHES_PER_GET_REQUEST)) {
                 runCatching {
-                    link.request("/get", listOf<Any?>(null, ackHashes), timeoutMs = 8_000L)
+                    link.request("/get", listOf<Any?>(null, ackBatch), timeoutMs = 8_000L)
                 }
             }
             return SyncOutcome(success = true, fetchedCount = count)
         } finally {
             link.close()
         }
+    }
+
+    companion object {
+        const val MAX_HASHES_PER_GET_REQUEST = 8
     }
 }

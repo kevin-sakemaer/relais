@@ -225,6 +225,16 @@ class DesktopDatabase(private val dirs: DesktopAppDirs) : AutoCloseable {
                 """.trimIndent(),
             )
             st.execute("CREATE INDEX IF NOT EXISTS idx_relais_tel_sender ON contact_telemetry_samples(sender_dest_hash, timestamp_ms DESC)")
+            st.execute(
+                """
+                CREATE TABLE IF NOT EXISTS known_transient_ids (
+                    transient_id TEXT PRIMARY KEY,
+                    seen_at_ms INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            st.execute("CREATE INDEX IF NOT EXISTS idx_known_transient_seen ON known_transient_ids(seen_at_ms)")
+            st.execute("DELETE FROM known_transient_ids WHERE seen_at_ms < ${System.currentTimeMillis() - 35L * 86_400_000L}")
         }
     }
 

@@ -46,6 +46,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopAppController(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -64,6 +65,7 @@ class DesktopAppController(
     private val callCoordinator = DesktopCallCoordinator(identityDao, contactsDao, audio, platform)
     private var inboundSeq = 0L
     private var isCallMuted = false
+    private val windowFocused = AtomicBoolean(true)
     @Volatile
     private var currentWindowMode: SharedWindowMode = SharedWindowMode.EXPANDED_SPLIT
 
@@ -74,9 +76,13 @@ class DesktopAppController(
         engine.onStateUpdated = { refresh() }
         engine.inboundHandler.onDataChanged = { refresh() }
         engine.inboundHandler.onInboundMessageSeqIncrement = { inboundSeq++ }
+        engine.inboundHandler.isWindowFocusedProvider = { windowFocused.get() }
+        engine.inboundHandler.visibleConversationIdProvider = { visibleConversationFor(_state.value.navState, _state.value.showCallInDetail)?.id }
         refresh()
         scope.launch { engine.startIfReady(); startObservingCalls() }
     }
+
+    fun setWindowFocused(focused: Boolean) { if (windowFocused.getAndSet(focused) != focused && focused) scope.launch { refresh() } }
 
     fun setWindowAttentionHandler(handler: (() -> Unit)?) { callCoordinator.onRequestWindowAttention = handler }
 
@@ -206,18 +212,13 @@ class DesktopAppController(
         callState: LxstCallEngine.CallState = _state.value.runtime.callSnapshot.state,
     ) = SharedLayoutPolicy.resolveVisibleConversation(currentWindowMode, nav, callState, showCall)
 
-    private fun markVisibleConversationRead(
-        nav: SharedNavState,
-        showCall: Boolean,
-        callState: LxstCallEngine.CallState,
-    ) {
+    private fun markVisibleConversationRead(nav: SharedNavState, showCall: Boolean, callState: LxstCallEngine.CallState) {
+        if (!windowFocused.get()) return
         val visible = visibleConversationFor(nav, showCall, callState) ?: return
         val newlyRead = messagesDao.markConversationRead(visible.id)
         val isSelfNote = visible.id == SharedConstants.SELF_NOTE_ID
         val peerSupports = !visible.isGroup && !isSelfNote && (contactsDao.getContact(visible.id)?.supportsReadReceipts == true)
-        if (newlyRead.isNotEmpty() && peerSupports) {
-            engine.sendReadReceipts(visible.id, newlyRead)
-        }
+        if (newlyRead.isNotEmpty() && peerSupports) engine.sendReadReceipts(visible.id, newlyRead)
     }
     fun clearToast() { _state.value = _state.value.copy(toastMessage = null) }
     fun showToast(msg: String) { _state.value = _state.value.copy(toastMessage = msg) }

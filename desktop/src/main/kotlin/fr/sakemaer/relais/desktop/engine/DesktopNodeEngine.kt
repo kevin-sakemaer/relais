@@ -109,6 +109,8 @@ class DesktopNodeEngine(
             }
         }
         val r = LxmfRouter(t, id, row.displayName).apply {
+            isKnownTransientId = { messagesDao.hasKnownTransientId(it) }
+            onTransientIdDelivered = { messagesDao.recordKnownTransientId(it) }
             propagationSelector.configureAndSelect(this, t, scope)
             backupPropagationNodesProvider = { propagationSelector.resolveBackupNodes(this, t) }
             start()

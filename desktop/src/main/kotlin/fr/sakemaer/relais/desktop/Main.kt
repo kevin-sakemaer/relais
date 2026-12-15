@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.desktop
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -23,6 +24,8 @@ import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
 import java.awt.Taskbar
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
 import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
@@ -85,6 +88,15 @@ fun main() {
                 } else false
             },
         ) {
+            DisposableEffect(window) {
+                val focusListener = object : WindowFocusListener {
+                    override fun windowGainedFocus(e: WindowEvent?) { controller.setWindowFocused(true) }
+                    override fun windowLostFocus(e: WindowEvent?) { controller.setWindowFocused(false) }
+                }
+                controller.setWindowFocused(window.isFocused)
+                window.addWindowFocusListener(focusListener)
+                onDispose { window.removeWindowFocusListener(focusListener) }
+            }
             controller.setWindowAttentionHandler {
                 runCatching {
                     if (Taskbar.isTaskbarSupported()) {
