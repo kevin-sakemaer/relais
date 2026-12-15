@@ -59,6 +59,9 @@ class ConversationViewModel(
     private val activeSelection = RefCountedSelection<Pair<String, Boolean>>()
     private val draftsByConversation = MutableStateFlow<Map<String, String>>(emptyMap())
 
+    val groups: StateFlow<List<GroupModel>> = messagingRepo.observeGroups()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun updateDraft(conversationId: String, text: String) {
         val key = conversationId.lowercase()
         draftsByConversation.update { cur ->
@@ -216,6 +219,17 @@ class ConversationViewModel(
 
     fun notifyTypingActivity(conversationId: String, isGroup: Boolean, activity: TypingKind?) {
         messagingRepo.notifyTypingActivity(conversationId, isGroup, activity)
+    }
+
+    fun forwardMessage(
+        sourceMessageHash: String,
+        targets: List<Pair<String, Boolean>>,
+        onComplete: (Int) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val count = messagingRepo.forwardMessage(sourceMessageHash, targets)
+            onComplete(count)
+        }
     }
 
     private data class ConvMeta(

@@ -480,4 +480,13 @@
     <string name="split_empty_calls_subtitle">Choisissez un appel récent à gauche ou lancez un nouvel appel vocal chiffré.</string>
     <string name="split_return_to_call_banner">Appel en cours · %1$s</string>
     <string name="split_return_to_call_action">Revenir</string>
+    <string name="action_forward">Transférer</string>
+    <string name="forward_to_title">Transférer vers</string>
+    <string name="forward_search_hint">Rechercher une discussion ou un groupe…</string>
+    <string name="forward_confirm_count">Transférer (%1$d)</string>
+    <string name="forward_sent">Message transféré</string>
+    <string name="forward_sent_count">Transféré à %1$d discussions</string>
+    <string name="forward_failed">Impossible de transférer le message</string>
+    <string name="forward_no_targets">Aucune discussion ou groupe disponible</string>
+    <string name="forward_group_subtitle">Groupe</string>
 </resources>

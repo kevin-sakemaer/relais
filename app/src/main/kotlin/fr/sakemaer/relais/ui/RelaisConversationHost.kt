@@ -76,6 +76,7 @@ fun RelaisConversationHost(
     }
 
     val rawState by viewModel.uiState.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
     val cleanConvId = conversationId.trim()
     val isStateCurrent = rawState.conversationId.equals(cleanConvId, ignoreCase = true) && rawState.isGroup == isGroup
     val uiState = if (isStateCurrent) {
@@ -94,6 +95,7 @@ fun RelaisConversationHost(
     var showLocationPicker by remember(conversationId) { mutableStateOf(false) }
     var showShareContactDialog by remember(conversationId) { mutableStateOf(false) }
     var mapViewerArgs by remember(conversationId) { mutableStateOf<Triple<Double, Double, Boolean>?>(null) }
+    var forwardMsg by remember(conversationId) { mutableStateOf<fr.sakemaer.relais.features.messaging.domain.model.MessageModel?>(null) }
     var previewLat by remember(conversationId) { mutableStateOf<Double?>(null) }
     var previewLon by remember(conversationId) { mutableStateOf<Double?>(null) }
 
@@ -295,6 +297,7 @@ fun RelaisConversationHost(
         showBackButton = showBackButton,
         onCancelUpload = { msg -> scope.launch(Dispatchers.IO) { outboundGateway.cancelOutboundUpload(msg.messageHash) } },
         onRetryMessage = { msg -> scope.launch(Dispatchers.IO) { outboundGateway.retryFailedMessage(msg.messageHash) } },
+        onForwardMessage = { forwardMsg = it },
     )
 
     if (showLocationPicker) {
@@ -381,6 +384,16 @@ fun RelaisConversationHost(
             longitude = lon,
             isLive = isLive,
             onDismiss = { mapViewerArgs = null },
+        )
+    }
+
+    forwardMsg?.let { msg ->
+        RelaisForwardDialogHost(
+            message = msg,
+            trustedContacts = trustedContacts,
+            groups = groups,
+            onForwardToTargets = { targets, onDone -> viewModel.forwardMessage(msg.messageHash, targets, onDone) },
+            onDismiss = { forwardMsg = null },
         )
     }
 }

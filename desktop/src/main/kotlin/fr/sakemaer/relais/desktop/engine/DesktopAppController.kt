@@ -343,6 +343,7 @@ class DesktopAppController(
     fun unblockContact(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun renameContact(dest: String, name: String) { contactsDao.renameContact(dest, name); refresh() }
     fun deleteMessage(msg: SharedMessage) { engine.cancelUpload(msg.messageHash); messagesDao.deleteMessage(msg.messageHash); refresh() }
+    fun forwardMessage(sourceHash: String, targets: List<Pair<String, Boolean>>, onDone: (Int) -> Unit = {}) { scope.launch { val n = engine.forwardPrepared(sourceHash, targets); refresh(); onDone(n) } }
     fun cancelUpload(msg: SharedMessage) = engine.cancelUpload(msg.messageHash)
     fun retryMessage(msg: SharedMessage) = engine.retryFailedMessage(msg.messageHash)
     fun togglePref(convId: String, col: String, value: Boolean) { messagesDao.setPref(convId, col, value); refresh() }

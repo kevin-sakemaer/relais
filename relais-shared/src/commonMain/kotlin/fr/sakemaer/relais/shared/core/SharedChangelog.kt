@@ -21,6 +21,20 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.6",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Multi-Target Message & Media Forwarding",
+                fr = "Transfert multi-destinataires de messages et médias",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added multi-target message forwarding across Android and Desktop for text, photos, videos, voice notes, audio files, static locations, and contact cards (to Note to Self, trusted contacts, and joined groups), cloning encrypted attachments cleanly in the vault, stripping original replies and reactions, and routing over standard LXMF fields.",
+                    fr = "Ajout du transfert multi-destinataires sur Android et Bureau pour les messages texte, photos, vidéos, notes vocales, fichiers, positions fixes et fiches contact (vers Notes personnelles, contacts de confiance et groupes rejoints), avec clonage chiffré indépendant des pièces jointes, retrait des citations/réactions et compatibilité stricte LXMF.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.5",
             date = "2026-12-15",
             title = SharedLocalizedText(

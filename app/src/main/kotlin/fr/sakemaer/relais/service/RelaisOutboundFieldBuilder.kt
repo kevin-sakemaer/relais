@@ -1,5 +1,9 @@
 package fr.sakemaer.relais.service
 
+import fr.sakemaer.relais.reticulum.media.OggOpusContainer
+import fr.sakemaer.relais.features.messaging.domain.ForwardAudioWireMode
+import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
+import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec
@@ -50,18 +54,39 @@ internal object RelaisOutboundFieldBuilder {
             MessageKind.IMAGE -> {
                 val bytes = db.vault.attachments.readBytes(msg.attachmentPath)
                 if (bytes != null) {
-                    val ext = msg.attachmentName.substringAfterLast('.', "jpg")
-                    out.putAll(LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment(ext, bytes)))
+                    if (MessageForwardPolicy.resolveImageWireMode(bytes.size.toLong()) == ForwardImageWireMode.LXMF_IMAGE) {
+                        val ext = msg.attachmentName.substringAfterLast('.', "jpg")
+                        out.putAll(LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment(ext, bytes)))
+                    } else {
+                        out.putAll(
+                            LxmfAttachmentsCodec.encodeFields(
+                                files = listOf(LxmfAttachmentsCodec.FileAttachment(msg.attachmentName.ifBlank { "image.bin" }, bytes)),
+                            ),
+                        )
+                    }
                 }
             }
             MessageKind.AUDIO -> {
                 val bytes = db.vault.attachments.readBytes(msg.attachmentPath)
                 if (bytes != null) {
-                    out.putAll(
-                        LxmfAttachmentsCodec.encodeFields(
-                            audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, bytes),
-                        ),
+                    val mode = MessageForwardPolicy.resolveAudioWireMode(
+                        mimeType = msg.attachmentMime,
+                        fileName = msg.attachmentName,
+                        isOggOpus = OggOpusContainer.isOggContainer(bytes),
                     )
+                    if (mode == ForwardAudioWireMode.OPUS_VOICE_NOTE) {
+                        out.putAll(
+                            LxmfAttachmentsCodec.encodeFields(
+                                audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, bytes),
+                            ),
+                        )
+                    } else {
+                        out.putAll(
+                            LxmfAttachmentsCodec.encodeFields(
+                                files = listOf(LxmfAttachmentsCodec.FileAttachment(msg.attachmentName.ifBlank { "audio.bin" }, bytes)),
+                            ),
+                        )
+                    }
                 }
             }
             MessageKind.VIDEO,

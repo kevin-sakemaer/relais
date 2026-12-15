@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageReactionPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
@@ -99,6 +101,7 @@ fun SharedMessageBubble(
     onOpenLocation: () -> Unit,
     onAddSharedContact: () -> Unit,
     onReply: () -> Unit,
+    onForward: (() -> Unit)? = null,
     onReact: (String) -> Unit,
     onCopyText: () -> Unit,
     onDelete: () -> Unit,
@@ -145,6 +148,7 @@ fun SharedMessageBubble(
                     onDismissMenu = { showMenu = false },
                     onRetry = retryAction,
                     onReply = onReply,
+                    onForward = onForward,
                     onReact = onReact,
                     onCopyText = onCopyText,
                     onSaveAttachment = onSaveAttachment,
@@ -268,6 +272,7 @@ fun SharedMessageBubble(
                     onDismissMenu = { showMenu = false },
                     onRetry = retryAction,
                     onReply = onReply,
+                    onForward = onForward,
                     onReact = onReact,
                     onCopyText = onCopyText,
                     onSaveAttachment = onSaveAttachment,
@@ -296,12 +301,16 @@ private fun SharedMessageActionsTrigger(
     onDismissMenu: () -> Unit,
     onRetry: (() -> Unit)?,
     onReply: () -> Unit,
+    onForward: (() -> Unit)?,
     onReact: (String) -> Unit,
     onCopyText: () -> Unit,
     onSaveAttachment: () -> Unit,
     onShowInfo: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val forwardAction = onForward?.takeIf {
+        MessageForwardPolicy.canForward(message.kind.name, message.body, message.attachmentPath, message.metadataJson)
+    }
     Box(modifier = Modifier.padding(horizontal = 4.dp).size(32.dp), contentAlignment = Alignment.Center) {
         if (visible) {
             Box(
@@ -326,6 +335,9 @@ private fun SharedMessageActionsTrigger(
                 SharedMenuActionItem(text = tr("action_retry"), leadingIcon = Icons.Default.Refresh, onClick = { onDismissMenu(); onRetry() })
             }
             SharedMenuActionItem(text = tr("action_reply"), leadingIcon = Icons.AutoMirrored.Filled.Reply, onClick = { onDismissMenu(); onReply() })
+            if (forwardAction != null) {
+                SharedMenuActionItem(text = tr("action_forward"), leadingIcon = Icons.AutoMirrored.Filled.Forward, onClick = { onDismissMenu(); forwardAction() })
+            }
             if (message.body.isNotBlank()) {
                 SharedMenuActionItem(text = tr("action_copy"), leadingIcon = Icons.Default.ContentCopy, onClick = { onDismissMenu(); onCopyText() })
             }

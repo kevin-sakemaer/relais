@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -39,6 +40,7 @@ fun MessageActionsSheet(
     onToggleReaction: (emoji: String, currentlyMine: Boolean) -> Unit,
     onRetry: (() -> Unit)? = null,
     onReply: () -> Unit,
+    onForward: (() -> Unit)? = null,
     onCopy: () -> Unit,
     onSave: (() -> Unit)?,
     onInfo: () -> Unit,
@@ -83,6 +85,14 @@ fun MessageActionsSheet(
                 onClick = { onDismiss(); onReply() },
                 modifier = rowMod,
             )
+            if (onForward != null) {
+                SharedActionRow(
+                    headlineContent = { Text(stringResource(R.string.action_forward)) },
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Forward, contentDescription = null) },
+                    onClick = { onDismiss(); onForward() },
+                    modifier = rowMod,
+                )
+            }
             if (message.body.isNotBlank()) {
                 SharedActionRow(
                     headlineContent = { Text(stringResource(R.string.action_copy)) },
