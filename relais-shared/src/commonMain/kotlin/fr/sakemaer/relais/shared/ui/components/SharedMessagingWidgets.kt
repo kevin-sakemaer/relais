@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -84,6 +86,7 @@ fun SharedTypingIndicatorBubble(summary: ConversationTypingSummary) {
         label = "typingPhase",
     )
     val bubbleShape = sharedMessageBubbleShape(outgoing = false)
+    val accessibleLabel = formatSharedTypingIndicatorText(summary)
 
     Column(
         modifier = Modifier
@@ -95,6 +98,7 @@ fun SharedTypingIndicatorBubble(summary: ConversationTypingSummary) {
             color = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             shape = bubbleShape,
+            modifier = Modifier.semantics { contentDescription = accessibleLabel },
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),

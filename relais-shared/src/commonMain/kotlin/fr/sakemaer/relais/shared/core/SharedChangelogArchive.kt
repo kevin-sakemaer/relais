@@ -2,6 +2,116 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.4",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Unified Reusable Cross-Platform UI Components",
+            fr = "Unification des composants UI réutilisables Android & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Extracted shared reusable Compose UI bricks into :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) and wired both Android and Desktop onto this single canonical implementation.",
+                fr = "Extraction des briques Compose réutilisables dans :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) et bascule d’Android et du Bureau sur cette implémentation unique.",
+            ),
+            SharedLocalizedText(
+                en = "Aligned rounded hover/touch feedback, clipped interactive rows, circular quick reactions, and empty states across phones, tablets, and desktops while enforcing cross-platform UI guards in CI.",
+                fr = "Alignement des retours visuels arrondis au survol et au appui, des lignes interactives découpées, des réactions circulaires et des écrans vides sur mobile, tablette et Bureau avec garde-fous CI dédiés.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.3.3",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Reliable Direct Link Proofs & Burst Outbound Delivery",
+            fr = "Preuves de livraison Direct Link & fiabilité des rafales",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Verified cryptographic packet proofs (both explicit 96-byte and Python RNS implicit 64-byte link proofs) on inline Direct Link messages (<= 380 B) before closing the link, and activated responder links when LRRTT arrives late or out of order.",
+                fr = "Vérification cryptographique des preuves de paquet (96 octets explicite et 64 octets implicite compatible RNS Python) sur les messages Direct Link <= 380 o avant fermeture du lien, avec activation côté récepteur si LRRTT arrive en retard ou désordonné.",
+            ),
+            SharedLocalizedText(
+                en = "Distinguished Propagation Node deposits from end-to-end delivery on Desktop (showing a single Sent check instead of double-check Delivered until the recipient reads or receives directly), serialized per-peer outbound bursts, switched Desktop typing indicators to ephemeral opportunistic packets, preserved wire-hash tracking across queue retries, chunked Desktop read-receipt batches, and recorded announce stamp/transfer metadata.",
+                fr = "Distinction entre dépôt sur nœud de propagation (1 coche Envoyé) et livraison directe sur Bureau, sérialisation des rafales sortantes par pair, indicateurs de frappe Bureau éphémères, suivi des empreintes sur réessais, découpage des accusés de lecture et enregistrement des métadonnées d’annonces.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.3.2",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Reliable Telemetry Loading & 24-Hour Expiry",
+            fr = "Chargement fiable de la télémétrie & expiration 24h",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Eliminated false “No telemetry yet” screens caused by opening Telemetry while local DB decryption was still loading, re-subscribing in the background, or StrongBox hardware keystore contention.",
+                fr = "Correction des faux écrans « Aucune télémétrie reçue » lorsque la télémétrie s’ouvrait pendant le déchiffrement SQLite local, une reconnexion ou un accès concurrent au Keystore StrongBox.",
+            ),
+            SharedLocalizedText(
+                en = "Enforced strict 24-hour local telemetry expiry across Android and Desktop so empty telemetry appears only when no non-expired data exists in the database.",
+                fr = "Application stricte de l’expiration à 24 h sur Android et Bureau afin que l’écran vide n’apparaisse que s’il n’existe aucune donnée valide de moins de 24 h en base locale.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.3.1",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Desktop Hover Polish & Pointing Cursors",
+            fr = "Survols Bureau soignés & curseurs interactifs",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Refined Desktop hover shapes across conversation headers, bubbles, reaction emojis, filter chips, and action rows, added right-click message context menus, and applied native pointing-hand cursors everywhere.",
+                fr = "Affinage des effets de survol Bureau (en-tête arrondi, bulles, émojis circulaires, puces de filtre, listes d’actions), menu contextuel au clic droit sur les messages et curseur main sur tous les contrôles.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.3.0",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Desktop App (Linux, macOS & Windows) + Shared Core",
+            fr = "Application Bureau (Linux, macOS & Windows) + Cœur partagé",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Launched the native Compose Multiplatform Desktop client with identical Signal-style 3/4-pane UI, encrypted SQLite storage, Reticulum LAN/TCP+IFAC networking, LXST Opus voice calls, telemetry map, and Linux/macOS/Windows packaging.",
+                fr = "Lancement du client Bureau natif Compose Multiplatform avec l’interface 3/4 colonnes identique à la tablette, stockage SQLite chiffré, réseau Reticulum LAN/TCP+IFAC, appels vocaux LXST Opus, carte télémétrie et packaging Linux/macOS/Windows.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.32",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Unified Close Button Across Tablet Overlays",
+            fr = "Bouton fermer unifié sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced left back arrows with a consistent far-right close (×) button across New Chat, New Call, New Group, Search, Message Requests, Archived Chats, and Contact/Group panels on Tablet & Desktop.",
+                fr = "Remplacement de la flèche retour par une croix (×) à droite sur Nouvelle discussion, Nouvel appel, Nouveau groupe, Recherche, Demandes de messages, Discussions archivées et fiches Contact/Groupe sur Tablette & Bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.31",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Clean Tab State Reset on Tablet & Desktop",
+            fr = "Réinitialisation des onglets sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Reset active conversation and panel state when switching between Messages and Calls (or returning from Settings/QR), ensuring Calls no longer keeps an open conversation in the right pane.",
+                fr = "Réinitialisation de la conversation et des panneaux ouverts lors du changement entre Messages et Appels (ou au retour depuis Paramètres/QR), évitant qu'une conversation reste affichée à droite dans Appels.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.30",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -244,106 +354,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Filtered coarse outliers and single-point teleportation spikes out of the 24-hour contact location history map.",
                 fr = "Nettoyage automatique des points imprécis et pics de téléportation dans l’historique de position sur 24h.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.15",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Clean Overlay Transitions (Contact, Group & Media)",
-            fr = "Transitions propres (Détails contact, groupe & médias)",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Eliminated stale-data flashes when opening or switching between Contact Details, Group Info, and Shared Media screens.",
-                fr = "Suppression du bref flash des données précédentes lors de l’ouverture ou du passage entre Détails du contact, Infos du groupe et Médias partagés.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.14",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Manual Announce Button & Smooth UI Transitions",
-            fr = "Bouton d’annonce manuelle & transitions UI fluides",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a manual announce megaphone button in the Network Announces screen to broadcast your identity on demand.",
-                fr = "Ajout d’un bouton mégaphone dans l’écran Annonces réseau pour diffuser manuellement votre annonce sur le réseau.",
-            ),
-            SharedLocalizedText(
-                en = "Eliminated the brief flash of the previous conversation when switching threads and stabilized Shared Media row layouts with fixed-size cached thumbnails.",
-                fr = "Suppression du bref flash de l’ancienne conversation lors du changement de fil et stabilisation de la liste Médias partagés grâce à des vignettes de taille fixe mises en cache.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.13",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "LXMF 1.3.2 Propagation Stamps, Proof Verification & Routing",
-            fr = "Tampons de propagation LXMF 1.3.2, preuves & routage",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Upgraded propagation deposits to LXMF 1.3.2 non-expanded 32-byte stamps with fractional cost parsing, multi-segment resource transfers, and real packet proof / rejection verification.",
-                fr = "Mise à niveau des dépôts propagés vers les tampons non étendus LXMF 1.3.2 sur 32 octets avec lecture du coût fractionnaire, transferts multi-segments et vérification réelle de preuve ou de rejet.",
-            ),
-            SharedLocalizedText(
-                en = "Added automatic path re-discovery before direct link retries, separated TCP reconnect announces from offline network-switch debounces, and paced periodic re-announces to 65 minutes for RNS 1.6.2 compatibility.",
-                fr = "Ajout d’une re-découverte de chemin avant nouvelle tentative de lien direct, séparation de l’annonce à la reconnexion TCP et espacement des ré-annonces périodiques à 65 minutes pour la compatibilité RNS 1.6.2.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.12",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "1080p/64 MB Videos & Python RNS 1 MiB Resource Interop",
-            fr = "Vidéos 1080p/64 Mo & interop segments RNS 1 Mio",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Aligned RnsResource segment size to canonical 1 MiB (MAX_EFFICIENT_SIZE) for full compatibility with Python Reticulum/lxmd propagation nodes on transfers above 3 MB.",
-                fr = "Alignement de la taille des segments RnsResource sur la norme 1 Mio (MAX_EFFICIENT_SIZE) pour assurer la compatibilité des transferts > 3 Mo avec les nœuds Python Reticulum/lxmd.",
-            ),
-            SharedLocalizedText(
-                en = "Raised transcoded video limit from 8 MB to 64 MB (1080p up to 30s, 720p up to 2 min, automatic 480p fallback) and dynamically applied propagation node transfer limits during send and offline sync.",
-                fr = "Augmentation du plafond vidéo transcodée de 8 Mo à 64 Mo (1080p jusqu’à 30s, 720p jusqu’à 2 min, secours automatique 480p) et prise en compte dynamique de la limite du nœud de propagation à l’envoi et à la synchro hors-ligne.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.11",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "TCP IFAC Authentication & 100 MB File Transfers",
-            fr = "Authentification TCP IFAC et fichiers jusqu’à 100 Mo",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added Reticulum IFAC (network name & passphrase) authentication and packet masking on TCP client interfaces, with encrypted passphrase storage and in-place editing of saved TCP servers.",
-                fr = "Ajout de l’authentification et du masquage Reticulum IFAC (nom réseau et mot de passe) sur les interfaces TCP client, avec stockage chiffré du mot de passe et modification directe des serveurs TCP enregistrés.",
-            ),
-            SharedLocalizedText(
-                en = "Raised arbitrary file attachment and split RnsResource transfer limits to support files up to 100 MB (128 MB split resource budget).",
-                fr = "Augmentation de la limite d’envoi de fichiers joints et des ressources RnsResource découpées jusqu’à 100 Mo (128 Mo de budget total multi-segments).",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.10",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "QR Scanner Preview Aspect Ratio Fix",
-            fr = "Correctif du ratio caméra du scanner QR",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Fixed distorted camera preview inside the square QR viewfinder by selecting supported Camera2 stream sizes and applying a center-crop aspect-ratio transform.",
-                fr = "Correction de la déformation de l’aperçu caméra dans le carré du scanner QR grâce à la sélection de résolutions Camera2 supportées et à un recadrage centré conservant le ratio.",
             ),
         ),
     ),

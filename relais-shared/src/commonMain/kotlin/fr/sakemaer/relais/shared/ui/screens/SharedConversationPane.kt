@@ -53,8 +53,11 @@ import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.features.messaging.domain.SentenceCapitalizationPolicy
+import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.core.SharedTypingActivity
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
+import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffect
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
@@ -62,6 +65,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
 import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
 import fr.sakemaer.relais.shared.ui.components.SharedReplyVoiceBadge
+import fr.sakemaer.relais.shared.ui.components.SharedTypingIndicatorBubble
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
 import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
@@ -125,19 +129,15 @@ fun SharedConversationPane(
         }
     }
 
-    var lastNewestHash by remember(conversationId) { mutableStateOf(messages.lastOrNull()?.messageHash) }
-    val currentNewestHash = messages.lastOrNull()?.messageHash
-    LaunchedEffect(currentNewestHash) {
-        if (
-            currentNewestHash != null &&
-            lastNewestHash != null &&
-            currentNewestHash != lastNewestHash &&
-            listState.firstVisibleItemIndex <= 2
-        ) {
-            listState.animateScrollToItem(0)
-        }
-        lastNewestHash = currentNewestHash
-    }
+    val newestMessage = messages.lastOrNull()
+    SharedConversationAutoScrollEffect(
+        conversationKey = conversationId,
+        listState = listState,
+        newestMessageHash = newestMessage?.messageHash,
+        newestMessageIsOutgoing = newestMessage?.outgoing == true,
+        knownMessageHashes = messagesByHash.keys,
+        hasTypingIndicator = typingSummary != null,
+    )
 
     Scaffold(
         topBar = {
@@ -259,29 +259,26 @@ fun SharedConversationPane(
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (messages.isEmpty()) {
+            if (messages.isEmpty() && typingSummary == null) {
                 SharedEmptyState(title = tr("empty_chats_title"))
             } else {
                 LazyColumn(
                     state = listState,
                     reverseLayout = true,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(vertical = 10.dp),
                 ) {
                     if (typingSummary != null) {
                         item(key = "typing_indicator") {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                val text = if (typingSummary.activeSenderNames.size > 1) {
-                                    tr("typing_group_many", typingSummary.activeSenderNames.size)
-                                } else {
-                                    "${typingSummary.activeSenderNames.firstOrNull().orEmpty()} …"
-                                }
-                                Text(text, style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                            }
+                            SharedTypingIndicatorBubble(
+                                summary = ConversationTypingSummary(
+                                    activeCount = typingSummary.activeSenderNames.size,
+                                    primaryName = if (isGroup) typingSummary.activeSenderNames.firstOrNull() else null,
+                                    secondaryName = if (isGroup) typingSummary.activeSenderNames.getOrNull(1) else null,
+                                    allVoice = typingSummary.primaryActivity == SharedTypingActivity.VOICE,
+                                ),
+                            )
                         }
                     }
                     items(displayMessages, key = { it.messageHash }) { msg ->

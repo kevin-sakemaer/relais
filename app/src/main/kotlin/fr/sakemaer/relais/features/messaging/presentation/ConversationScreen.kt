@@ -48,6 +48,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffect
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
@@ -133,15 +134,16 @@ fun ConversationScreen(
         }
     }
 
-    var lastTopMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
-    val topMessageHash = messages.firstOrNull()?.messageHash
-    LaunchedEffect(topMessageHash) {
-        val prev = lastTopMessageHash
-        lastTopMessageHash = topMessageHash
-        if (prev != null && topMessageHash != null && topMessageHash != prev && listState.firstVisibleItemIndex <= 2) {
-            listState.animateScrollToItem(0)
-        }
-    }
+    val topMsg = messages.firstOrNull()
+    val lastTopMessageHash = remember(conversationId, topMsg?.messageHash) { topMsg?.messageHash }
+    SharedConversationAutoScrollEffect(
+        conversationKey = conversationId,
+        listState = listState,
+        newestMessageHash = lastTopMessageHash,
+        newestMessageIsOutgoing = topMsg?.outgoing == true,
+        knownMessageHashes = messagesByHash.keys,
+        hasTypingIndicator = typingSummary != null,
+    )
 
     RelaisImageLightboxHost(
         activeMessage = lightboxMsg,

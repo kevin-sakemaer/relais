@@ -22,6 +22,12 @@ import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedTypingActivity
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class DesktopInboundHandler(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -46,6 +52,25 @@ class DesktopInboundHandler(
 
     var onDataChanged: (() -> Unit)? = null
     var onInboundMessageSeqIncrement: (() -> Unit)? = null
+    private val typingPruneScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var typingPruneJob: Job? = null
+
+    private fun scheduleTypingExpiryRefresh() {
+        val nextExpiry = typingStates.values.asSequence().flatMap { it.values.asSequence() }.minOfOrNull { it.expiresAtMs }
+            ?: return
+        val waitMs = (nextExpiry - System.currentTimeMillis() + 120L).coerceAtLeast(150L)
+        typingPruneJob?.cancel()
+        typingPruneJob = typingPruneScope.launch {
+            delay(waitMs)
+            val now = System.currentTimeMillis()
+            var removed = false
+            typingStates.entries.forEach { (_, map) ->
+                if (map.entries.removeIf { it.value.expiresAtMs < now }) removed = true
+            }
+            if (removed) onDataChanged?.invoke()
+            scheduleTypingExpiryRefresh()
+        }
+    }
 
     fun classifyAnnounceAspect(identity: RnsIdentity, destHash: ByteArray): String =
         classifyAnnounceAspect(identity = identity, destinationHash = destHash)
@@ -121,6 +146,9 @@ class DesktopInboundHandler(
         val notif = processInboundUseCase.execute(msg)
         if (notif != null) {
             platform.notifyMessage(notif.title, notif.preview)
+        }
+        if (typingStates.values.any { it.isNotEmpty() }) {
+            scheduleTypingExpiryRefresh()
         }
         onDataChanged?.invoke()
     }

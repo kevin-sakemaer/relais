@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.2",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Desktop Reaction Alignment & Reliable Chat Auto-Scroll",
+                fr = "Alignement des réactions Bureau & défilement automatique fiable",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Aligned Desktop reaction pills directly onto the bottom corner of message bubbles just like Android by removing Material 3's hidden 48 dp touch-box expansion.",
+                    fr = "Alignement exact des pastilles de réaction sur Bureau sur le coin inférieur des bulles comme sur Android en supprimant l’agrandissement caché de 48 dp de Material 3.",
+                ),
+                SharedLocalizedText(
+                    en = "Fixed chat auto-scroll across Android and Desktop so typing indicators scroll smoothly into view when pinned at the bottom (including in empty Desktop threads, with automatic TTL expiry) without ever resetting your scroll position while reading earlier messages.",
+                    fr = "Correction du défilement automatique sur Android et Bureau : l’indicateur de frappe reste visible tout en bas (y compris dans un fil Bureau vide avec expiration automatique) sans jamais réinitialiser votre position lorsque vous lisez l’historique.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.1",
             date = "2026-12-14",
             title = SharedLocalizedText(
@@ -251,116 +269,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Introduced SharedSectionDivider with 8 dp vertical padding and increased vertical row spacing on Android and shared screens so the first action row in Settings, Contact Details, Group Info, Bottom Sheets (chat/message actions, APK share), and pickers no longer sits flush against the divider line.",
                     fr = "Ajout de SharedSectionDivider avec marge verticale de 8 dp et ajustement de l’espacement des lignes sous Android et les écrans partagés afin que le premier élément des listes (Paramètres, Détails du contact, Infos du groupe, menus contextuels et sélecteurs) ne soit plus collé au trait de séparation.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.4",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Unified Reusable Cross-Platform UI Components",
-                fr = "Unification des composants UI réutilisables Android & Bureau",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Extracted shared reusable Compose UI bricks into :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) and wired both Android and Desktop onto this single canonical implementation.",
-                    fr = "Extraction des briques Compose réutilisables dans :relais-shared (SharedConversationHeader, SharedReplyQuoteBlock, SharedReplyComposerBanner, SharedQuickReactionBar, SharedOutgoingStatusIcon, SharedEmptyState, SharedConversationRowContent, SharedDestructiveConfirmDialog, SharedActionRow, SharedFilterChip) et bascule d’Android et du Bureau sur cette implémentation unique.",
-                ),
-                SharedLocalizedText(
-                    en = "Aligned rounded hover/touch feedback, clipped interactive rows, circular quick reactions, and empty states across phones, tablets, and desktops while enforcing cross-platform UI guards in CI.",
-                    fr = "Alignement des retours visuels arrondis au survol et au appui, des lignes interactives découpées, des réactions circulaires et des écrans vides sur mobile, tablette et Bureau avec garde-fous CI dédiés.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.3",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Reliable Direct Link Proofs & Burst Outbound Delivery",
-                fr = "Preuves de livraison Direct Link & fiabilité des rafales",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Verified cryptographic packet proofs (both explicit 96-byte and Python RNS implicit 64-byte link proofs) on inline Direct Link messages (<= 380 B) before closing the link, and activated responder links when LRRTT arrives late or out of order.",
-                    fr = "Vérification cryptographique des preuves de paquet (96 octets explicite et 64 octets implicite compatible RNS Python) sur les messages Direct Link <= 380 o avant fermeture du lien, avec activation côté récepteur si LRRTT arrive en retard ou désordonné.",
-                ),
-                SharedLocalizedText(
-                    en = "Distinguished Propagation Node deposits from end-to-end delivery on Desktop (showing a single Sent check instead of double-check Delivered until the recipient reads or receives directly), serialized per-peer outbound bursts, switched Desktop typing indicators to ephemeral opportunistic packets, preserved wire-hash tracking across queue retries, chunked Desktop read-receipt batches, and recorded announce stamp/transfer metadata.",
-                    fr = "Distinction entre dépôt sur nœud de propagation (1 coche Envoyé) et livraison directe sur Bureau, sérialisation des rafales sortantes par pair, indicateurs de frappe Bureau éphémères, suivi des empreintes sur réessais, découpage des accusés de lecture et enregistrement des métadonnées d’annonces.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.2",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Reliable Telemetry Loading & 24-Hour Expiry",
-                fr = "Chargement fiable de la télémétrie & expiration 24h",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Eliminated false “No telemetry yet” screens caused by opening Telemetry while local DB decryption was still loading, re-subscribing in the background, or StrongBox hardware keystore contention.",
-                    fr = "Correction des faux écrans « Aucune télémétrie reçue » lorsque la télémétrie s’ouvrait pendant le déchiffrement SQLite local, une reconnexion ou un accès concurrent au Keystore StrongBox.",
-                ),
-                SharedLocalizedText(
-                    en = "Enforced strict 24-hour local telemetry expiry across Android and Desktop so empty telemetry appears only when no non-expired data exists in the database.",
-                    fr = "Application stricte de l’expiration à 24 h sur Android et Bureau afin que l’écran vide n’apparaisse que s’il n’existe aucune donnée valide de moins de 24 h en base locale.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.1",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Desktop Hover Polish & Pointing Cursors",
-                fr = "Survols Bureau soignés & curseurs interactifs",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Refined Desktop hover shapes across conversation headers, bubbles, reaction emojis, filter chips, and action rows, added right-click message context menus, and applied native pointing-hand cursors everywhere.",
-                    fr = "Affinage des effets de survol Bureau (en-tête arrondi, bulles, émojis circulaires, puces de filtre, listes d’actions), menu contextuel au clic droit sur les messages et curseur main sur tous les contrôles.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.0",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Desktop App (Linux, macOS & Windows) + Shared Core",
-                fr = "Application Bureau (Linux, macOS & Windows) + Cœur partagé",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Launched the native Compose Multiplatform Desktop client with identical Signal-style 3/4-pane UI, encrypted SQLite storage, Reticulum LAN/TCP+IFAC networking, LXST Opus voice calls, telemetry map, and Linux/macOS/Windows packaging.",
-                    fr = "Lancement du client Bureau natif Compose Multiplatform avec l’interface 3/4 colonnes identique à la tablette, stockage SQLite chiffré, réseau Reticulum LAN/TCP+IFAC, appels vocaux LXST Opus, carte télémétrie et packaging Linux/macOS/Windows.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.32",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Unified Close Button Across Tablet Overlays",
-                fr = "Bouton fermer unifié sur Tablette & Bureau",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Replaced left back arrows with a consistent far-right close (×) button across New Chat, New Call, New Group, Search, Message Requests, Archived Chats, and Contact/Group panels on Tablet & Desktop.",
-                    fr = "Remplacement de la flèche retour par une croix (×) à droite sur Nouvelle discussion, Nouvel appel, Nouveau groupe, Recherche, Demandes de messages, Discussions archivées et fiches Contact/Groupe sur Tablette & Bureau.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.2.31",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Clean Tab State Reset on Tablet & Desktop",
-                fr = "Réinitialisation des onglets sur Tablette & Bureau",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Reset active conversation and panel state when switching between Messages and Calls (or returning from Settings/QR), ensuring Calls no longer keeps an open conversation in the right pane.",
-                    fr = "Réinitialisation de la conversation et des panneaux ouverts lors du changement entre Messages et Appels (ou au retour depuis Paramètres/QR), évitant qu'une conversation reste affichée à droite dans Appels.",
                 ),
             ),
         ),
