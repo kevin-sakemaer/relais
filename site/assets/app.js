@@ -38,6 +38,9 @@
       if (!screenImg) return;
       screenTabs.forEach((b) => b.setAttribute("aria-selected", "false"));
       btn.setAttribute("aria-selected", "true");
+      const nextSrcset = btn.getAttribute("data-screen-srcset");
+      if (nextSrcset) screenImg.srcset = nextSrcset;
+      else screenImg.removeAttribute("srcset");
       screenImg.src = btn.getAttribute("data-screen-src");
       screenImg.alt = btn.getAttribute("data-screen-alt") || screenImg.alt;
     });
