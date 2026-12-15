@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.shared.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -38,15 +39,14 @@ fun SharedMessageReactionPills(
             val mine = list.any { it.senderHash.equals(myDestHash, ignoreCase = true) }
             val canToggle = MessageReactionPolicy.canToggleReactionPill(isOutgoing, mine)
             Surface(
-                onClick = { onReact(emoji) },
-                enabled = canToggle,
                 shape = RoundedCornerShape(50),
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.surface),
                 tonalElevation = 1.dp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .handCursor(canToggle),
+                    .handCursor(canToggle)
+                    .clickable(enabled = canToggle) { onReact(emoji) },
             ) {
                 Text(
                     text = if (list.size > 1) "$emoji ${list.size}" else emoji,

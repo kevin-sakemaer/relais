@@ -2,6 +2,106 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.15",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Clean Overlay Transitions (Contact, Group & Media)",
+            fr = "Transitions propres (Détails contact, groupe & médias)",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Eliminated stale-data flashes when opening or switching between Contact Details, Group Info, and Shared Media screens.",
+                fr = "Suppression du bref flash des données précédentes lors de l’ouverture ou du passage entre Détails du contact, Infos du groupe et Médias partagés.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.14",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Manual Announce Button & Smooth UI Transitions",
+            fr = "Bouton d’annonce manuelle & transitions UI fluides",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a manual announce megaphone button in the Network Announces screen to broadcast your identity on demand.",
+                fr = "Ajout d’un bouton mégaphone dans l’écran Annonces réseau pour diffuser manuellement votre annonce sur le réseau.",
+            ),
+            SharedLocalizedText(
+                en = "Eliminated the brief flash of the previous conversation when switching threads and stabilized Shared Media row layouts with fixed-size cached thumbnails.",
+                fr = "Suppression du bref flash de l’ancienne conversation lors du changement de fil et stabilisation de la liste Médias partagés grâce à des vignettes de taille fixe mises en cache.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.13",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "LXMF 1.3.2 Propagation Stamps, Proof Verification & Routing",
+            fr = "Tampons de propagation LXMF 1.3.2, preuves & routage",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Upgraded propagation deposits to LXMF 1.3.2 non-expanded 32-byte stamps with fractional cost parsing, multi-segment resource transfers, and real packet proof / rejection verification.",
+                fr = "Mise à niveau des dépôts propagés vers les tampons non étendus LXMF 1.3.2 sur 32 octets avec lecture du coût fractionnaire, transferts multi-segments et vérification réelle de preuve ou de rejet.",
+            ),
+            SharedLocalizedText(
+                en = "Added automatic path re-discovery before direct link retries, separated TCP reconnect announces from offline network-switch debounces, and paced periodic re-announces to 65 minutes for RNS 1.6.2 compatibility.",
+                fr = "Ajout d’une re-découverte de chemin avant nouvelle tentative de lien direct, séparation de l’annonce à la reconnexion TCP et espacement des ré-annonces périodiques à 65 minutes pour la compatibilité RNS 1.6.2.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.12",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "1080p/64 MB Videos & Python RNS 1 MiB Resource Interop",
+            fr = "Vidéos 1080p/64 Mo & interop segments RNS 1 Mio",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Aligned RnsResource segment size to canonical 1 MiB (MAX_EFFICIENT_SIZE) for full compatibility with Python Reticulum/lxmd propagation nodes on transfers above 3 MB.",
+                fr = "Alignement de la taille des segments RnsResource sur la norme 1 Mio (MAX_EFFICIENT_SIZE) pour assurer la compatibilité des transferts > 3 Mo avec les nœuds Python Reticulum/lxmd.",
+            ),
+            SharedLocalizedText(
+                en = "Raised transcoded video limit from 8 MB to 64 MB (1080p up to 30s, 720p up to 2 min, automatic 480p fallback) and dynamically applied propagation node transfer limits during send and offline sync.",
+                fr = "Augmentation du plafond vidéo transcodée de 8 Mo à 64 Mo (1080p jusqu’à 30s, 720p jusqu’à 2 min, secours automatique 480p) et prise en compte dynamique de la limite du nœud de propagation à l’envoi et à la synchro hors-ligne.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.11",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "TCP IFAC Authentication & 100 MB File Transfers",
+            fr = "Authentification TCP IFAC et fichiers jusqu’à 100 Mo",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added Reticulum IFAC (network name & passphrase) authentication and packet masking on TCP client interfaces, with encrypted passphrase storage and in-place editing of saved TCP servers.",
+                fr = "Ajout de l’authentification et du masquage Reticulum IFAC (nom réseau et mot de passe) sur les interfaces TCP client, avec stockage chiffré du mot de passe et modification directe des serveurs TCP enregistrés.",
+            ),
+            SharedLocalizedText(
+                en = "Raised arbitrary file attachment and split RnsResource transfer limits to support files up to 100 MB (128 MB split resource budget).",
+                fr = "Augmentation de la limite d’envoi de fichiers joints et des ressources RnsResource découpées jusqu’à 100 Mo (128 Mo de budget total multi-segments).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.10",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "QR Scanner Preview Aspect Ratio Fix",
+            fr = "Correctif du ratio caméra du scanner QR",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed distorted camera preview inside the square QR viewfinder by selecting supported Camera2 stream sizes and applying a center-crop aspect-ratio transform.",
+                fr = "Correction de la déformation de l’aperçu caméra dans le carré du scanner QR grâce à la sélection de résolutions Camera2 supportées et à un recadrage centré conservant le ratio.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.9",
         date = "2026-12-12",
         title = SharedLocalizedText(
