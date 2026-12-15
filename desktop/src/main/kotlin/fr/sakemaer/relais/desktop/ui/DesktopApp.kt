@@ -31,6 +31,7 @@ import fr.sakemaer.relais.features.messaging.domain.ForwardTarget
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
@@ -68,6 +69,7 @@ fun DesktopRootContent(
 ) {
     val snackbar = remember { SnackbarHostState() }
     var forwardSource by remember { mutableStateOf<SharedMessage?>(null) }
+    var videoPlayerMessage by remember { mutableStateOf<SharedMessage?>(null) }
     LaunchedEffect(state.toastMessage) {
         val m = state.toastMessage ?: return@LaunchedEffect
         snackbar.showSnackbar(m)
@@ -83,7 +85,12 @@ fun DesktopRootContent(
                         onContinue = controller::completeOnboarding,
                     )
                 } else {
-                    DesktopSplitShell(state = state, controller = controller, onForwardMessage = { forwardSource = it })
+                    DesktopSplitShell(
+                        state = state,
+                        controller = controller,
+                        onForwardMessage = { forwardSource = it },
+                        onOpenVideo = { videoPlayerMessage = it },
+                    )
                 }
             }
         }
@@ -107,6 +114,14 @@ fun DesktopRootContent(
                     controller.saveVaultFileTo(m, target)
                 },
                 onDismiss = { controller.setLightbox(null) },
+            )
+        }
+
+        videoPlayerMessage?.let { msg ->
+            DesktopVideoPlayerHost(
+                message = msg,
+                controller = controller,
+                onDismiss = { videoPlayerMessage = null },
             )
         }
 
@@ -150,6 +165,7 @@ private fun DesktopSplitShell(
     state: DesktopUiState,
     controller: DesktopAppController,
     onForwardMessage: (SharedMessage) -> Unit = {},
+    onOpenVideo: (SharedMessage) -> Unit = {},
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val windowMode = SharedLayoutPolicy.resolveWindowMode(maxWidth.value.toInt()).let {
@@ -303,7 +319,10 @@ private fun DesktopSplitShell(
                                 onToggleVoiceRecord = { controller.toggleVoiceRecord(conv.id, conv.isGroup) },
                                 onToggleVoicePlay = controller::toggleVoicePlay,
                                 onOpenImage = { controller.setLightbox(it) },
-                                onOpenAttachment = controller::openVaultFileExternally,
+                                onOpenAttachment = { m ->
+                                    if (m.kind == SharedMessageKind.VIDEO) onOpenVideo(m)
+                                    else controller.openVaultFileExternally(m)
+                                },
                                 onSaveAttachment = { m ->
                                     controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) }
                                 },
@@ -327,6 +346,7 @@ private fun DesktopSplitShell(
                                 onCancelUpload = controller::cancelUpload,
                                 onRetryMessage = controller::retryMessage,
                                 onForwardMessage = onForwardMessage,
+                                onOpenUrl = { controller.platform.openUrl(it) },
                                 draft = state.draftsByConversation[convKey].orEmpty(),
                                 onDraftChange = { controller.updateDraft(conv.id, it) },
                                 replyTarget = state.replyTargetsByConversation[convKey],
@@ -352,7 +372,7 @@ private fun DesktopSplitShell(
                         }
                         SharedSplitDetailContent.GLOBAL_OVERLAY,
                         SharedSplitDetailContent.INSPECTOR_ONLY,
-                        -> DesktopOverlayPane(state = state, controller = controller, isSideInspector = false)
+                        -> DesktopOverlayPane(state = state, controller = controller, isSideInspector = false, onOpenVideo = onOpenVideo)
                         SharedSplitDetailContent.CONVERSATION -> Unit
                         SharedSplitDetailContent.EMPTY_PLACEHOLDER -> SharedSplitEmptyPlaceholder(
                             selectedTab = navState.selectedTab,
@@ -367,7 +387,7 @@ private fun DesktopSplitShell(
             if (showSideInspector) {
                 VerticalDivider()
                 Box(modifier = Modifier.width(360.dp).fillMaxHeight()) {
-                    DesktopOverlayPane(state = state, controller = controller, isSideInspector = true)
+                    DesktopOverlayPane(state = state, controller = controller, isSideInspector = true, onOpenVideo = onOpenVideo)
                 }
             }
         }

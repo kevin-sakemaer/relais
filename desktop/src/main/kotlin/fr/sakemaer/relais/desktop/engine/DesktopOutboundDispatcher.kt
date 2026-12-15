@@ -7,6 +7,7 @@ import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.features.messaging.domain.usecase.OutboundDeliveryPolicy
 import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
@@ -38,6 +39,7 @@ internal class DesktopOutboundDispatcher(
     private val contactsDao: DesktopContactsGroupsDao,
     private val messagesDao: DesktopMessagesDao,
     private val vault: DesktopVault,
+    private val propagationSelector: DesktopPropagationSelector = DesktopPropagationSelector(identityDao),
 ) {
     private val peerSendMutexes = ConcurrentHashMap<String, Mutex>()
     private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
@@ -167,6 +169,12 @@ internal class DesktopOutboundDispatcher(
         }
     }
 
+    private fun estimatePayloadBytes(msg: SharedMessage): Int {
+        val bodyBytes = msg.body.toByteArray(Charsets.UTF_8).size.toLong()
+        val attBytes = msg.attachmentSizeBytes.coerceAtLeast(0L)
+        return (bodyBytes + attBytes + 1024L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     suspend fun dispatchExistingMessage(
         router: LxmfRouter,
         transport: RnsTransport,
@@ -175,6 +183,9 @@ internal class DesktopOutboundDispatcher(
     ) {
         val (fields, targets) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, msg, router.deliveryDestHex)
         val hasAttachment = msg.attachmentPath.isNotBlank()
+        val propLimitKb = propagationSelector.activePropagationLimitKb(router, transport)
+        val plan = OutboundDeliveryPolicy.choosePlan(estimatePayloadBytes(msg), propLimitKb)
+        val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
         val serializeSmall = !hasAttachment || msg.attachmentSizeBytes <= SMALL_SERIALIZE_LIMIT_BYTES
         var anyDelivered = false
         var anyPropagated = false
@@ -187,7 +198,8 @@ internal class DesktopOutboundDispatcher(
                         content = msg.body,
                         fields = fields,
                         recipientIdentityHint = resolveRecipientIdentity(target, transport),
-                        preferDirectLink = hasAttachment,
+                        preferDirectLink = !allowProp || hasAttachment,
+                        allowPropagatedFallback = allowProp,
                         onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, msg.messageHash, target) },
                         onProgress = progressCb,
                     )
@@ -245,6 +257,9 @@ internal class DesktopOutboundDispatcher(
                     continue
                 }
                 val hasAtt = m.attachmentPath.isNotBlank()
+                val propLimitKb = propagationSelector.activePropagationLimitKb(router, transport)
+                val plan = OutboundDeliveryPolicy.choosePlan(estimatePayloadBytes(m), propLimitKb)
+                val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
                 val (fields, _) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, m, router.deliveryDestHex)
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(entry.targetDestHash) }.getOrNull() ?: continue
                 withTrackedUpload(m.messageHash, hasAtt, onStateUpdated) { progressCb ->
@@ -254,7 +269,8 @@ internal class DesktopOutboundDispatcher(
                             content = m.body,
                             fields = fields,
                             recipientIdentityHint = resolveRecipientIdentity(entry.targetDestHash, transport),
-                            preferDirectLink = hasAtt,
+                            preferDirectLink = !allowProp || hasAtt,
+                            allowPropagatedFallback = allowProp,
                             onMessageHashComputed = { wire -> messagesDao.linkWireHash(wire, m.messageHash, entry.targetDestHash) },
                             onProgress = progressCb,
                         )

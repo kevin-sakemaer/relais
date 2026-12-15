@@ -122,11 +122,11 @@ class RnsLink private constructor(
         return rttSeconds
     }
 
-    internal fun recordResponderSessionKey(derivedKey64: ByteArray) {
+    internal fun recordResponderSessionKey(derivedKey64: ByteArray): Boolean {
         derivedSessionKey64 = derivedKey64
         state = State.HANDSHAKE
         handshakeCreatedAtMs = System.currentTimeMillis()
-        transport.registerLink(this)
+        return transport.tryRegisterLink(this)
     }
 
     internal suspend fun notifyEstablishedFromHandshake() {
@@ -317,7 +317,7 @@ class RnsLink private constructor(
         state = State.CLOSED
         keepaliveJob?.cancel()
         keepaliveJob = null
-        transport.unregisterLink(linkId)
+        transport.unregisterLink(linkId, this)
         RelaisCryptoPrimitives.wipeBytes(derivedSessionKey64)
         derivedSessionKey64 = null
         currentX25519Pair.wipePrivate()

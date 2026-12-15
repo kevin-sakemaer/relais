@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -173,21 +175,40 @@ fun SharedLinkifiedMessageText(
         }
     }
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var isHoveringLink by remember(annotated) { mutableStateOf(false) }
     Text(
         text = annotated,
         style = style,
         color = color,
         onTextLayout = { layoutResult = it },
-        modifier = modifier.pointerInput(annotated, onOpenUrl, onLongPress) {
-            detectTapGestures(
-                onTap = { pos ->
-                    val offset = layoutResult?.getOffsetForPosition(pos) ?: return@detectTapGestures
-                    annotated.getStringAnnotations(LINK_ANNOTATION_TAG, offset, offset)
-                        .firstOrNull()
-                        ?.let { onOpenUrl(it.item) }
-                },
-                onLongPress = { onLongPress() },
-            )
-        },
+        modifier = modifier
+            .handCursor(enabled = isHoveringLink)
+            .pointerInput(annotated) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        when (event.type) {
+                            PointerEventType.Exit -> isHoveringLink = false
+                            PointerEventType.Move, PointerEventType.Enter -> {
+                                val pos = event.changes.firstOrNull()?.position
+                                val offset = if (pos != null) layoutResult?.getOffsetForPosition(pos) else null
+                                isHoveringLink = offset != null &&
+                                    annotated.getStringAnnotations(LINK_ANNOTATION_TAG, offset, offset).isNotEmpty()
+                            }
+                        }
+                    }
+                }
+            }
+            .pointerInput(annotated, onOpenUrl, onLongPress) {
+                detectTapGestures(
+                    onTap = { pos ->
+                        val offset = layoutResult?.getOffsetForPosition(pos) ?: return@detectTapGestures
+                        annotated.getStringAnnotations(LINK_ANNOTATION_TAG, offset, offset)
+                            .firstOrNull()
+                            ?.let { onOpenUrl(it.item) }
+                    },
+                    onLongPress = { onLongPress() },
+                )
+            },
     )
 }

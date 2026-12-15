@@ -100,6 +100,7 @@ fun SharedMessageBubble(
     onSaveAttachment: () -> Unit,
     onOpenLocation: () -> Unit,
     onAddSharedContact: () -> Unit,
+    onOpenUrl: (String) -> Unit = {},
     onReply: () -> Unit,
     onForward: (() -> Unit)? = null,
     onReact: (String) -> Unit,
@@ -231,6 +232,8 @@ fun SharedMessageBubble(
                         onSaveAttachment = onSaveAttachment,
                         onOpenLocation = onOpenLocation,
                         onAddSharedContact = onAddSharedContact,
+                        onOpenUrl = onOpenUrl,
+                        onLongPress = { showMenu = true },
                     )
 
                     val hasAttachment = message.attachmentPath.isNotBlank() || message.attachmentSizeBytes > 0L

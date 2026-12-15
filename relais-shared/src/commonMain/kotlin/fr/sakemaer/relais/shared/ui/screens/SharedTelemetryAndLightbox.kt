@@ -3,7 +3,9 @@ package fr.sakemaer.relais.shared.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,10 +58,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTelemetryOverview
 import fr.sakemaer.relais.shared.ui.components.SharedTelemetryEmptyView
@@ -260,15 +264,30 @@ fun SharedImageLightboxDialog(
     onDismiss: () -> Unit,
 ) {
     val bmp = remember(message.attachmentPath) { imageLoader(message.attachmentPath) }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Box(
-            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(Color.Black),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.94f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                .testTag("shared_image_lightbox"),
             contentAlignment = Alignment.Center,
         ) {
             if (bmp != null) {
-                Image(bitmap = bmp, contentDescription = message.attachmentName, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                Image(
+                    bitmap = bmp,
+                    contentDescription = message.attachmentName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
+                )
             }
-            Row(modifier = Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.align(Alignment.TopEnd).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalIconButton(onClick = { onSave(message) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Download, tr("action_download")) }
                 FilledTonalIconButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Icon(Icons.Default.Close, tr("action_close")) }
             }

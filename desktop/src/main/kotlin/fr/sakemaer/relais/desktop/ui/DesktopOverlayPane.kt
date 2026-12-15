@@ -5,6 +5,8 @@ import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedGroup
+import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.ui.screens.SharedAdvancedWorkspace
 import fr.sakemaer.relais.shared.ui.screens.SharedArchivedChatsPane
 import fr.sakemaer.relais.shared.ui.screens.SharedContactProfilePane
@@ -22,6 +24,7 @@ internal fun DesktopOverlayPane(
     state: DesktopUiState,
     controller: DesktopAppController,
     isSideInspector: Boolean,
+    onOpenVideo: (SharedMessage) -> Unit = {},
 ) {
     val navState = state.navState
     val closeOverlay = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.None)) }
@@ -120,7 +123,10 @@ internal fun DesktopOverlayPane(
                 isSelfNote = ov.isSelfNote,
                 imageLoader = controller.media::loadVaultImageBitmap,
                 onOpenImage = { controller.setLightbox(it) },
-                onOpenAttachment = controller::openVaultFileExternally,
+                onOpenAttachment = { m ->
+                    if (m.kind == SharedMessageKind.VIDEO) onOpenVideo(m)
+                    else controller.openVaultFileExternally(m)
+                },
                 onSaveAttachment = { m -> controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) } },
                 onBackToProfile = {
                     controller.updateNavState(navState.copy(overlay = if (ov.isSelfNote) RelaisOverlayDestination.None else RelaisOverlayDestination.ContactProfile(ov.targetId)))

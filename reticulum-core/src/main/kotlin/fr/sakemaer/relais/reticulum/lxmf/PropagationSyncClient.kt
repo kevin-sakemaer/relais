@@ -81,7 +81,7 @@ class PropagationSyncClient(
                         legacyResourceChannel.trySend(unpacked)
                     }
                 }
-            }
+            }.apply { onLog = router.onLog }
             link.onResourcePacket = { ctx, plaintext ->
                 receiver.handlePacket(ctx, plaintext)
             }
@@ -107,57 +107,54 @@ class PropagationSyncClient(
                 return SyncOutcome(success = true, fetchedCount = 0)
             }
 
-            val maxBytes = maxTransferKb.toLong() * 1024L
-            var plannedBytes = 0L
-            val wants = ArrayList<ByteArray>()
+            val wantItems = ArrayList<Pair<ByteArray, Long>>()
             val haves = ArrayList<ByteArray>()
             for (entry in availableEntries) {
                 when (entry) {
                     is ByteArray -> {
                         val tidHex = RelaisCryptoPrimitives.toHexLower(entry)
-                        if (router.hasDeliveredId(tidHex)) haves.add(entry) else wants.add(entry)
+                        if (router.hasDeliveredId(tidHex)) haves.add(entry) else wantItems.add(entry to 0L)
                     }
                     is List<*> -> {
                         val tid = entry.getOrNull(0) as? ByteArray ?: continue
-                        val size = (entry.getOrNull(1) as? Number)?.toLong() ?: 0L
+                        val size = ((entry.getOrNull(1) as? Number)?.toLong() ?: 0L).coerceAtLeast(0L)
                         val tidHex = RelaisCryptoPrimitives.toHexLower(tid)
                         if (router.hasDeliveredId(tidHex)) {
                             haves.add(tid)
-                        } else if (wants.isEmpty() || plannedBytes + size <= maxBytes) {
-                            if (size <= RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES.toLong()) {
-                                wants.add(tid)
-                                plannedBytes += size
-                            }
+                        } else if (size <= RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES.toLong()) {
+                            wantItems.add(tid to size)
                         }
                     }
                 }
             }
-            if (haves.isNotEmpty() && wants.isEmpty()) {
+            if (haves.isNotEmpty() && wantItems.isEmpty()) {
                 for (batch in haves.chunked(MAX_HASHES_PER_GET_REQUEST)) {
                     runCatching { link.request("/get", listOf<Any?>(null, batch), timeoutMs = 8_000L) }
                 }
                 return SyncOutcome(success = true, fetchedCount = 0)
             }
-            if (wants.isEmpty()) {
+            if (wantItems.isEmpty()) {
                 return SyncOutcome(success = true, fetchedCount = 0)
             }
 
             // Phase 2: Fetch `[wants, haves, transferLimit]` in MDU-safe batches (<= 8 hashes/request)
-            val fetchTimeoutMs = maxOf(
-                timeoutMs,
-                RnsResourceSender.computeTransferTimeoutMs(
-                    plannedBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                ),
-            )
+            val wantBatches = buildWantBatches(wantItems, maxTransferKb)
             var count = 0
             val ackHashes = ArrayList<ByteArray>()
             val remainingHaves = haves.chunked(MAX_HASHES_PER_GET_REQUEST).toMutableList()
-            for (wantBatch in wants.chunked(MAX_HASHES_PER_GET_REQUEST)) {
+            for ((wantBatch, batchBytes) in wantBatches) {
                 val haveBatch = if (remainingHaves.isNotEmpty()) remainingHaves.removeAt(0) else emptyList()
+                val requestLimitKb = computeRequestTransferLimitKb(maxTransferKb, wantBatch.size, batchBytes)
+                val batchTimeoutMs = maxOf(
+                    timeoutMs,
+                    RnsResourceSender.computeTransferTimeoutMs(
+                        batchBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                    ),
+                )
                 val fetchResp = link.request(
                     "/get",
-                    listOf<Any?>(wantBatch, haveBatch, maxTransferKb),
-                    timeoutMs = fetchTimeoutMs,
+                    listOf<Any?>(wantBatch, haveBatch, requestLimitKb),
+                    timeoutMs = batchTimeoutMs,
                 ) ?: legacyResourceChannel.tryReceive().getOrNull()
 
                 if (fetchResp is Number) {
@@ -223,5 +220,49 @@ class PropagationSyncClient(
 
     companion object {
         const val MAX_HASHES_PER_GET_REQUEST = 8
+
+        internal fun buildWantBatches(
+            items: List<Pair<ByteArray, Long>>,
+            maxTransferKb: Int,
+        ): List<Pair<List<ByteArray>, Long>> {
+            if (items.isEmpty()) return emptyList()
+            val budgetBytes = maxTransferKb.coerceAtLeast(1).toLong() * 1000L
+            val out = ArrayList<Pair<List<ByteArray>, Long>>()
+            var curList = ArrayList<ByteArray>(MAX_HASHES_PER_GET_REQUEST)
+            var curBytes = 0L
+            for ((tid, rawSize) in items) {
+                val size = rawSize.coerceAtLeast(0L)
+                if (curList.isNotEmpty() && (curList.size >= MAX_HASHES_PER_GET_REQUEST || curBytes + size > budgetBytes)) {
+                    out += curList to curBytes
+                    curList = ArrayList(MAX_HASHES_PER_GET_REQUEST)
+                    curBytes = 0L
+                }
+                curList.add(tid)
+                curBytes += size
+                if (curList.size == 1 && size > budgetBytes) {
+                    out += curList to curBytes
+                    curList = ArrayList(MAX_HASHES_PER_GET_REQUEST)
+                    curBytes = 0L
+                }
+            }
+            if (curList.isNotEmpty()) {
+                out += curList to curBytes
+            }
+            return out
+        }
+
+        internal fun computeRequestTransferLimitKb(
+            configuredMaxTransferKb: Int,
+            batchCount: Int,
+            batchBytes: Long,
+        ): Int {
+            val baseKb = configuredMaxTransferKb.coerceAtLeast(1)
+            val requiredKb = if (batchBytes > 0L) {
+                ((batchBytes + 24L + batchCount.toLong() * 64L + 4_096L + 999L) / 1000L).toInt()
+            } else {
+                baseKb
+            }
+            return maxOf(baseKb, requiredKb).coerceAtMost(RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES / 1000)
+        }
     }
 }
