@@ -110,10 +110,18 @@ fun SharedConversationPane(
     onCancelUpload: (SharedMessage) -> Unit = {},
     onRetryMessage: (SharedMessage) -> Unit = {},
     videoThumbLoader: ((String) -> ImageBitmap?)? = null,
+    draft: String? = null,
+    onDraftChange: ((String) -> Unit)? = null,
+    replyTarget: SharedMessage? = null,
+    onReplyTargetChange: ((SharedMessage?) -> Unit)? = null,
 ) {
-    var draft by remember(conversationId) { mutableStateOf("") }
+    var localDraft by remember(conversationId) { mutableStateOf("") }
     var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
-    var replyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    var localReplyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    val currentDraft = draft ?: localDraft
+    val setDraft: (String) -> Unit = onDraftChange ?: { localDraft = it }
+    val currentReplyTarget = if (onReplyTargetChange != null) replyTarget else localReplyTarget
+    val setReplyTarget: (SharedMessage?) -> Unit = onReplyTargetChange ?: { localReplyTarget = it }
     var infoMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     var deleteConfirmMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
@@ -169,7 +177,7 @@ fun SharedConversationPane(
         },
         bottomBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                replyTarget?.let { target ->
+                currentReplyTarget?.let { target ->
                     val bannerDisplay = sharedReplyRichDisplay(
                         kindCode = target.kind.name,
                         body = target.body,
@@ -198,7 +206,7 @@ fun SharedConversationPane(
                         replyPreview = bannerDisplay.title,
                         supportingText = bannerDisplay.subtitle,
                         leadingContent = bannerLeading,
-                        onCancel = { replyTarget = null },
+                        onCancel = { setReplyTarget(null) },
                     )
                 }
                 Row(
@@ -210,10 +218,10 @@ fun SharedConversationPane(
                         Icon(Icons.Default.AttachFile, contentDescription = tr("attach_file"))
                     }
                     OutlinedTextField(
-                        value = draft,
+                        value = currentDraft,
                         onValueChange = { raw ->
-                            val cap = SentenceCapitalizationPolicy.applyInputChange(draft, raw, suppressAutoCapAt)
-                            draft = cap.text
+                            val cap = SentenceCapitalizationPolicy.applyInputChange(currentDraft, raw, suppressAutoCapAt)
+                            setDraft(cap.text)
                             suppressAutoCapAt = cap.suppressIndex
                             onTypingChanged(cap.text.isNotBlank())
                         },
@@ -226,23 +234,23 @@ fun SharedConversationPane(
                         modifier = Modifier
                             .weight(1f)
                             .onPreviewKeyEvent { evt ->
-                                if (evt.type == KeyEventType.KeyDown && evt.key == Key.Enter && !evt.isShiftPressed && draft.isNotBlank()) {
-                                    onSendText(draft.trim(), replyTarget)
-                                    draft = ""
+                                if (evt.type == KeyEventType.KeyDown && evt.key == Key.Enter && !evt.isShiftPressed && currentDraft.isNotBlank()) {
+                                    onSendText(currentDraft.trim(), currentReplyTarget)
+                                    setDraft("")
                                     suppressAutoCapAt = null
-                                    replyTarget = null
+                                    setReplyTarget(null)
                                     onTypingChanged(false)
                                     true
                                 } else false
                             },
                     )
-                    if (draft.isNotBlank()) {
+                    if (currentDraft.isNotBlank()) {
                         FilledIconButton(
                             onClick = {
-                                onSendText(draft.trim(), replyTarget)
-                                draft = ""
+                                onSendText(currentDraft.trim(), currentReplyTarget)
+                                setDraft("")
                                 suppressAutoCapAt = null
-                                replyTarget = null
+                                setReplyTarget(null)
                                 onTypingChanged(false)
                             },
                             modifier = Modifier.handCursor(),
@@ -330,7 +338,7 @@ fun SharedConversationPane(
                             onSaveAttachment = { onSaveAttachment(msg) },
                             onOpenLocation = { onOpenLocation(msg) },
                             onAddSharedContact = { onAddSharedContact(msg) },
-                            onReply = { replyTarget = msg },
+                            onReply = { setReplyTarget(msg) },
                             onReact = { emoji -> onReact(msg, emoji) },
                             onCopyText = { onCopyText(msg.body) },
                             onDelete = { deleteConfirmMessage = msg },

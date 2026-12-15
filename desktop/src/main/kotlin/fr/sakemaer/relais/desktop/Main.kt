@@ -22,6 +22,7 @@ import fr.sakemaer.relais.desktop.ui.DesktopRootApp
 import fr.sakemaer.relais.shared.ui.shell.SharedMainTab
 import org.jetbrains.skia.Image
 import org.koin.core.context.startKoin
+import java.awt.Taskbar
 import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
@@ -84,6 +85,17 @@ fun main() {
                 } else false
             },
         ) {
+            controller.setWindowAttentionHandler {
+                runCatching {
+                    if (Taskbar.isTaskbarSupported()) {
+                        val tb = Taskbar.getTaskbar()
+                        if (tb.isSupported(Taskbar.Feature.USER_ATTENTION_WINDOW)) {
+                            tb.requestWindowUserAttention(window)
+                        }
+                    }
+                    if (!window.isFocused) window.toFront()
+                }
+            }
             window.dropTarget = DropTarget(
                 window,
                 object : DropTargetAdapter() {

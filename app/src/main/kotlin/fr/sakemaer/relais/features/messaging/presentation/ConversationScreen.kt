@@ -98,8 +98,10 @@ fun ConversationScreen(
     onOpenHeaderInfo: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
-    onCancelUpload: (MessageModel) -> Unit = {},
+        onCancelUpload: (MessageModel) -> Unit = {},
     onRetryMessage: (MessageModel) -> Unit = {},
+    draft: String? = null,
+    onDraftChange: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -107,7 +109,9 @@ fun ConversationScreen(
     val voicePlayer = remember(attachmentReader, context) { VoiceNotePlayerController(context, attachmentReader, scope) }
     val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
 
-    var draft by remember(conversationId) { mutableStateOf("") }
+    var localDraft by remember(conversationId) { mutableStateOf("") }
+    val currentDraft = draft ?: localDraft
+    val setDraft: (String) -> Unit = onDraftChange ?: { localDraft = it }
     var replyTarget by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var selectedMessage by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var showAttachSheet by remember(conversationId) { mutableStateOf(false) }
@@ -211,18 +215,18 @@ fun ConversationScreen(
         },
         bottomBar = {
             ComposerBar(
-                draft = draft,
+                draft = currentDraft,
                 replyTarget = replyTarget,
                 isPreparingMedia = isPreparingMedia,
                 isRecordingVoice = isRecordingVoice,
                 onDraftChange = { newText ->
-                    draft = newText
+                    setDraft(newText)
                     onLocalTypingActivity(if (newText.isNotBlank()) TypingKind.TEXT else null)
                 },
                 onCancelReply = { replyTarget = null },
                 onOpenAttachPicker = { showAttachSheet = true },
                 onSendText = {
-                    val txt = draft.trim()
+                    val txt = currentDraft.trim()
                     if (txt.isNotEmpty()) {
                         val rt = replyTarget
                         onSendText(
@@ -230,7 +234,7 @@ fun ConversationScreen(
                             rt?.messageHash.orEmpty(),
                             rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty(),
                         )
-                        draft = ""
+                        setDraft("")
                         replyTarget = null
                     }
                 },

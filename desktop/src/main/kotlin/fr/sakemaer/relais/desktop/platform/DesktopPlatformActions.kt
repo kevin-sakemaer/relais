@@ -12,6 +12,7 @@ import javax.swing.SwingUtilities
 
 class DesktopPlatformActions(
     private val dirs: DesktopAppDirs,
+    private val notificationsEnabled: Boolean = System.getProperty("relais.disableOsNotifications") != "true",
 ) {
     fun copyToClipboard(text: String) {
         runCatching {
@@ -101,16 +102,47 @@ class DesktopPlatformActions(
     }
 
     fun notifyMessage(title: String, body: String) {
+        if (!notificationsEnabled) return
+        dispatchOsNotification(title = title, body = body, critical = false)
+    }
+
+    fun notifyIncomingCall(callerLabel: String) {
+        if (!notificationsEnabled) return
+        val cleanCaller = callerLabel.trim().ifBlank { "Relais" }
+        dispatchOsNotification(title = "Relais", body = "$cleanCaller — Incoming voice call", critical = true)
+    }
+
+    private fun dispatchOsNotification(title: String, body: String, critical: Boolean) {
         runCatching {
             when (dirs.os) {
-                DesktopOsKind.LINUX -> ProcessBuilder("notify-send", "-a", "Relais", title, body).start()
+                DesktopOsKind.LINUX -> {
+                    val cmd = mutableListOf("notify-send", "-a", "Relais")
+                    if (critical) cmd += listOf("-u", "critical")
+                    cmd += "--"
+                    cmd += title
+                    cmd += body
+                    ProcessBuilder(cmd)
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
+                }
                 DesktopOsKind.MACOS -> {
-                    val t = title.replace("\"", "\\\"")
-                    val b = body.replace("\"", "\\\"")
-                    ProcessBuilder("osascript", "-e", "display notification \"$b\" with title \"$t\"").start()
+                    val t = escapeAppleScriptString(title)
+                    val b = escapeAppleScriptString(body)
+                    val sound = if (critical) " sound name \"Glass\"" else ""
+                    ProcessBuilder("osascript", "-e", "display notification \"$b\" with title \"$t\"$sound")
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start()
                 }
                 DesktopOsKind.WINDOWS -> Unit
             }
         }
     }
+
+    private fun escapeAppleScriptString(raw: String): String =
+        raw.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\r", " ")
+            .replace("\n", " ")
 }

@@ -203,6 +203,8 @@ fun RelaisConversationHost(
         peerRoute = uiState.peerRoute,
         typingSummary = typingSummary,
         attachmentReader = attachmentReader,
+        draft = uiState.draft,
+        onDraftChange = { viewModel.updateDraft(conversationId, it) },
         onLocalTypingActivity = { act -> viewModel.notifyTypingActivity(conversationId, isGroup, act) },
         onSendText = { body, replyHash, replyQuote ->
             viewModel.sendText(conversationId, isGroup, body, replyHash, replyQuote)

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -201,102 +202,115 @@ private fun DesktopSplitShell(
                     )
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    when (detailContent) {
-                        SharedSplitDetailContent.ACTIVE_CALL -> SharedCallDetailPane(
-                            callerLabel = state.runtime.activeCallLabel,
-                            isUnknownCaller = state.runtime.activeCallIsUnknown,
-                            callSnapshot = state.runtime.callSnapshot,
-                            isMuted = state.runtime.isCallMuted,
-                            onAnswer = controller::answerCall,
-                            onDecline = controller::hangupCall,
-                            onHangup = controller::hangupCall,
-                            onToggleMute = controller::toggleMute,
-                            onTogglePttMode = controller::togglePtt,
-                            onPttPressedChanged = controller::setPttTalking,
-                            onSelectProfile = controller::selectCallProfile,
+                    val activeConv = navState.activeConversation
+                    val keepMounted = activeConv != null && (
+                        detailContent == SharedSplitDetailContent.CONVERSATION ||
+                            detailContent == SharedSplitDetailContent.ACTIVE_CALL
                         )
+                    if (keepMounted) {
+                        val conv = activeConv!!
+                        val convKey = conv.id.lowercase()
+                        val convItem = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(conv.id, true) }
+                        val isSelf = conv.id == SharedConstants.SELF_NOTE_ID
+                        val snapshotMatches = state.activeConversationId.equals(conv.id, true)
+                        val peerSupportsReadReceipts = !conv.isGroup && !isSelf && (state.trustedContacts.firstOrNull { it.destHash.equals(conv.id, true) }?.supportsReadReceipts == true)
+                        val route = if (!conv.isGroup && !isSelf && snapshotMatches) state.activePeerRoute else null
+                        val routeText = route?.let { r ->
+                            val kindLabel = when (r.transportKind) {
+                                PeerTransportKind.LOCAL -> tr("route_transport_local")
+                                PeerTransportKind.INTERNET -> tr("route_transport_internet")
+                                PeerTransportKind.BLE -> tr("route_transport_ble")
+                                PeerTransportKind.LORA -> tr("route_transport_lora")
+                                PeerTransportKind.OTHER -> tr("route_transport_other")
+                            }
+                            if (r.hops <= 1) tr("conv_route_single_hop", kindLabel) else tr("conv_route_multi_hops", kindLabel, r.hops)
+                        }
+                        val routeColor = if (route?.transportKind == PeerTransportKind.LOCAL) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        key(conv.id, conv.isGroup) {
+                            SharedConversationPane(
+                                conversationId = conv.id,
+                                title = convItem?.title ?: conv.id.take(8),
+                                isGroup = conv.isGroup,
+                                isSelfNote = isSelf,
+                                routeSummary = routeText,
+                                routeSummaryColor = routeColor,
+                                isSharingLiveLocation = false,
+                                messages = if (snapshotMatches) state.activeMessages else emptyList(),
+                                myDestHash = state.runtime.lxmfDestHex,
+                                peerSupportsReadReceipts = peerSupportsReadReceipts,
+                                senderNameResolver = controller::resolveSenderName,
+                                typingSummary = if (snapshotMatches) state.activeTypingSummary else null,
+                                playingMessageHash = state.playingMessageHash,
+                                isRecordingVoice = state.isRecordingVoice,
+                                imageLoader = controller.media::loadVaultImageBitmap,
+                                videoThumbLoader = controller.media::loadVaultVideoThumbnailBitmap,
+                                onStartCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id) } } else null,
+                                onOpenInfo = {
+                                    controller.updateNavState(SharedLayoutPolicy.toggleHeaderInfo(navState, conv.id, conv.isGroup, isSelf, windowMode))
+                                },
+                                onSendText = { txt, rep -> controller.sendText(conv.id, conv.isGroup, txt, rep) },
+                                onTypingChanged = { active -> if (!isSelf && !conv.isGroup) controller.sendTyping(conv.id, active) },
+                                onAttachFile = {
+                                    val file = controller.platform.pickOpenFile("Attach file or image") ?: return@SharedConversationPane
+                                    controller.sendFile(conv.id, conv.isGroup, file)
+                                },
+                                onToggleVoiceRecord = { controller.toggleVoiceRecord(conv.id, conv.isGroup) },
+                                onToggleVoicePlay = controller::toggleVoicePlay,
+                                onOpenImage = { controller.setLightbox(it) },
+                                onOpenAttachment = controller::openVaultFileExternally,
+                                onSaveAttachment = { m ->
+                                    controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) }
+                                },
+                                onOpenLocation = { controller.openTelemetry(conv.id) },
+                                onAddSharedContact = { m ->
+                                    val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(m.metadataJson)
+                                        ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(m.metadataJson))
+                                        ?.groupValues?.get(1) ?: return@SharedConversationPane
+                                    val name = (Regex(""""name":"([^"]*)"""").find(m.metadataJson)
+                                        ?: Regex(""""displayName":"([^"]*)"""").find(m.metadataJson))
+                                        ?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
+                                    val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(m.metadataJson)
+                                        ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(m.metadataJson))
+                                        ?.groupValues?.get(1).orEmpty()
+                                    controller.addContact(hash, name, pk = pk)
+                                },
+                                onReact = controller::toggleReaction,
+                                onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
+                                onDeleteMessage = controller::deleteMessage,
+                                uploadProgressByMessage = state.uploadProgressByMessage,
+                                onCancelUpload = controller::cancelUpload,
+                                onRetryMessage = controller::retryMessage,
+                                draft = state.draftsByConversation[convKey].orEmpty(),
+                                onDraftChange = { controller.updateDraft(conv.id, it) },
+                                replyTarget = state.replyTargetsByConversation[convKey],
+                                onReplyTargetChange = { controller.setReplyTarget(conv.id, it) },
+                            )
+                        }
+                    }
+                    when (detailContent) {
+                        SharedSplitDetailContent.ACTIVE_CALL -> Surface(modifier = Modifier.fillMaxSize()) {
+                            SharedCallDetailPane(
+                                callerLabel = state.runtime.activeCallLabel,
+                                isUnknownCaller = state.runtime.activeCallIsUnknown,
+                                callSnapshot = state.runtime.callSnapshot,
+                                isMuted = state.runtime.isCallMuted,
+                                onAnswer = controller::answerCall,
+                                onDecline = controller::hangupCall,
+                                onHangup = controller::hangupCall,
+                                onToggleMute = controller::toggleMute,
+                                onTogglePttMode = controller::togglePtt,
+                                onPttPressedChanged = controller::setPttTalking,
+                                onSelectProfile = controller::selectCallProfile,
+                            )
+                        }
                         SharedSplitDetailContent.GLOBAL_OVERLAY,
                         SharedSplitDetailContent.INSPECTOR_ONLY,
                         -> DesktopOverlayPane(state = state, controller = controller, isSideInspector = false)
-                        SharedSplitDetailContent.CONVERSATION -> {
-                            val conv = navState.activeConversation!!
-                            val convItem = state.chats.plus(state.archivedChats).firstOrNull { it.id.equals(conv.id, true) }
-                            val isSelf = conv.id == SharedConstants.SELF_NOTE_ID
-                            val snapshotMatches = state.activeConversationId.equals(conv.id, true)
-                            val peerSupportsReadReceipts = !conv.isGroup && !isSelf && (state.trustedContacts.firstOrNull { it.destHash.equals(conv.id, true) }?.supportsReadReceipts == true)
-                            val route = if (!conv.isGroup && !isSelf && snapshotMatches) state.activePeerRoute else null
-                            val routeText = route?.let { r ->
-                                val kindLabel = when (r.transportKind) {
-                                    PeerTransportKind.LOCAL -> tr("route_transport_local")
-                                    PeerTransportKind.INTERNET -> tr("route_transport_internet")
-                                    PeerTransportKind.BLE -> tr("route_transport_ble")
-                                    PeerTransportKind.LORA -> tr("route_transport_lora")
-                                    PeerTransportKind.OTHER -> tr("route_transport_other")
-                                }
-                                if (r.hops <= 1) tr("conv_route_single_hop", kindLabel) else tr("conv_route_multi_hops", kindLabel, r.hops)
-                            }
-                            val routeColor = if (route?.transportKind == PeerTransportKind.LOCAL) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                            key(conv.id, conv.isGroup) {
-                                SharedConversationPane(
-                                    conversationId = conv.id,
-                                    title = convItem?.title ?: conv.id.take(8),
-                                    isGroup = conv.isGroup,
-                                    isSelfNote = isSelf,
-                                    routeSummary = routeText,
-                                    routeSummaryColor = routeColor,
-                                    isSharingLiveLocation = false,
-                                    messages = if (snapshotMatches) state.activeMessages else emptyList(),
-                                    myDestHash = state.runtime.lxmfDestHex,
-                                    peerSupportsReadReceipts = peerSupportsReadReceipts,
-                                    senderNameResolver = controller::resolveSenderName,
-                                    typingSummary = if (snapshotMatches) state.activeTypingSummary else null,
-                                    playingMessageHash = state.playingMessageHash,
-                                    isRecordingVoice = state.isRecordingVoice,
-                                    imageLoader = controller.media::loadVaultImageBitmap,
-                                    videoThumbLoader = controller.media::loadVaultVideoThumbnailBitmap,
-                                    onStartCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id) } } else null,
-                                    onOpenInfo = {
-                                        controller.updateNavState(SharedLayoutPolicy.toggleHeaderInfo(navState, conv.id, conv.isGroup, isSelf, windowMode))
-                                    },
-                                    onSendText = { txt, rep -> controller.sendText(conv.id, conv.isGroup, txt, rep) },
-                                    onTypingChanged = { active -> if (!isSelf && !conv.isGroup) controller.sendTyping(conv.id, active) },
-                                    onAttachFile = {
-                                        val file = controller.platform.pickOpenFile("Attach file or image") ?: return@SharedConversationPane
-                                        controller.sendFile(conv.id, conv.isGroup, file)
-                                    },
-                                    onToggleVoiceRecord = { controller.toggleVoiceRecord(conv.id, conv.isGroup) },
-                                    onToggleVoicePlay = controller::toggleVoicePlay,
-                                    onOpenImage = { controller.setLightbox(it) },
-                                    onOpenAttachment = controller::openVaultFileExternally,
-                                    onSaveAttachment = { m ->
-                                        controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) }
-                                    },
-                                    onOpenLocation = { controller.openTelemetry(conv.id) },
-                                    onAddSharedContact = { m ->
-                                        val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(m.metadataJson)
-                                            ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(m.metadataJson))
-                                            ?.groupValues?.get(1) ?: return@SharedConversationPane
-                                        val name = (Regex(""""name":"([^"]*)"""").find(m.metadataJson)
-                                            ?: Regex(""""displayName":"([^"]*)"""").find(m.metadataJson))
-                                            ?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
-                                        val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(m.metadataJson)
-                                            ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(m.metadataJson))
-                                            ?.groupValues?.get(1).orEmpty()
-                                        controller.addContact(hash, name, pk = pk)
-                                    },
-                                    onReact = controller::toggleReaction,
-                                    onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
-                                    onDeleteMessage = controller::deleteMessage,
-                                    uploadProgressByMessage = state.uploadProgressByMessage,
-                                    onCancelUpload = controller::cancelUpload,
-                                    onRetryMessage = controller::retryMessage,
-                                )
-                            }
-                        }
+                        SharedSplitDetailContent.CONVERSATION -> Unit
                         SharedSplitDetailContent.EMPTY_PLACEHOLDER -> SharedSplitEmptyPlaceholder(
                             selectedTab = navState.selectedTab,
                             inboundMessageSeq = state.runtime.inboundMessageSeq,

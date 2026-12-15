@@ -45,5 +45,21 @@ data class DesktopUiState(
     val playingMessageHash: String? = null,
     val isRecordingVoice: Boolean = false,
     val uploadProgressByMessage: Map<String, Float?> = emptyMap(),
+    val draftsByConversation: Map<String, String> = emptyMap(),
+    val replyTargetsByConversation: Map<String, SharedMessage> = emptyMap(),
     val toastMessage: String? = null,
-)
+) {
+    fun withDraft(convId: String, text: String): DesktopUiState {
+        val key = convId.lowercase()
+        val next = draftsByConversation.toMutableMap()
+        if (text.isEmpty()) next.remove(key) else next[key] = text
+        return copy(draftsByConversation = next)
+    }
+
+    fun withReplyTarget(convId: String, target: SharedMessage?): DesktopUiState {
+        val key = convId.lowercase()
+        val next = replyTargetsByConversation.toMutableMap()
+        if (target == null) next.remove(key) else next[key] = target
+        return copy(replyTargetsByConversation = next)
+    }
+}

@@ -18,6 +18,7 @@ import fr.sakemaer.relais.features.messaging.domain.repository.MessagingQueryPor
 import fr.sakemaer.relais.features.settings.domain.repository.ProfileNetworkQueryPort
 import fr.sakemaer.relais.ui.navigation.RefCountedSelection
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class ConversationUiState(
@@ -45,6 +47,7 @@ data class ConversationUiState(
     val peerRoute: PeerRouteInfo? = null,
     val activeTypers: List<PeerTypingState> = emptyList(),
     val typingIndicatorsEnabled: Boolean = true,
+    val draft: String = "",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -54,6 +57,16 @@ class ConversationViewModel(
 ) : ViewModel() {
 
     private val activeSelection = RefCountedSelection<Pair<String, Boolean>>()
+    private val draftsByConversation = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    fun updateDraft(conversationId: String, text: String) {
+        val key = conversationId.lowercase()
+        draftsByConversation.update { cur ->
+            val next = cur.toMutableMap()
+            if (text.isEmpty()) next.remove(key) else next[key] = text
+            next
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -120,7 +133,8 @@ class ConversationViewModel(
                     .map { it[convKey].orEmpty() }
                     .distinctUntilChanged()
             }
-            combine(staticFlow, dynamicFlow, typingFlow) { meta, dyn, typers ->
+            val draftFlow = draftsByConversation.map { it[convKey].orEmpty() }.distinctUntilChanged()
+            combine(staticFlow, dynamicFlow, typingFlow, draftFlow) { meta, dyn, typers, draft ->
                 ConversationUiState(
                     conversationId = convId,
                     isGroup = isGroup,
@@ -137,6 +151,7 @@ class ConversationViewModel(
                     peerRoute = dyn.peerRoute,
                     activeTypers = typers,
                     typingIndicatorsEnabled = meta.typingIndicatorsEnabled,
+                    draft = draft,
                 )
             }.onStart {
                 emit(ConversationUiState(conversationId = convId, isGroup = isGroup))
