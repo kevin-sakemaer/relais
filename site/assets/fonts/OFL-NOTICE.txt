@@ -1,0 +1,4 @@
+Self-hosted Latin WOFF2 font subsets used by the Relais website:
+- inter-latin.woff2 (Inter, SIL Open Font License 1.1, https://rsms.me/inter/)
+- plus-jakarta-sans-latin.woff2 (Plus Jakarta Sans, SIL Open Font License 1.1, https://github.com/tokotype/PlusJakartaSans)
+- jetbrains-mono-latin.woff2 (JetBrains Mono, SIL Open Font License 1.1, https://www.jetbrains.com/lp/mono/)

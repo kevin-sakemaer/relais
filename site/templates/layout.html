@@ -35,11 +35,8 @@
   <link rel="manifest" href="/manifest.webmanifest">
 
   <!-- Fonts & Styles -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
 {{EXTRA_HEAD}}
-  <link rel="stylesheet" href="/assets/styles.css">
+  <style>{{INLINE_CSS}}</style>
 
   <script>
     (function () {
@@ -61,7 +58,7 @@
   <header class="site-header">
     <div class="container nav-inner">
       <a class="brand-lockup" href="{{HOME_HREF}}">
-        <img src="/assets/img/relais-icon.svg" alt="Relais" width="32" height="32">
+        <img src="/assets/img/relais-icon.svg" alt="" aria-hidden="true" width="32" height="32">
         <span>Relais</span>
       </a>
 
@@ -104,7 +101,7 @@
     <div class="container footer-grid">
       <div class="footer-brand">
         <div class="brand-lockup" style="margin-bottom:10px;">
-          <img src="/assets/img/relais-icon.svg" alt="Relais" width="26" height="26">
+          <img src="/assets/img/relais-icon.svg" alt="" aria-hidden="true" width="26" height="26">
           <span>Relais</span>
         </div>
         <p style="margin:0 0 8px;">{{FOOTER_TAGLINE}}</p>

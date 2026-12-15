@@ -1,3 +1,49 @@
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: optional;
+  src: url("/assets/fonts/inter-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700 800;
+  font-display: optional;
+  src: url("/assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  size-adjust: 103%;
+  ascent-override: 94%;
+  descent-override: 23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: optional;
+  src: url("/assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("DejaVu Sans Mono"), local("Liberation Mono"), local("Courier New");
+  size-adjust: 100%;
+  ascent-override: 98%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 :root {
   --bg: #070d0e;
   --bg-elevated: #0b1315;
@@ -19,9 +65,9 @@
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 22px;
-  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: "Plus Jakarta Sans", "Plus Jakarta Sans Fallback", "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Inter Fallback", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 [data-theme="light"] {
@@ -274,19 +320,28 @@ code, pre, .mono {
 }
 
 .pulse-dot {
+  position: relative;
   width: 8px;
   height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--green);
-  box-shadow: 0 0 0 0 rgba(45, 224, 167, 0.65);
+}
+
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(45, 224, 167, 0.55);
   animation: pulseDot 2.2s infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes pulseDot {
-  0% { box-shadow: 0 0 0 0 rgba(45, 224, 167, 0.65); }
-  70% { box-shadow: 0 0 0 9px rgba(45, 224, 167, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(45, 224, 167, 0); }
+  0% { transform: scale(1); opacity: 0.7; }
+  70% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
 }
 
 .hero h1 {
@@ -325,6 +380,12 @@ code, pre, .mono {
   justify-content: center;
   gap: 12px;
   margin-bottom: 26px;
+}
+
+@media (min-width: 769px) {
+  #hero-primary-dl {
+    min-width: 264px;
+  }
 }
 
 .hero-metrics {
@@ -460,6 +521,7 @@ code, pre, .mono {
   background: var(--surface);
 }
 
+.trust-card h2,
 .trust-card h3 {
   margin: 8px 0 4px;
   font-size: 0.98rem;
@@ -694,7 +756,7 @@ code, pre, .mono {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s ease;
 }
 
 .dl-card.is-detected {
@@ -985,7 +1047,10 @@ code, pre, .mono {
   background: var(--surface);
   padding: 24px;
 }
-.versus-card h3, .spec-card h3, .decision-box h3, .limits-box h3, .sources-box h3 {
+.versus-card h2, .versus-card h3,
+.spec-card h2, .spec-card h3,
+.decision-box h2, .decision-box h3,
+.limits-box h3, .sources-box h3 {
   margin: 0 0 12px;
   font-family: var(--font-display);
   font-size: 1.18rem;

@@ -36,6 +36,25 @@ def esc(val: object) -> str:
     return html.escape(str(val), quote=True)
 
 
+SHOWCASE_SIZES = "(max-width: 768px) calc(100vw - 54px), min(994px, calc(100vw - 64px))"
+
+
+def build_responsive_srcset(src: str) -> str:
+    if not src.endswith(".webp"):
+        return ""
+    stem = src[:-5]
+    candidates = [f"{stem}-640.webp 640w", f"{stem}-960.webp 960w", f"{src} 1280w"]
+    return ", ".join(candidates)
+
+
+def minify_css(raw: str) -> str:
+    no_comments = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
+    collapsed = re.sub(r"\s+", " ", no_comments)
+    collapsed = re.sub(r"\s*([{};:,>~])\s*", r"\1", collapsed)
+    collapsed = re.sub(r";}", "}", collapsed)
+    return collapsed.strip()
+
+
 def sub_version(val: str, version: str) -> str:
     return val.replace("{VERSION}", version)
 
@@ -101,12 +120,13 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
     metrics_html = "".join(f'<span><strong>{esc(m["strong"])}</strong> {esc(m["label"])}</span>' for m in h["metrics"])
     screen_tabs_html = "".join(
         f'<button class="tab-btn" type="button" role="tab" aria-selected="{"true" if i == 0 else "false"}" '
-        f'data-screen-src="{esc(t["src"])}" data-screen-alt="{esc(t["alt"])}">{esc(t["label"])}</button>'
+        f'data-screen-src="{esc(t["src"])}" data-screen-srcset="{esc(build_responsive_srcset(t["src"]))}" '
+        f'data-screen-alt="{esc(t["alt"])}">{esc(t["label"])}</button>'
         for i, t in enumerate(h["screen_tabs"])
     )
     first_screen = h["screen_tabs"][0]
     trust_html = "".join(
-        f'<div class="trust-card"><h3>{esc(t["title"])}</h3><p>{esc(t["body"])}</p></div>'
+        f'<div class="trust-card"><h2>{esc(t["title"])}</h2><p>{esc(t["body"])}</p></div>'
         for t in h["trust_items"]
     )
     cards_html = []
@@ -195,7 +215,7 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
               <span class="mono" style="font-size:0.75rem;color:var(--muted);">v{esc(version)}</span>
             </div>
             <div class="showcase-viewport">
-              <img id="showcase-img" src="{esc(first_screen["src"])}" alt="{esc(first_screen["alt"])}" width="1280" height="800" fetchpriority="high">
+              <img id="showcase-img" src="{esc(first_screen["src"])}" srcset="{esc(build_responsive_srcset(first_screen["src"]))}" sizes="{esc(SHOWCASE_SIZES)}" alt="{esc(first_screen["alt"])}" width="1280" height="800" fetchpriority="high">
             </div>
           </div>
         </div>
@@ -269,7 +289,7 @@ def render_how_it_works_content(site: dict, version: str) -> str:
         lis = "".join(f"<li>{item}</li>" for item in sp["items"])
         spec_cards.append(
             f'<article class="spec-card"><span class="card-badge">{esc(sp["badge"])}</span>'
-            f'<h3>{esc(sp["title"])}</h3><ul class="clean-list">{lis}</ul></article>'
+            f'<h2>{esc(sp["title"])}</h2><ul class="clean-list">{lis}</ul></article>'
         )
 
     mesh_tabs_html = "".join(
@@ -458,17 +478,17 @@ def render_compare_detail_content(site: dict, cmp_data: dict, page: dict) -> str
 
         <div class="versus-grid">
           <article class="versus-card">
-            <h3>{esc(comp_title)}</h3>
+            <h2>{esc(comp_title)}</h2>
             <ul class="clean-list">{comp_lis}</ul>
           </article>
           <article class="versus-card">
-            <h3>{esc(rel_title)}</h3>
+            <h2>{esc(rel_title)}</h2>
             <ul class="clean-list">{rel_lis}</ul>
           </article>
         </div>
 
         <article class="decision-box">
-          <h3>{esc(decision_title)}</h3>
+          <h2>{esc(decision_title)}</h2>
           <ul class="clean-list">
             <li><strong>{esc(page["name"])}:</strong> {esc(page["when_other"])}</li>
             <li><strong>Relais:</strong> {esc(page["when_relais"])}</li>
@@ -602,6 +622,7 @@ def build_json_ld(
 
 def render_page(
     template: str,
+    inline_css: str,
     site: dict,
     cmp_data: dict,
     version: str,
@@ -641,6 +662,7 @@ def render_page(
         "{{OG_IMAGE}}": esc(site["og_image"]),
         "{{OG_IMAGE_ALT}}": esc(site["og_image_alt"]),
         "{{EXTRA_HEAD}}": extra_head,
+        "{{INLINE_CSS}}": inline_css,
         "{{JSON_LD}}": json_ld,
         "{{HOME_HREF}}": esc(site["home_href"]),
         "{{HOW_IT_WORKS_HREF}}": esc(site["how_it_works_href"]),
@@ -695,6 +717,7 @@ class SeoInspector(HTMLParser):
         self.title = ""
         self._in_title = False
         self.h1_count = 0
+        self.heading_levels: list[int] = []
         self.metas: list[dict[str, str]] = []
         self.links: list[dict[str, str]] = []
         self.anchors: list[dict[str, str]] = []
@@ -710,8 +733,11 @@ class SeoInspector(HTMLParser):
             self.html_lang = ad.get("lang")
         elif tag == "title":
             self._in_title = True
-        elif tag == "h1":
-            self.h1_count += 1
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            level = int(tag[1])
+            self.heading_levels.append(level)
+            if tag == "h1":
+                self.h1_count += 1
         elif tag == "meta":
             self.metas.append(ad)
         elif tag == "link":
@@ -850,6 +876,9 @@ def verify_dist(version: str) -> None:
         assert page_path.is_file(), f"Missing {page_path}"
         raw_html = page_path.read_text(encoding="utf-8")
         assert EM_DASH not in raw_html, f"{page_path}: contains forbidden em-dash"
+        assert "fonts.googleapis.com" not in raw_html and "fonts.gstatic.com" not in raw_html, (
+            f"{page_path}: must self-host fonts without external Google Fonts requests"
+        )
         assert not re.findall(r"\{\{[A-Z0-9_]+\}\}", raw_html), f"{page_path}: unreplaced template markers"
 
         p = SeoInspector()
@@ -861,6 +890,10 @@ def verify_dist(version: str) -> None:
         assert title not in seen_titles, f"Duplicate <title>: {title!r}"
         seen_titles.add(title)
         assert p.h1_count == 1, f"{page_path}: expected 1 <h1>, got {p.h1_count}"
+        for prev_lvl, next_lvl in zip(p.heading_levels, p.heading_levels[1:]):
+            assert next_lvl <= prev_lvl + 1, (
+                f"{page_path}: non-sequential heading jump h{prev_lvl} -> h{next_lvl}"
+            )
 
         desc = next((m["content"] for m in p.metas if m.get("name") == "description"), "")
         assert 110 <= len(desc) <= 165, f"{page_path}: meta description length {len(desc)} out of 110..165 ({desc!r})"
@@ -897,11 +930,20 @@ def verify_dist(version: str) -> None:
 
         for img in p.imgs:
             src = img.get("src", "")
-            assert img.get("alt"), f"{page_path}: image {src} missing alt"
+            is_decorative = img.get("aria-hidden") == "true"
+            if is_decorative:
+                assert img.get("alt") == "", f"{page_path}: decorative image {src} must use empty alt"
+            else:
+                assert img.get("alt"), f"{page_path}: image {src} missing alt"
             assert img.get("width", "").isdigit() and img.get("height", "").isdigit(), f"{page_path}: {src} missing dimensions"
             if src.startswith("/") or src.startswith("."):
                 resolved = resolve_local_asset(page_path, src)
                 assert resolved and resolved.is_file(), f"{page_path}: broken img {src} -> {resolved}"
+            for entry in img.get("srcset", "").split(","):
+                cand = entry.strip().split(" ")[0]
+                if cand.startswith("/") or cand.startswith("."):
+                    resolved = resolve_local_asset(page_path, cand)
+                    assert resolved and resolved.is_file(), f"{page_path}: broken srcset {cand} -> {resolved}"
 
         for s in p.scripts:
             src = s.get("src", "")
@@ -914,6 +956,11 @@ def verify_dist(version: str) -> None:
             if (href.startswith("/") or href.startswith(".")) and l.get("rel") not in ("canonical", "alternate"):
                 resolved = resolve_local_asset(page_path, href)
                 assert resolved and resolved.is_file(), f"{page_path}: missing linked file {href}"
+            for entry in l.get("imagesrcset", "").split(","):
+                cand = entry.strip().split(" ")[0]
+                if cand.startswith("/") or cand.startswith("."):
+                    resolved = resolve_local_asset(page_path, cand)
+                    assert resolved and resolved.is_file(), f"{page_path}: broken imagesrcset {cand} -> {resolved}"
 
         for a in p.anchors:
             href = a.get("href", "")
@@ -959,6 +1006,11 @@ def build() -> str:
 
     shutil.copytree(SITE_DIR / "assets", DIST_DIR / "assets")
     layout = (SITE_DIR / "templates/layout.html").read_text(encoding="utf-8")
+    inline_css = minify_css((SITE_DIR / "assets/styles.css").read_text(encoding="utf-8"))
+    for font_ref in re.findall(r"url\((?:\"|\')?(/assets/fonts/[^)\"\']+)", inline_css):
+        font_file = DIST_DIR / font_ref.lstrip("/")
+        if not font_file.is_file():
+            raise SystemExit(f"Missing self-hosted font referenced by CSS: {font_ref}")
 
     en = json.loads((SITE_DIR / "data/en.json").read_text(encoding="utf-8"))
     fr = json.loads((SITE_DIR / "data/fr.json").read_text(encoding="utf-8"))
@@ -981,9 +1033,14 @@ def build() -> str:
             version,
             h["faq_items"],
         )
-        preload = '  <link rel="preload" as="image" href="/assets/img/desktop-chat.webp" fetchpriority="high">'
+        preload = (
+            '  <link rel="preload" as="image" href="/assets/img/desktop-chat.webp" '
+            f'imagesrcset="{esc(build_responsive_srcset("/assets/img/desktop-chat.webp"))}" '
+            f'imagesizes="{esc(SHOWCASE_SIZES)}" fetchpriority="high">'
+        )
         render_page(
             layout,
+            inline_css,
             site,
             cmp_d,
             version,
@@ -1018,6 +1075,7 @@ def build() -> str:
         )
         render_page(
             layout,
+            inline_css,
             site,
             cmp_d,
             version,
@@ -1051,6 +1109,7 @@ def build() -> str:
         )
         render_page(
             layout,
+            inline_css,
             site,
             cmp_d,
             version,
@@ -1093,6 +1152,7 @@ def build() -> str:
             )
             render_page(
                 layout,
+                inline_css,
                 site,
                 cmp_d,
                 version,
