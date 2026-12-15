@@ -20,7 +20,7 @@ object OutboundDeliveryPolicy {
         estimatedPayloadBytes: Int,
         propagationLimitKb: Int?,
     ): Plan {
-        val limitBytes = (propagationLimitKb?.takeIf { it > 0 } ?: DEFAULT_PROPAGATION_LIMIT_KB).toLong() * 1024L
+        val limitBytes = (propagationLimitKb?.takeIf { it > 0 } ?: DEFAULT_PROPAGATION_LIMIT_KB).toLong() * 1000L
         return if (estimatedPayloadBytes.toLong() <= limitBytes) {
             Plan.DIRECT_OR_PROPAGATED
         } else {

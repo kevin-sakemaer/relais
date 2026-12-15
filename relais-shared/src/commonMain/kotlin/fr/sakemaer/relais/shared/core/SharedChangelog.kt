@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.7",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Desktop In-App Video Player, Call Link & Large Offline Sync Fixes",
+                fr = "Lecteur vidéo Bureau intégré, correction audio d’appel & gros médias hors-ligne",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Deduplicated simultaneous LAN and TCP LINKREQUEST handshakes by linkId so duplicate paths never overwrite the active encrypted session, restoring Desktop inbound call audio and automatic Phone-to-Desktop Walkie-Talkie mode synchronization (plus gdbus notification fallback on Linux).",
+                    fr = "Déduplication par linkId des poignées de main LINKREQUEST simultanées sur LAN et TCP pour éviter l’écrasement de la session chiffrée active, restaurant l’audio entrant des appels sur Bureau et la synchronisation automatique du mode Talkie-Walkie depuis le téléphone (avec secours gdbus sous Linux).",
+                ),
+                SharedLocalizedText(
+                    en = "Fixed retrieval of large offline videos (40+ MB) from LXMF 1.3.2 Propagation Nodes by persisting relay transfer limits across cold restarts, sizing /get batch limits accurately, hardening multi-segment resource assembly, and sharing OutboundDeliveryPolicy on Desktop.",
+                    fr = "Correction de la récupération des vidéos volumineuses hors-ligne (40+ Mo) depuis les nœuds de propagation LXMF 1.3.2 : persistance de la limite du relais après redémarrage, calcul exact de la limite /get par lot, assemblage multi-segments durci et partage d’OutboundDeliveryPolicy sur Bureau.",
+                ),
+                SharedLocalizedText(
+                    en = "Added a full-screen in-app Desktop video player with audio sync, seek bar, and Download button inside the player (removing the Download overlay from chat video thumbnails), plus clickable URLs and a full-screen Desktop image lightbox.",
+                    fr = "Ajout d’un lecteur vidéo plein écran intégré sur Bureau avec audio synchronisé, barre de progression et bouton Télécharger dans le lecteur (suppression du bouton sur les vignettes vidéo du chat), liens cliquables et visionneuse photo plein écran sur Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.6",
             date = "2026-12-15",
             title = SharedLocalizedText(

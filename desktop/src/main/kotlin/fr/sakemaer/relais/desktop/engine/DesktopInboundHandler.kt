@@ -91,6 +91,7 @@ class DesktopInboundHandler(
                 meta.stampCostExact?.let { transport?.pathTable?.rememberPropagationStampCostExact(ann.destinationHash, it) }
                 meta.perTransferLimitKb?.takeIf { it > 0 }?.let {
                     transport?.pathTable?.rememberPropagationTransferLimitKb(ann.destinationHash, it)
+                    identityDao.putSetting(DesktopPropagationSelector.transferLimitKey(ann.destHashHex), it.toString())
                 }
                 meta.displayName
             }

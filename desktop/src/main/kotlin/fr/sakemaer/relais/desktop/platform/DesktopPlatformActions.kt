@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.desktop.platform
 
+import fr.sakemaer.relais.features.messaging.domain.MessageLinkParser
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
@@ -11,6 +12,7 @@ import java.awt.datatransfer.StringSelection
 import java.awt.image.BufferedImage
 import java.io.File
 import java.net.URI
+import java.util.concurrent.TimeUnit
 import javax.swing.JFileChooser
 import javax.swing.SwingUtilities
 
@@ -94,16 +96,37 @@ class DesktopPlatformActions(
         }.getOrDefault(false)
     }
 
-    fun openUrl(url: String) {
-        runCatching {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI(url))
-            } else if (dirs.os == DesktopOsKind.LINUX) {
-                ProcessBuilder("xdg-open", url).start()
-            } else if (dirs.os == DesktopOsKind.MACOS) {
-                ProcessBuilder("open", url).start()
-            }
+    fun openUrl(url: String): Boolean {
+        val safeUrl = MessageLinkParser.normalizeBrowserUrl(url) ?: return false
+        if (dirs.os == DesktopOsKind.LINUX) {
+            val xdgOk = runCatching {
+                ProcessBuilder("xdg-open", safeUrl)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                true
+            }.getOrDefault(false)
+            if (xdgOk) return true
         }
+        val awtOk = runCatching {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(URI(safeUrl))
+                true
+            } else false
+        }.getOrDefault(false)
+        if (awtOk) return true
+        return runCatching {
+            val cmd = when (dirs.os) {
+                DesktopOsKind.LINUX -> listOf("xdg-open", safeUrl)
+                DesktopOsKind.MACOS -> listOf("open", safeUrl)
+                DesktopOsKind.WINDOWS -> listOf("cmd", "/c", "start", "", safeUrl)
+            }
+            ProcessBuilder(cmd)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            true
+        }.getOrDefault(false)
     }
 
     private var trayIcon: TrayIcon? = null
@@ -128,16 +151,36 @@ class DesktopPlatformActions(
         runCatching {
             when (dirs.os) {
                 DesktopOsKind.LINUX -> {
-                    val cmd = mutableListOf("notify-send", "-a", "Relais")
-                    if (critical) cmd += listOf("-u", "critical")
-                    if (syncKey.isNotBlank()) cmd += listOf("-h", "string:x-canonical-private-synchronous:relais-${syncKey.lowercase().hashCode()}")
-                    cmd += "--"
-                    cmd += title
-                    cmd += body
-                    ProcessBuilder(cmd)
-                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                        .redirectError(ProcessBuilder.Redirect.DISCARD)
-                        .start()
+                    Thread({
+                        runCatching {
+                            val cmd = mutableListOf("notify-send", "-a", "Relais")
+                            if (critical) cmd += listOf("-u", "critical")
+                            if (syncKey.isNotBlank()) cmd += listOf("-h", "string:x-canonical-private-synchronous:relais-${syncKey.lowercase().hashCode()}")
+                            cmd += "--"
+                            cmd += title
+                            cmd += body
+                            val notifyOk = runCatching {
+                                val p = ProcessBuilder(cmd)
+                                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                                    .start()
+                                p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0
+                            }.getOrDefault(false)
+                            if (!notifyOk) {
+                                val urgency = if (critical) 2 else 1
+                                ProcessBuilder(
+                                    "gdbus", "call", "--session",
+                                    "--dest", "org.freedesktop.Notifications",
+                                    "--object-path", "/org/freedesktop/Notifications",
+                                    "--method", "org.freedesktop.Notifications.Notify",
+                                    "Relais", "0", "", title, body, "[]", "{\"urgency\": <byte $urgency>}", "-1",
+                                ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                                    .start()
+                                    .waitFor(2, TimeUnit.SECONDS)
+                            }
+                        }
+                    }, "RelaisLinuxNotify").apply { isDaemon = true; start() }
                 }
                 DesktopOsKind.MACOS -> {
                     val t = escapeAppleScriptString(title)

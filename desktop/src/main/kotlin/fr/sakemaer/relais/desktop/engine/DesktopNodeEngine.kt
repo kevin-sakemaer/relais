@@ -56,8 +56,8 @@ class DesktopNodeEngine(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startMutex = Mutex()
     private val activeInterfaces = ArrayList<RnsInterface>()
-    private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault)
     private val propagationSelector = DesktopPropagationSelector(identityDao)
+    private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault, propagationSelector)
     private val routeTracker = DesktopRouteTracker()
 
     @Volatile var transport: RnsTransport? = null; private set

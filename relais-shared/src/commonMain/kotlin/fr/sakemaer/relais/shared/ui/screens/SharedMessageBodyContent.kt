@@ -42,6 +42,7 @@ import fr.sakemaer.relais.features.media.domain.MediaThumbnailAspectPolicy
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
+import fr.sakemaer.relais.shared.ui.components.SharedLinkifiedMessageText
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,8 @@ internal fun SharedMessageBodyContent(
     onSaveAttachment: () -> Unit,
     onOpenLocation: () -> Unit,
     onAddSharedContact: () -> Unit,
+    onOpenUrl: (String) -> Unit = {},
+    onLongPress: () -> Unit = {},
 ) {
     when (message.kind) {
         SharedMessageKind.IMAGE -> {
@@ -84,7 +87,14 @@ internal fun SharedMessageBodyContent(
                         .clickable(onClick = onOpenImage),
                 )
             }
-            if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
+            if (message.body.isNotBlank()) SharedLinkifiedMessageText(
+                text = message.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = fgColor,
+                linkColor = MaterialTheme.colorScheme.primary,
+                onOpenUrl = onOpenUrl,
+                onLongPress = onLongPress,
+            )
         }
         SharedMessageKind.AUDIO -> {
             Row(
@@ -148,17 +158,6 @@ internal fun SharedMessageBodyContent(
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
-                    IconButton(
-                        onClick = onSaveAttachment,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(4.dp)
-                            .size(30.dp)
-                            .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                            .handCursor(),
-                    ) {
-                        Icon(Icons.Default.Download, contentDescription = tr("action_download"), tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
                 }
             } else {
                 Row(
@@ -182,12 +181,16 @@ internal fun SharedMessageBodyContent(
                         val sizeLabel = formatAttachmentSize(message.attachmentSizeBytes)
                         if (sizeLabel.isNotEmpty()) Text(sizeLabel, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.75f))
                     }
-                    IconButton(onClick = onSaveAttachment, modifier = Modifier.size(32.dp).handCursor()) {
-                        Icon(Icons.Default.Download, contentDescription = tr("action_download"), modifier = Modifier.size(18.dp))
-                    }
                 }
             }
-            if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
+            if (message.body.isNotBlank()) SharedLinkifiedMessageText(
+                text = message.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = fgColor,
+                linkColor = MaterialTheme.colorScheme.primary,
+                onOpenUrl = onOpenUrl,
+                onLongPress = onLongPress,
+            )
         }
         SharedMessageKind.FILE -> {
             Row(
@@ -215,7 +218,14 @@ internal fun SharedMessageBodyContent(
                     Icon(Icons.Default.Download, contentDescription = tr("action_download"), modifier = Modifier.size(18.dp))
                 }
             }
-            if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodyMedium)
+            if (message.body.isNotBlank()) SharedLinkifiedMessageText(
+                text = message.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = fgColor,
+                linkColor = MaterialTheme.colorScheme.primary,
+                onOpenUrl = onOpenUrl,
+                onLongPress = onLongPress,
+            )
         }
         SharedMessageKind.LOCATION -> {
             Row(
@@ -230,7 +240,14 @@ internal fun SharedMessageBodyContent(
                 Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF22A06B))
                 Column {
                     Text(tr("bubble_location"), style = MaterialTheme.typography.titleSmall)
-                    if (message.body.isNotBlank()) Text(message.body, style = MaterialTheme.typography.bodySmall)
+                    if (message.body.isNotBlank()) SharedLinkifiedMessageText(
+                        text = message.body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = fgColor,
+                        linkColor = MaterialTheme.colorScheme.primary,
+                        onOpenUrl = onOpenUrl,
+                        onLongPress = onLongPress,
+                    )
                 }
             }
         }
@@ -244,7 +261,14 @@ internal fun SharedMessageBodyContent(
             }
         }
         SharedMessageKind.TEXT -> {
-            Text(message.body, style = MaterialTheme.typography.bodyMedium)
+            SharedLinkifiedMessageText(
+                text = message.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = fgColor,
+                linkColor = MaterialTheme.colorScheme.primary,
+                onOpenUrl = onOpenUrl,
+                onLongPress = onLongPress,
+            )
         }
     }
 }

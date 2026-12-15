@@ -82,6 +82,20 @@ class DesktopMediaAndTileHelper(
         }
     }
 
+    fun exportVaultVideoToTempFile(vaultName: String, fileName: String, mimeType: String): File? {
+        if (vaultName.isBlank()) return null
+        DesktopOsPaths.ensurePrivateDir(dirs.exportCacheDir, dirs.os)
+        DesktopOsPaths.pruneExportCache(dirs.exportCacheDir)
+        val safeName = DesktopOsPaths.buildSafeExportFileName(fileName, mimeType, "VIDEO")
+        val target = File(dirs.exportCacheDir, "vplay_${UUID.randomUUID().toString().take(8)}_$safeName")
+        return if (vault.exportAttachmentToFile(vaultName, target) && target.isFile && target.length() > 0L) {
+            target
+        } else {
+            runCatching { target.delete() }
+            null
+        }
+    }
+
     fun stripExifIfImage(rawBytes: ByteArray, fileName: String): ByteArray {
         val ext = fileName.substringAfterLast('.', "").lowercase()
         if (ext !in setOf("jpg", "jpeg", "png")) return rawBytes

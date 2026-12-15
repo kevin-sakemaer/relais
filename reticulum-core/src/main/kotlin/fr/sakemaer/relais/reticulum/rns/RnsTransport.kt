@@ -135,12 +135,11 @@ class RnsTransport(
         localDestinations.remove(RelaisCryptoPrimitives.toHexLower(destHash))
     }
 
-    fun registerLink(link: RnsLink) {
-        activeLinks[RelaisCryptoPrimitives.toHexLower(link.linkId)] = link
-    }
-
-    fun unregisterLink(linkId: ByteArray) {
-        activeLinks.remove(RelaisCryptoPrimitives.toHexLower(linkId))
+    fun registerLink(link: RnsLink) { activeLinks[RelaisCryptoPrimitives.toHexLower(link.linkId)] = link }
+    fun tryRegisterLink(link: RnsLink): Boolean = activeLinks.putIfAbsent(RelaisCryptoPrimitives.toHexLower(link.linkId), link) == null
+    fun unregisterLink(linkId: ByteArray, expectedLink: RnsLink? = null) {
+        val hex = RelaisCryptoPrimitives.toHexLower(linkId)
+        if (expectedLink == null) activeLinks.remove(hex) else activeLinks.remove(hex, expectedLink)
     }
 
     fun addProofListener(listener: (ByteArray) -> Unit) {
@@ -337,8 +336,8 @@ class RnsTransport(
                 }
             }
             RnsConstants.PKT_LINKREQUEST -> {
-                val destHex = RelaisCryptoPrimitives.toHexLower(packet.destinationHash)
-                val handler = localDestinations[destHex] ?: return
+                if (activeLinks.containsKey(RelaisCryptoPrimitives.toHexLower(RnsLink.computeLinkIdFromRequest(packet)))) return
+                val handler = localDestinations[RelaisCryptoPrimitives.toHexLower(packet.destinationHash)] ?: return
                 handler.onLinkRequest?.invoke(packet, interfaceId)
             }
             RnsConstants.PKT_PROOF -> {

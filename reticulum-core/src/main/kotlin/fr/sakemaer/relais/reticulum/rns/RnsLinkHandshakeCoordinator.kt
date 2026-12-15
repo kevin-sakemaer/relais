@@ -102,7 +102,10 @@ internal object RnsLinkHandshakeCoordinator {
         } ?: ByteArray(0)
 
         val derived = RnsLinkWireCodec.deriveSessionKey64(link.currentX25519Pair.privateKey, initEphXPub, link.linkId) ?: return
-        link.recordResponderSessionKey(derived)
+        if (!link.recordResponderSessionKey(derived)) {
+            link.closeLocalOnly()
+            return
+        }
 
         val signedData = RnsLinkWireCodec.buildProofSignedData(
             link.linkId,

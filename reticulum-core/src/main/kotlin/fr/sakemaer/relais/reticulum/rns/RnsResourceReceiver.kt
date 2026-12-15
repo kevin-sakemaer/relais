@@ -41,7 +41,7 @@ class RnsResourceReceiver(
     private var lastActivityMs: Long = 0L
     private var watchdogJob: Job? = null
 
-    private val segmentBuffers = LinkedHashMap<String, MutableList<ByteArray>>()
+    private val segmentBuffers = LinkedHashMap<String, Array<ByteArray?>>()
     private val segmentByteTotals = LinkedHashMap<String, Int>()
 
     fun cancel() {
@@ -239,20 +239,32 @@ class RnsResourceReceiver(
         segmentData: ByteArray,
     ): Pair<ByteArray, ByteArray>? {
         if (segTotal <= 1) return origHash to segmentData
+        if (segIdx !in 1..segTotal) return null
         val origKey = RelaisCryptoPrimitives.toHexLower(origHash)
-        val prevTotal = segmentByteTotals[origKey] ?: 0
+        val slots = segmentBuffers.getOrPut(origKey) { arrayOfNulls(segTotal) }
+        val slotIdx = segIdx - 1
+        if (slotIdx !in slots.indices) return null
+        val replacedLen = slots[slotIdx]?.size ?: 0
+        val prevTotal = (segmentByteTotals[origKey] ?: 0) - replacedLen
         if (prevTotal + segmentData.size > RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES) {
             segmentBuffers.remove(origKey)
             segmentByteTotals.remove(origKey)
             onLog?.invoke("Split resource exceeded max size orig=${shortHex(origHash)}")
             return null
         }
-        segmentBuffers.getOrPut(origKey) { ArrayList(segTotal) }.add(segmentData)
+        slots[slotIdx] = segmentData
         segmentByteTotals[origKey] = prevTotal + segmentData.size
-        if (segIdx < segTotal) return null
-        val chunks = segmentBuffers.remove(origKey).orEmpty()
-        val combinedLen = segmentByteTotals.remove(origKey) ?: chunks.sumOf { it.size }
-        val combined = ByteArrayOutputStream(combinedLen).apply { chunks.forEach { write(it) } }.toByteArray()
+        if (slots.any { it == null }) return null
+        segmentBuffers.remove(origKey)
+        val combinedLen = segmentByteTotals.remove(origKey) ?: slots.sumOf { it?.size ?: 0 }
+        val combined = ByteArray(combinedLen)
+        var pos = 0
+        for (i in slots.indices) {
+            val chunk = slots[i] ?: continue
+            System.arraycopy(chunk, 0, combined, pos, chunk.size)
+            pos += chunk.size
+            slots[i] = null
+        }
         return origHash to combined
     }
 

@@ -30,12 +30,19 @@ import fr.sakemaer.relais.desktop.platform.DesktopSecretStore
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
+import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfMessage
+import fr.sakemaer.relais.reticulum.crypto.MinimalMsgPack
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
+import fr.sakemaer.relais.desktop.engine.DesktopOutboundDispatcher
+import fr.sakemaer.relais.desktop.engine.DesktopPropagationSelector
+import fr.sakemaer.relais.shared.core.SharedDeliveryState
+import fr.sakemaer.relais.shared.core.SharedMessage
+import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.ui.screens.SharedPropagationPane
@@ -385,6 +392,92 @@ class DesktopPropagationSelectionTest {
             assertTrue("configs=$configs", configs.any { it == ("manual" to manualTyped) })
             assertTrue("configs=$configs", configs.any { it == ("manual" to relay2) })
             assertEquals(1, syncClicks)
+        }
+    }
+
+    @Test
+    fun propagationTransferLimitPersistsAcrossColdRestartAndOutboundEnforcesDeliveryPolicy() = runBlocking {
+        val firstBoot = createNode("persist-limit", "Desktop")
+        val pnId = RnsIdentity.generate()
+        val pnDest = RnsDestination.destinationHash(pnId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION)
+        val pnHex = RelaisCryptoPrimitives.toHexLower(pnDest)
+        val appData = MinimalMsgPack.pack(
+            listOf<Any?>(
+                false,
+                1765555555L,
+                true,
+                153_600,
+                307_200,
+                listOf(13, 3, 64),
+                mapOf(1 to "RelayHighCap".toByteArray(Charsets.UTF_8)),
+            ),
+        )
+        val annPkt = RnsDestination.buildAnnouncePacket(pnId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION, appData = appData)
+        val parsed = RnsDestination.parseAndVerifyAnnounce(annPkt, enforceStamp = false)!!
+        firstBoot.engine.inboundHandler.handleAnnounce(
+            RnsTransport.InboundAnnounceEvent(parsed, "tcp_1"),
+            null,
+        )
+        firstBoot.engine.shutdown()
+        firstBoot.db.close()
+
+        // Cold reboot with empty PathTable recalls persisted perTransferLimitKb from SQLite
+        val coldBoot = createNode("persist-limit", "Desktop")
+        try {
+            coldBoot.engine.startIfReady()
+            val t = coldBoot.engine.transport!!
+            val selector = DesktopPropagationSelector(coldBoot.idDao)
+            assertEquals(153_600, selector.resolveTransferLimitKb(pnDest, t))
+
+            // Outbound dispatcher with small 512 KB PN limit must NOT relay a 2 MB file to PN when peer is offline
+            val smallPnId = RnsIdentity.generate()
+            val smallPnDest = RnsDestination.destinationHash(smallPnId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_PROPAGATION)
+            coldBoot.idDao.putSetting(DesktopPropagationSelector.transferLimitKey(RelaisCryptoPrimitives.toHexLower(smallPnDest)), "512")
+            coldBoot.engine.router!!.propagationNodeDestHash = smallPnDest
+            t.pathTable.rememberIdentity(smallPnDest, smallPnId)
+
+            val bobId = RnsIdentity.generate()
+            val bobDest = RnsDestination.destinationHash(bobId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
+            val bobHex = RelaisCryptoPrimitives.toHexLower(bobDest)
+            coldBoot.contactsDao.upsertContact(bobHex, "Bob", bobId.hexHash, RelaisCryptoPrimitives.toHexLower(bobId.publicKey), "TRUSTED")
+            t.pathTable.rememberIdentity(bobDest, bobId)
+
+            val relayTransport = RnsTransport()
+            val stored = ConcurrentHashMap<String, Pair<String, ByteArray>>()
+            val (pn2Dest, _) = registerPropHandler(relayTransport, smallPnId, rejectAllRequests = false, storedByTid = stored)
+            val wireDesk = MemCable("desk-w"); val wirePn = MemCable("pn-w")
+            wireDesk.peer = wirePn; wirePn.peer = wireDesk
+            wireDesk.start(); wirePn.start()
+            t.registerInterface(wireDesk); relayTransport.registerInterface(wirePn)
+            t.pathTable.updatePath(pn2Dest, null, 1, wireDesk.id)
+            coldBoot.engine.router!!.propagationNodeDestHash = pn2Dest
+
+            val dispatcher = DesktopOutboundDispatcher(coldBoot.idDao, coldBoot.contactsDao, coldBoot.msgsDao, DesktopVault(DesktopOsPaths.resolveAppDirs(overrideDir = File(tempDir, "persist-limit").path, osName = "Linux"), DesktopSecretStore(DesktopOsPaths.resolveAppDirs(overrideDir = File(tempDir, "persist-limit").path, osName = "Linux"), useOsBackend = false)), selector)
+            val dirs = DesktopOsPaths.resolveAppDirs(overrideDir = File(tempDir, "persist-limit").path, osName = "Linux")
+            val vault = DesktopVault(dirs, DesktopSecretStore(dirs, useOsBackend = false))
+            val bigAtt = vault.saveAttachmentBytes(ByteArray(1_200_000) { 7 })
+            val bigMsg = SharedMessage(
+                messageHash = "big_msg_1",
+                conversationId = bobHex,
+                isGroup = false,
+                senderDestHash = coldBoot.engine.router!!.deliveryDestHex,
+                outgoing = true,
+                body = "",
+                kind = SharedMessageKind.VIDEO,
+                deliveryState = SharedDeliveryState.SENDING,
+                attachmentPath = bigAtt,
+                attachmentName = "big.mp4",
+                attachmentSizeBytes = 1_200_000L,
+                timestampMs = 1_700_000_000L,
+            )
+            coldBoot.msgsDao.upsertMessage(bigMsg)
+            dispatcher.dispatchExistingMessage(coldBoot.engine.router!!, t, bigMsg, null)
+            assertTrue("Oversized video must NOT be relayed to 512KB PN when peer is offline", stored.isEmpty())
+            assertTrue("Oversized video must wait in outbound queue", coldBoot.msgsDao.countPendingQueue() >= 1)
+            relayTransport.shutdown()
+        } finally {
+            coldBoot.engine.shutdown()
+            coldBoot.db.close()
         }
     }
 }

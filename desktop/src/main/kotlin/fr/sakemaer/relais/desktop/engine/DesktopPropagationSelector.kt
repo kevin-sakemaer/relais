@@ -3,6 +3,7 @@ package fr.sakemaer.relais.desktop.engine
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.OutboundDeliveryPolicy
 import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy
 import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy.PropagationNodeCandidate
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
@@ -55,7 +56,8 @@ internal class DesktopPropagationSelector(
             router.propagationNodeDestHash = bytes
             val pkHex = announces.firstOrNull { it.destHash.equals(chosen, ignoreCase = true) }?.publicKeyHex
             rememberAnnouncedIdentity(chosen, bytes, transport, pkHex)
-            if (scope != null && (
+            if (scope != null &&
+                transport.getRegisteredInterfaces().any { it.isOnline } && (
                     transport.pathTable.recallPropagationTransferLimitKb(bytes) == null ||
                         transport.pathTable.recallPropagationStampCostExact(bytes) == null
                     )
@@ -148,6 +150,16 @@ internal class DesktopPropagationSelector(
         return next != null && next != clean
     }
 
+    fun resolveTransferLimitKb(destBytes: ByteArray, transport: RnsTransport): Int {
+        transport.pathTable.recallPropagationTransferLimitKb(destBytes)?.takeIf { it > 0 }?.let { return it }
+        val hex = RelaisCryptoPrimitives.toHexLower(destBytes)
+        identityDao.getSetting(transferLimitKey(hex))?.toIntOrNull()?.takeIf { it > 0 }?.let { return it }
+        return OutboundDeliveryPolicy.DEFAULT_PROPAGATION_LIMIT_KB
+    }
+
+    fun activePropagationLimitKb(router: LxmfRouter, transport: RnsTransport): Int? =
+        router.propagationNodeDestHash?.let { resolveTransferLimitKb(it, transport) }
+
     suspend fun syncWithAutoFailover(
         router: LxmfRouter,
         transport: RnsTransport,
@@ -158,7 +170,7 @@ internal class DesktopPropagationSelector(
         val client = PropagationSyncClient(router)
         val firstHex = RelaisCryptoPrimitives.toHexLower(initialPn)
         val firstRes = runCatching {
-            client.syncMessages(initialPn, maxTransferKb = transport.pathTable.recallPropagationTransferLimitKb(initialPn) ?: 512)
+            client.syncMessages(initialPn, maxTransferKb = resolveTransferLimitKb(initialPn, transport))
         }.getOrElse { PropagationSyncClient.SyncOutcome(false, 0, it.message ?: "Sync error") }
         if (!scope.isActive) return firstRes
         val switched = recordSyncOutcome(firstHex, firstRes.success, router, transport, scope)
@@ -166,7 +178,7 @@ internal class DesktopPropagationSelector(
             val nextPn = router.propagationNodeDestHash ?: return firstRes
             val nextHex = RelaisCryptoPrimitives.toHexLower(nextPn)
             val retryRes = runCatching {
-                client.syncMessages(nextPn, maxTransferKb = transport.pathTable.recallPropagationTransferLimitKb(nextPn) ?: 512)
+                client.syncMessages(nextPn, maxTransferKb = resolveTransferLimitKb(nextPn, transport))
             }.getOrElse { PropagationSyncClient.SyncOutcome(false, 0, it.message ?: "Sync error") }
             if (scope.isActive) recordSyncOutcome(nextHex, retryRes.success, router, transport, scope)
             return retryRes
@@ -211,5 +223,7 @@ internal class DesktopPropagationSelector(
         const val KEY_PROPAGATION_MODE = "propagation_mode"
         const val KEY_PROPAGATION_NODE = "selected_propagation_node"
         private const val PATH_REQUEST_COOLDOWN_MS = 60_000L
+
+        fun transferLimitKey(destHex: String): String = "propagation_limit_kb_${destHex.lowercase()}"
     }
 }

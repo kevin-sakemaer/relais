@@ -84,6 +84,7 @@ internal class RelaisPropagationNodeSelector(
                 meta.stampCostExact?.let { transport.pathTable.rememberPropagationStampCostExact(ann.destinationHash, it) }
                 meta.perTransferLimitKb?.takeIf { it > 0 }?.let { limitKb ->
                     transport.pathTable.rememberPropagationTransferLimitKb(ann.destinationHash, limitKb)
+                    identityDao.putSetting(transferLimitKey(ann.destHashHex), limitKb.toString())
                     val activeHex = RelaisRuntimeState.snapshot.value.activePropagationHex
                     val manualHex = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
                     if (ann.destHashHex.equals(activeHex, ignoreCase = true) ||
@@ -157,7 +158,8 @@ internal class RelaisPropagationNodeSelector(
                     propagationLimitKb = limitKb,
                 )
             }
-            if (scope != null && (
+            if (scope != null &&
+                transport.getRegisteredInterfaces().any { it.isOnline } && (
                     transport.pathTable.recallPropagationTransferLimitKb(bytes) == null ||
                         transport.pathTable.recallPropagationStampCostExact(bytes) == null
                     )
@@ -255,7 +257,8 @@ internal class RelaisPropagationNodeSelector(
         destBytes: ByteArray,
         transport: RnsTransport,
     ): Int {
-        transport.pathTable.recallPropagationTransferLimitKb(destBytes)?.let { return it }
+        transport.pathTable.recallPropagationTransferLimitKb(destBytes)?.takeIf { it > 0 }?.let { return it }
+        identityDao.getSetting(transferLimitKey(destHex)).toIntOrNull()?.takeIf { it > 0 }?.let { return it }
         val savedManual = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
         if (destHex.equals(savedManual, ignoreCase = true)) {
             identityDao.getSetting(KEY_PROPAGATION_LIMIT_KB).toIntOrNull()?.takeIf { it > 0 }?.let { return it }
@@ -266,6 +269,8 @@ internal class RelaisPropagationNodeSelector(
     companion object {
         private const val KEY_PROPAGATION_LIMIT_KB = "propagation_limit_kb"
         private const val PATH_REQUEST_COOLDOWN_MS = 60_000L
+
+        private fun transferLimitKey(destHex: String): String = "propagation_limit_kb_${destHex.lowercase()}"
     }
 
     fun resolveBackupNodes(router: LxmfRouter, transport: RnsTransport): List<ByteArray> {

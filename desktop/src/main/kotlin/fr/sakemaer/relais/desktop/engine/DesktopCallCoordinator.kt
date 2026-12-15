@@ -13,6 +13,7 @@ import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -83,51 +84,56 @@ internal class DesktopCallCoordinator(
             var prevState = LxstCallEngine.CallState.IDLE
             var activeAudioStarted = false
             callEngine.snapshot.collect { snap ->
-                val state = snap.state
-                val ongoingNow = SharedLayoutPolicy.isCallOngoing(state)
-                val ongoingBefore = SharedLayoutPolicy.isCallOngoing(prevState)
-                if (ongoingNow && !ongoingBefore) {
-                    onCallDetailVisibilityChanged(true)
-                } else if (!ongoingNow) {
-                    onCallDetailVisibilityChanged(false)
-                }
-
-                if (state == LxstCallEngine.CallState.INCOMING_RINGING && prevState != LxstCallEngine.CallState.INCOMING_RINGING) {
-                    resetIdleJob?.cancel()
-                    ringer.start()
-                    val callerLabel = resolveCallerLabel(snap.peerIdentityHex)
-                    platform.notifyIncomingCall(callerLabel)
-                    runCatching { onRequestWindowAttention?.invoke() }
-                } else if (state != LxstCallEngine.CallState.INCOMING_RINGING && prevState == LxstCallEngine.CallState.INCOMING_RINGING) {
-                    ringer.stop()
-                }
-
-                if (state == LxstCallEngine.CallState.ACTIVE && !activeAudioStarted) {
-                    activeAudioStarted = true
-                    resetIdleJob?.cancel()
-                    onResetMute()
-                    audio.setMuted(false)
-                    audio.setTransmitAllowed(callEngine.isTransmitAllowed())
-                    startAudioWithOrderedTx(scope, callEngine, snap.activeProfile)
-                } else if (state != LxstCallEngine.CallState.ACTIVE && activeAudioStarted) {
-                    activeAudioStarted = false
-                    stopAudioAndTx()
-                }
-
-                if (state == LxstCallEngine.CallState.ENDED && prevState != LxstCallEngine.CallState.ENDED) {
-                    ringer.stop()
-                    stopAudioAndTx()
-                    resetIdleJob?.cancel()
-                    resetIdleJob = scope.launch {
-                        delay(2_500L)
-                        callEngine.resetToIdle()
+                try {
+                    val state = snap.state
+                    val ongoingNow = SharedLayoutPolicy.isCallOngoing(state)
+                    val ongoingBefore = SharedLayoutPolicy.isCallOngoing(prevState)
+                    if (ongoingNow && !ongoingBefore) {
+                        onCallDetailVisibilityChanged(true)
+                    } else if (!ongoingNow) {
+                        onCallDetailVisibilityChanged(false)
                     }
-                } else if (state == LxstCallEngine.CallState.IDLE) {
-                    ringer.stop()
-                }
 
-                prevState = state
-                onRefresh()
+                    if (state == LxstCallEngine.CallState.INCOMING_RINGING && prevState != LxstCallEngine.CallState.INCOMING_RINGING) {
+                        resetIdleJob?.cancel()
+                        ringer.start()
+                        val callerLabel = resolveCallerLabel(snap.peerIdentityHex)
+                        platform.notifyIncomingCall(callerLabel)
+                        runCatching { onRequestWindowAttention?.invoke() }
+                    } else if (state != LxstCallEngine.CallState.INCOMING_RINGING && prevState == LxstCallEngine.CallState.INCOMING_RINGING) {
+                        ringer.stop()
+                    }
+
+                    if (state == LxstCallEngine.CallState.ACTIVE && !activeAudioStarted) {
+                        activeAudioStarted = true
+                        resetIdleJob?.cancel()
+                        onResetMute()
+                        audio.setMuted(false)
+                        audio.setTransmitAllowed(callEngine.isTransmitAllowed())
+                        startAudioWithOrderedTx(scope, callEngine, snap.activeProfile)
+                    } else if (state != LxstCallEngine.CallState.ACTIVE && activeAudioStarted) {
+                        activeAudioStarted = false
+                        stopAudioAndTx()
+                    }
+
+                    if (state == LxstCallEngine.CallState.ENDED && prevState != LxstCallEngine.CallState.ENDED) {
+                        ringer.stop()
+                        stopAudioAndTx()
+                        resetIdleJob?.cancel()
+                        resetIdleJob = scope.launch {
+                            delay(2_500L)
+                            callEngine.resetToIdle()
+                        }
+                    } else if (state == LxstCallEngine.CallState.IDLE) {
+                        ringer.stop()
+                    }
+
+                    prevState = state
+                    onRefresh()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                }
             }
         }
     }
