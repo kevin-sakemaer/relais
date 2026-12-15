@@ -61,6 +61,7 @@ class DesktopAppController(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val refreshLock = Any()
     private val exportHelper = DesktopAttachmentExportHelper(vault.dirs, vault, platform)
+    private val callCoordinator = DesktopCallCoordinator(identityDao, contactsDao, audio, platform)
     private var inboundSeq = 0L
     private var isCallMuted = false
     @Volatile
@@ -74,20 +75,18 @@ class DesktopAppController(
         engine.inboundHandler.onDataChanged = { refresh() }
         engine.inboundHandler.onInboundMessageSeqIncrement = { inboundSeq++ }
         refresh()
-        scope.launch { engine.startIfReady(); collectCallState() }
+        scope.launch { engine.startIfReady(); startObservingCalls() }
     }
 
-    private suspend fun collectCallState() {
-        var prev = LxstCallEngine.CallState.IDLE
-        engine.callEngine?.snapshot?.collect { snap ->
-            val ongoingNow = SharedLayoutPolicy.isCallOngoing(snap.state)
-            val ongoingBefore = SharedLayoutPolicy.isCallOngoing(prev)
-            if (ongoingNow && !ongoingBefore) _state.value = _state.value.copy(showCallInDetail = true)
-            else if (!ongoingNow) _state.value = _state.value.copy(showCallInDetail = false)
-            prev = snap.state
-            refresh()
-        }
-    }
+    fun setWindowAttentionHandler(handler: (() -> Unit)?) { callCoordinator.onRequestWindowAttention = handler }
+
+    private fun startObservingCalls() = callCoordinator.observeCallEngine(
+        scope = scope,
+        callEngine = engine.callEngine,
+        onCallDetailVisibilityChanged = { visible -> _state.update { it.copy(showCallInDetail = visible) } },
+        onResetMute = { isCallMuted = false },
+        onRefresh = ::refresh,
+    )
 
     fun refresh(): Unit = synchronized(refreshLock) {
         if (!scope.isActive) return
@@ -137,9 +136,7 @@ class DesktopAppController(
     fun completeOnboarding(name: String) {
         scope.launch {
             identityDao.resolveOrCreateIdentity(name, onboardingDone = true)
-            engine.startIfReady()
-            launch { collectCallState() }
-            refresh()
+            engine.startIfReady(); startObservingCalls(); refresh()
         }
     }
 
@@ -225,7 +222,11 @@ class DesktopAppController(
     fun clearToast() { _state.value = _state.value.copy(toastMessage = null) }
     fun showToast(msg: String) { _state.value = _state.value.copy(toastMessage = msg) }
 
+    fun updateDraft(convId: String, text: String) { _state.update { it.withDraft(convId, text) } }
+    fun setReplyTarget(convId: String, target: SharedMessage?) { _state.update { it.withReplyTarget(convId, target) } }
+
     fun sendText(convId: String, isGroup: Boolean, text: String, replyTo: SharedMessage?) {
+        _state.update { it.withDraft(convId, "").withReplyTarget(convId, null) }
         scope.launch { engine.sendTextOrMedia(convId, isGroup, text, SharedMessageKind.TEXT, replyTo = replyTo) }
     }
 
@@ -347,8 +348,8 @@ class DesktopAppController(
     fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.update { it.clearActiveConversation() }; refresh() }
     fun addContact(dest: String, name: String, idHash: String = "", pk: String = "") { contactsDao.upsertContact(dest, name, idHash, pk, "TRUSTED"); refresh() }
     fun startCall(dest: String) = engine.startCall(dest)
-    fun answerCall() = engine.answerCall()
-    fun hangupCall() = engine.hangupCall()
+    fun answerCall() = callCoordinator.answerCall(scope, engine.callEngine)
+    fun hangupCall() = callCoordinator.hangupCall(scope, engine.callEngine)
     fun togglePtt() = engine.togglePttMode()
     fun setPttTalking(talking: Boolean) = engine.setPttTalking(talking)
     fun sendTyping(convId: String, active: Boolean) = engine.sendTyping(convId, active)
@@ -366,7 +367,7 @@ class DesktopAppController(
     fun importBackup(passphrase: String, file: File) {
         scope.launch {
             val ok = runCatching { backupService.importEncrypted(file.readBytes(), passphrase) }.getOrDefault(false)
-            if (ok) { engine.startIfReady(); launch { collectCallState() }; showToast("Backup imported"); refresh() }
+            if (ok) { engine.startIfReady(); startObservingCalls(); showToast("Backup imported"); refresh() }
             else showToast("Wrong passphrase or corrupt backup")
         }
     }
@@ -384,6 +385,7 @@ class DesktopAppController(
         else contactsDao.getContact(destHash)?.displayName ?: destHash.take(8)
 
     fun shutdown() {
+        callCoordinator.shutdown()
         engine.onStateUpdated = null
         engine.inboundHandler.onDataChanged = null
         val job = scope.coroutineContext[Job]

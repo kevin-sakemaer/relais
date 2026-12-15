@@ -110,3 +110,7 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
         prop?.set(false)
     }
 }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("relais.disableOsNotifications", "true")
+}

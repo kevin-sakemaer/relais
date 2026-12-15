@@ -353,14 +353,12 @@ class DesktopNodeEngine(
         val idBytes = RelaisCryptoPrimitives.hexToBytes(idHex)
         val destBytes = RnsDestination.destinationHash(RnsDestination.nameHash("lxst", "telephony"), idBytes)
         if (!eng.prepareOutboundCall(idHex)) return
-        audio.startCallAudio(eng.snapshot.value.activeProfile) { cid, bytes -> scope.launch { eng.sendAudioFrame(cid, bytes) } }
         scope.launch { eng.startOutboundCall(destBytes, t.pathTable.recallIdentity(RelaisCryptoPrimitives.hexToBytes(destHash))) }
         onStateUpdated?.invoke()
     }
 
     fun answerCall() {
         val eng = callEngine ?: return
-        audio.startCallAudio(eng.snapshot.value.activeProfile) { cid, bytes -> scope.launch { eng.sendAudioFrame(cid, bytes) } }
         scope.launch { eng.answerIncomingCall() }
     }
 

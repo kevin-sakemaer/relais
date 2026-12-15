@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.4",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Crystal-Clear Desktop Call Audio, Call Ringing & Preserved Drafts",
+                fr = "Audio d’appel Bureau clair, sonnerie entrante & conservation du brouillon",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Fixed garbled and choppy Desktop voice call audio by decoding complete RFC 6716 Opus packets (preserving TOC headers for 20 ms and 60 ms multi-frame packets), decoupling speaker playback onto a dedicated buffered queue, repacking outbound 60 ms LXST frames, applying live profile switches, and serializing outbound audio transmission.",
+                    fr = "Correction du son haché et incompréhensible lors des appels vocaux sur Bureau : décodage direct des paquets Opus RFC 6716 complets (avec en-tête TOC pour 20 ms et 60 ms), file de lecture audio dédiée non bloquante, regroupement sortant 60 ms LXST, prise en compte des changements de profil en direct et envoi ordonné.",
+                ),
+                SharedLocalizedText(
+                    en = "Added an incoming voice call ringtone, critical OS notification, and window attention request on Desktop, and preserved in-progress message drafts and reply targets across call screens on Desktop and Tablet.",
+                    fr = "Ajout d’une sonnerie d’appel entrant, d’une notification système prioritaire et d’une demande d’attention fenêtre sur Bureau, et conservation du texte saisi et de la réponse en cours lorsqu’un appel s’affiche sur Bureau et Tablette.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.3",
             date = "2026-12-15",
             title = SharedLocalizedText(
