@@ -3,8 +3,12 @@ package fr.sakemaer.relais.desktop.platform
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import java.awt.SystemTray
 import java.awt.Toolkit
+import java.awt.TrayIcon
 import java.awt.datatransfer.StringSelection
+import java.awt.image.BufferedImage
 import java.io.File
 import java.net.URI
 import javax.swing.JFileChooser
@@ -13,6 +17,7 @@ import javax.swing.SwingUtilities
 class DesktopPlatformActions(
     private val dirs: DesktopAppDirs,
     private val notificationsEnabled: Boolean = System.getProperty("relais.disableOsNotifications") != "true",
+    private val notificationDispatcher: ((title: String, body: String, critical: Boolean, syncKey: String) -> Unit)? = null,
 ) {
     fun copyToClipboard(text: String) {
         runCatching {
@@ -101,23 +106,31 @@ class DesktopPlatformActions(
         }
     }
 
-    fun notifyMessage(title: String, body: String) {
+    private var trayIcon: TrayIcon? = null
+
+    fun notifyMessage(title: String, body: String, convKey: String = "") {
         if (!notificationsEnabled) return
-        dispatchOsNotification(title = title, body = body, critical = false)
+        val cleanTitle = title.trim().ifBlank { "Relais" }
+        val compact = body.replace('\r', ' ').replace('\n', ' ').trim().take(140)
+        notificationDispatcher?.invoke(cleanTitle, compact, false, convKey)
+            ?: dispatchOsNotification(title = cleanTitle, body = compact, critical = false, syncKey = convKey)
     }
 
     fun notifyIncomingCall(callerLabel: String) {
         if (!notificationsEnabled) return
         val cleanCaller = callerLabel.trim().ifBlank { "Relais" }
-        dispatchOsNotification(title = "Relais", body = "$cleanCaller — Incoming voice call", critical = true)
+        val body = "$cleanCaller — Incoming voice call"
+        notificationDispatcher?.invoke("Relais", body, true, "call")
+            ?: dispatchOsNotification(title = "Relais", body = body, critical = true, syncKey = "call")
     }
 
-    private fun dispatchOsNotification(title: String, body: String, critical: Boolean) {
+    private fun dispatchOsNotification(title: String, body: String, critical: Boolean, syncKey: String) {
         runCatching {
             when (dirs.os) {
                 DesktopOsKind.LINUX -> {
                     val cmd = mutableListOf("notify-send", "-a", "Relais")
                     if (critical) cmd += listOf("-u", "critical")
+                    if (syncKey.isNotBlank()) cmd += listOf("-h", "string:x-canonical-private-synchronous:relais-${syncKey.lowercase().hashCode()}")
                     cmd += "--"
                     cmd += title
                     cmd += body
@@ -135,7 +148,18 @@ class DesktopPlatformActions(
                         .redirectError(ProcessBuilder.Redirect.DISCARD)
                         .start()
                 }
-                DesktopOsKind.WINDOWS -> Unit
+                DesktopOsKind.WINDOWS -> {
+                    if (!GraphicsEnvironment.isHeadless() && SystemTray.isSupported()) {
+                        val icon = trayIcon ?: run {
+                            val img = BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB)
+                            TrayIcon(img, "Relais").also { ti ->
+                                SystemTray.getSystemTray().add(ti)
+                                trayIcon = ti
+                            }
+                        }
+                        icon.displayMessage(title, body, if (critical) TrayIcon.MessageType.WARNING else TrayIcon.MessageType.INFO)
+                    }
+                }
             }
         }
     }

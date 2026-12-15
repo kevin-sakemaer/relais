@@ -28,6 +28,11 @@ class DesktopMessagesDao(
     fun upsertMessage(msg: SharedMessage, readAtMs: Long = if (msg.outgoing) msg.timestampMs else 0L) = db.withDb { conn ->
         val peerRead = if (msg.conversationId == SharedConstants.SELF_NOTE_ID && msg.outgoing && msg.peerReadAtMs <= 0L) msg.timestampMs else msg.peerReadAtMs
         val state = if (msg.conversationId == SharedConstants.SELF_NOTE_ID && msg.outgoing) SharedDeliveryState.DELIVERED else msg.deliveryState
+        val existingReadAt = conn.prepareStatement("SELECT read_at_ms FROM messages WHERE message_hash = ? LIMIT 1").use { q ->
+            q.setString(1, msg.messageHash)
+            q.executeQuery().use { rs -> if (rs.next()) rs.getLong(1) else 0L }
+        }
+        val effectiveReadAt = maxOf(existingReadAt, readAtMs)
         conn.prepareStatement(
             """
             INSERT OR REPLACE INTO messages(
@@ -54,10 +59,51 @@ class DesktopMessagesDao(
             ps.setString(15, msg.replyToHash)
             ps.setString(16, vault.encryptString(msg.replyQuote))
             ps.setLong(17, msg.timestampMs)
-            ps.setLong(18, readAtMs)
+            ps.setLong(18, effectiveReadAt)
             ps.setLong(19, msg.deliveredAtMs)
             ps.setLong(20, peerRead)
             ps.executeUpdate()
+        }
+    }
+
+    fun hasMessage(messageHash: String): Boolean = db.withDb { conn ->
+        val clean = messageHash.trim()
+        if (clean.isEmpty()) return@withDb false
+        conn.prepareStatement("SELECT 1 FROM messages WHERE message_hash = ? LIMIT 1").use { ps ->
+            ps.setString(1, clean)
+            ps.executeQuery().use { rs -> rs.next() }
+        }
+    }
+
+    fun isMuted(convId: String): Boolean = db.withDb { conn ->
+        val clean = convId.trim().lowercase()
+        if (clean.isEmpty()) return@withDb false
+        conn.prepareStatement("SELECT muted FROM conversation_prefs WHERE conversation_id = ? LIMIT 1").use { ps ->
+            ps.setString(1, clean)
+            ps.executeQuery().use { rs -> rs.next() && rs.getInt(1) != 0 }
+        }
+    }
+
+    fun hasKnownTransientId(tidHex: String): Boolean = db.withDb { conn ->
+        val clean = tidHex.trim().lowercase()
+        if (clean.isEmpty()) return@withDb false
+        conn.prepareStatement("SELECT 1 FROM known_transient_ids WHERE transient_id = ? LIMIT 1").use { ps ->
+            ps.setString(1, clean)
+            ps.executeQuery().use { rs -> rs.next() }
+        }
+    }
+
+    fun recordKnownTransientId(tidHex: String, seenAtMs: Long = System.currentTimeMillis()) = db.withDb { conn ->
+        val clean = tidHex.trim().lowercase()
+        if (clean.isEmpty()) return@withDb
+        conn.prepareStatement("INSERT OR REPLACE INTO known_transient_ids(transient_id, seen_at_ms) VALUES(?,?)").use { ps ->
+            ps.setString(1, clean); ps.setLong(2, seenAtMs); ps.executeUpdate()
+        }
+    }
+
+    fun pruneKnownTransientIds(cutoffMs: Long): Int = db.withDb { conn ->
+        conn.prepareStatement("DELETE FROM known_transient_ids WHERE seen_at_ms < ?").use { ps ->
+            ps.setLong(1, cutoffMs); ps.executeUpdate()
         }
     }
 
@@ -148,15 +194,26 @@ class DesktopMessagesDao(
         conn.prepareStatement("DELETE FROM conversation_prefs WHERE conversation_id = ?").use { it.setString(1, clean); it.executeUpdate() }
     }
 
-    fun toggleReaction(targetHash: String, convId: String, senderHash: String, emoji: String, remove: Boolean) = db.withDb { conn ->
+    fun toggleReaction(targetHash: String, convId: String, senderHash: String, emoji: String, remove: Boolean): Boolean = db.withDb { conn ->
+        val resolved = resolveLocalMessageHash(targetHash)
+        if (resolved.isEmpty()) return@withDb false
+        val cleanSender = senderHash.lowercase()
         if (remove) {
             conn.prepareStatement("DELETE FROM message_reactions WHERE target_hash = ? AND sender_hash = ? AND emoji = ?").use { ps ->
-                ps.setString(1, targetHash); ps.setString(2, senderHash.lowercase()); ps.setString(3, emoji); ps.executeUpdate()
+                ps.setString(1, resolved); ps.setString(2, cleanSender); ps.setString(3, emoji); ps.executeUpdate() > 0
             }
         } else {
+            val targetExists = conn.prepareStatement("SELECT 1 FROM messages WHERE message_hash = ? LIMIT 1").use { ps ->
+                ps.setString(1, resolved); ps.executeQuery().use { rs -> rs.next() }
+            }
+            if (!targetExists) return@withDb false
+            val alreadyExists = conn.prepareStatement("SELECT 1 FROM message_reactions WHERE target_hash = ? AND sender_hash = ? AND emoji = ? LIMIT 1").use { ps ->
+                ps.setString(1, resolved); ps.setString(2, cleanSender); ps.setString(3, emoji); ps.executeQuery().use { rs -> rs.next() }
+            }
+            if (alreadyExists) return@withDb false
             conn.prepareStatement("INSERT OR REPLACE INTO message_reactions(target_hash, conversation_id, sender_hash, emoji, timestamp_ms) VALUES(?,?,?,?,?)").use { ps ->
-                ps.setString(1, targetHash); ps.setString(2, convId.lowercase()); ps.setString(3, senderHash.lowercase()); ps.setString(4, emoji); ps.setLong(5, System.currentTimeMillis())
-                ps.executeUpdate()
+                ps.setString(1, resolved); ps.setString(2, convId.lowercase()); ps.setString(3, cleanSender); ps.setString(4, emoji); ps.setLong(5, System.currentTimeMillis())
+                ps.executeUpdate() > 0
             }
         }
     }

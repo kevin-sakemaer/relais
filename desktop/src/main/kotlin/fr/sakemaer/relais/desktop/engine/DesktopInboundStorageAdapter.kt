@@ -58,16 +58,28 @@ class DesktopInboundStorageAdapter(
         return verdict to isMember
     }
 
+    override fun upsertGroupInviteIfNew(
+        groupIdHex: String,
+        groupName: String,
+        invitedByHash: String,
+        members: List<LxmfGroupCodec.GroupMemberDescriptor>,
+    ): Boolean {
+        val existing = contactsDao.getGroup(groupIdHex)
+        val targetState = if (existing?.membershipState == "ACTIVE") "ACTIVE" else "PENDING_INVITE"
+        contactsDao.upsertGroup(groupIdHex, groupName.ifBlank { existing?.name ?: "Group" }, targetState, invitedByHash)
+        members.forEach { m ->
+            contactsDao.addGroupMember(groupIdHex, m.destHashHex, m.displayName, m.publicKeyHex.orEmpty())
+        }
+        return existing == null
+    }
+
     override fun upsertGroupInvite(
         groupIdHex: String,
         groupName: String,
         invitedByHash: String,
         members: List<LxmfGroupCodec.GroupMemberDescriptor>,
     ) {
-        contactsDao.upsertGroup(groupIdHex, groupName.ifBlank { "Group" }, "PENDING_INVITE", invitedByHash)
-        members.forEach { m ->
-            contactsDao.addGroupMember(groupIdHex, m.destHashHex, m.displayName, m.publicKeyHex.orEmpty())
-        }
+        upsertGroupInviteIfNew(groupIdHex, groupName, invitedByHash, members)
     }
 
     override fun applyGroupMutation(envelope: LxmfGroupCodec.GroupEnvelope, senderDestHash: String) {
@@ -91,6 +103,14 @@ class DesktopInboundStorageAdapter(
         }
     }
 
+    override fun storeInboundReactionIfNew(
+        targetHash: String,
+        conversationId: String,
+        senderHash: String,
+        emoji: String,
+        tsMs: Long,
+    ): Boolean = messagesDao.toggleReaction(targetHash, conversationId, senderHash, emoji, remove = false)
+
     override fun storeInboundReaction(
         targetHash: String,
         conversationId: String,
@@ -103,6 +123,14 @@ class DesktopInboundStorageAdapter(
 
     override fun removeInboundReaction(targetHash: String, conversationId: String, senderHash: String, emoji: String) {
         messagesDao.toggleReaction(targetHash, conversationId, senderHash, emoji, remove = true)
+    }
+
+    override fun hasStoredMessage(messageHash: String): Boolean = messagesDao.hasMessage(messageHash)
+
+    override fun storeInboundMessageIfNew(msg: InboundMessageToPersist): Boolean {
+        if (messagesDao.hasMessage(msg.messageHash)) return false
+        storeInboundMessage(msg)
+        return true
     }
 
     override fun storeInboundMessage(msg: InboundMessageToPersist) {

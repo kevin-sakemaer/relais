@@ -66,6 +66,20 @@ class RelaisInboundStorageAdapter(
         return verdict to isMember
     }
 
+    override fun hasStoredMessage(messageHash: String): Boolean =
+        messagesDao.getMessage(messageHash) != null
+
+    override fun upsertGroupInviteIfNew(
+        groupIdHex: String,
+        groupName: String,
+        invitedByHash: String,
+        members: List<LxmfGroupCodec.GroupMemberDescriptor>,
+    ): Boolean {
+        val existed = contactsDao.getGroup(groupIdHex) != null
+        upsertGroupInvite(groupIdHex, groupName, invitedByHash, members)
+        return !existed
+    }
+
     override fun upsertGroupInvite(
         groupIdHex: String,
         groupName: String,
@@ -120,6 +134,22 @@ class RelaisInboundStorageAdapter(
         }
     }
 
+    override fun storeInboundReactionIfNew(
+        targetHash: String,
+        conversationId: String,
+        senderHash: String,
+        emoji: String,
+        tsMs: Long,
+    ): Boolean {
+        val resolved = messagesDao.resolveLocalMessageHash(targetHash)
+        if (resolved.isBlank() || messagesDao.getMessage(resolved) == null) return false
+        val already = messagesDao.listReactionsForConversation(conversationId)[resolved].orEmpty()
+            .any { it.senderHash.equals(senderHash, ignoreCase = true) && it.emoji == emoji }
+        if (already) return false
+        messagesDao.upsertReaction(resolved, conversationId, senderHash, emoji, tsMs)
+        return true
+    }
+
     override fun storeInboundReaction(
         targetHash: String,
         conversationId: String,
@@ -127,7 +157,7 @@ class RelaisInboundStorageAdapter(
         emoji: String,
         tsMs: Long,
     ) {
-        messagesDao.upsertReaction(targetHash, conversationId, senderHash, emoji, tsMs)
+        storeInboundReactionIfNew(targetHash, conversationId, senderHash, emoji, tsMs)
     }
 
     override fun removeInboundReaction(
@@ -137,6 +167,12 @@ class RelaisInboundStorageAdapter(
         emoji: String,
     ) {
         messagesDao.deleteReaction(targetHash, senderHash, emoji)
+    }
+
+    override fun storeInboundMessageIfNew(msg: InboundMessageToPersist): Boolean {
+        if (messagesDao.getMessage(msg.messageHash) != null) return false
+        storeInboundMessage(msg)
+        return true
     }
 
     override fun storeInboundMessage(msg: InboundMessageToPersist) {

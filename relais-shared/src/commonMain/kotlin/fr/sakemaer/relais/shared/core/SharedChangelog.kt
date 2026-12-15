@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.5",
+            date = "2026-12-15",
+            title = SharedLocalizedText(
+                en = "Accurate Desktop Notifications & Propagation Deduplication",
+                fr = "Notifications Bureau fiables & déduplication de propagation",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Eliminated duplicate, phantom, and multi-day-old Desktop message notifications by checking inbound storage, reaction targets, and group state atomically before emitting alerts, capping Desktop popups to messages within the last 15 minutes, preserving read_at_ms across duplicate inserts, and gating read-marking and popups strictly on Desktop window focus.",
+                    fr = "Suppression des notifications Bureau en double, fantômes ou vieilles de plusieurs jours : vérification atomique du stockage et des cibles de réactions avant alerte, plafonnement des popups Bureau aux messages de moins de 15 minutes, préservation du statut lu lors des doublons et contrôle strict par le focus de fenêtre.",
+                ),
+                SharedLocalizedText(
+                    en = "Added persistent known_transient_ids deduplication on Desktop and MDU-safe batched LXMF /get propagation acknowledgment and purge so relayed messages are acknowledged once and not re-fetched or re-notified.",
+                    fr = "Ajout de la déduplication persistante known_transient_ids sur Bureau et d’un acquittement/purge LXMF /get par lots compatibles MDU pour éviter de re-télécharger ou re-notifier les messages propagés.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.4",
             date = "2026-12-15",
             title = SharedLocalizedText(

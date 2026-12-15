@@ -55,8 +55,31 @@ class LxmfRouter(
     @Volatile var propagationNodeDestHash: ByteArray? = null
     @Volatile var backupPropagationNodesProvider: (() -> List<ByteArray>)? = null
     @Volatile var onPropagationDeliveryResult: ((destHash: ByteArray, success: Boolean) -> Unit)? = null
+    @Volatile var isKnownTransientId: ((String) -> Boolean)? = null
+    @Volatile var onTransientIdDelivered: ((String) -> Unit)? = null
     @Volatile private var lastLocalPathReplyMs: Long = 0L
     private val lastPeerActivityMs = ConcurrentHashMap<String, Long>()
+    private val deliveredLock = Any()
+    private val locallyDeliveredHashes = LinkedHashSet<String>()
+
+    fun hasDeliveredId(hashHex: String): Boolean {
+        val clean = hashHex.trim().lowercase()
+        if (clean.isEmpty()) return false
+        val local = synchronized(deliveredLock) { locallyDeliveredHashes.contains(clean) }
+        return local || (isKnownTransientId?.invoke(clean) == true)
+    }
+
+    fun markDeliveredId(hashHex: String) {
+        val clean = hashHex.trim().lowercase()
+        if (clean.isEmpty()) return
+        synchronized(deliveredLock) {
+            if (locallyDeliveredHashes.size >= 4096) {
+                locallyDeliveredHashes.iterator().let { if (it.hasNext()) { it.next(); it.remove() } }
+            }
+            locallyDeliveredHashes.add(clean)
+        }
+        onTransientIdDelivered?.invoke(clean)
+    }
 
     private fun log(msg: String) { onLog?.invoke(msg) }
 
@@ -307,6 +330,19 @@ class LxmfRouter(
         }
     }
 
+    private fun deliverInboundIfNew(msg: LxmfMessage, sourceTag: String): Boolean {
+        val tid = msg.messageHashHex.lowercase()
+        if (hasDeliveredId(tid)) {
+            log("RX $sourceTag duplicate msg=${tid.take(8)} ignored")
+            return false
+        }
+        markDeliveredId(tid)
+        log("RX $sourceTag msg=${tid.take(8)} src=${msg.sourceHex.lowercase().take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
+        lastPeerActivityMs[msg.sourceHex.lowercase()] = System.currentTimeMillis()
+        _inboundMessages.tryEmit(msg)
+        return true
+    }
+
     internal suspend fun handleSinglePacketData(packet: RnsPacket, interfaceId: String? = null) {
         val plain = identity.decrypt(packet.data)
         if (plain == null) {
@@ -322,43 +358,31 @@ class LxmfRouter(
             log("Opportunistic unpack failed (${plain.size}B) via ${interfaceId ?: "?"}")
             return
         }
-        log("RX opportunistic msg=${decoded.messageHashHex.take(8)} src=${decoded.sourceHex.take(8)} sigOk=${decoded.signatureValid} fields=${decoded.fields.keys}")
-
-        // Send canonical RNS ProofDestination packet receipt proof back to sender
+        // Send canonical RNS ProofDestination packet receipt proof back to sender before dedup check
         LxmfOpportunisticSender.sendPacketProof(transport, identity, packet, interfaceId)
-        lastPeerActivityMs[decoded.sourceHex.lowercase()] = System.currentTimeMillis()
-        _inboundMessages.tryEmit(decoded)
+        deliverInboundIfNew(decoded, "opportunistic")
     }
 
     private suspend fun handleIncomingLink(requestPacket: RnsPacket, interfaceId: String) {
         RnsLink.acceptInbound(transport, requestPacket, identity, interfaceId) { link ->
             val resourceReceiver = RnsResourceReceiver(link) { _, data ->
                 val msg = LxmfCodec.unpackDirect(data) { src -> transport.pathTable.recallIdentity(src) }
-                if (msg != null) {
-                    log("RX resource msg=${msg.messageHashHex.take(8)} src=${msg.sourceHex.take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
-                    lastPeerActivityMs[msg.sourceHex.lowercase()] = System.currentTimeMillis()
-                    _inboundMessages.tryEmit(msg)
-                } else {
-                    log("RX resource unpackDirect returned null (${data.size}B)")
-                }
+                if (msg != null) deliverInboundIfNew(msg, "resource")
+                else log("RX resource unpackDirect returned null (${data.size}B)")
             }.apply { onLog = { log(it) } }
             val prevClosed = link.onClosed
             link.onClosed = { resourceReceiver.cancel(); prevClosed?.invoke() }
             link.onPacketWithRaw = { packet, plaintext ->
                 runCatching { link.provePacket(packet) }
-                val msg = LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }
-                if (msg != null) {
-                    log("RX direct msg=${msg.messageHashHex.take(8)} src=${msg.sourceHex.lowercase().take(8)} sigOk=${msg.signatureValid} fields=${msg.fields.keys}")
-                    lastPeerActivityMs[msg.sourceHex.lowercase()] = System.currentTimeMillis()
-                    _inboundMessages.tryEmit(msg)
+                LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }?.let {
+                    deliverInboundIfNew(it, "direct")
                 }
             }
             link.onResourcePacket = { ctx, payload -> resourceReceiver.handlePacket(ctx, payload) }
         }
     }
 
-    internal fun emitUnpackedPropagatedMessage(lxmBytes: ByteArray) {
-        val msg = LxmfCodec.unpackDirect(lxmBytes) { src -> transport.pathTable.recallIdentity(src) } ?: return
-        _inboundMessages.tryEmit(msg)
-    }
+    internal fun emitUnpackedPropagatedMessage(lxmBytes: ByteArray): Boolean =
+        LxmfCodec.unpackDirect(lxmBytes) { src -> transport.pathTable.recallIdentity(src) }
+            ?.let { deliverInboundIfNew(it, "propagated") } == true
 }

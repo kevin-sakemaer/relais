@@ -158,12 +158,16 @@ class ProcessInboundLxmfUseCase(
             ?: srcHex.take(8)
 
         if (decision == InboundGroupDecision.CREATE_OR_UPDATE_INVITE) {
-            storage.upsertGroupInvite(env.groupIdHex, env.groupName, srcHex, env.members)
-            return InboundNotificationEvent(
-                conversationId = env.groupIdHex,
-                title = env.groupName.ifBlank { "Group" },
-                preview = senderName,
-            )
+            val isNewInvite = storage.upsertGroupInviteIfNew(env.groupIdHex, env.groupName, srcHex, env.members)
+            return if (isNewInvite) {
+                InboundNotificationEvent(
+                    conversationId = env.groupIdHex,
+                    title = env.groupName.ifBlank { "Group" },
+                    preview = senderName,
+                    messageHash = msgId,
+                    timestampMs = tsMs,
+                )
+            } else null
         }
 
         if (env.action != LxmfGroupCodec.GroupAction.MESSAGE) {
@@ -205,18 +209,19 @@ class ProcessInboundLxmfUseCase(
         val hasAttachments = decodedAtt.image != null || decodedAtt.audio != null || decodedAtt.files.isNotEmpty()
 
         if (decodedReaction != null) {
+            var reactionInserted = false
             if (!maskMedia) {
                 if (decodedReaction.isRemoval) {
                     storage.removeInboundReaction(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji)
                 } else {
-                    storage.storeInboundReaction(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji, tsMs)
+                    reactionInserted = storage.storeInboundReactionIfNew(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji, tsMs)
                 }
             }
             val isPureReaction = (msg.content.isBlank() || msg.content.trim() == decodedReaction.emoji) &&
                 !hasAttachments && decodedCard == null && ownTelemetry.isEmpty()
             if (isPureReaction) {
-                return if (!maskMedia && !decodedReaction.isRemoval) {
-                    InboundNotificationEvent(conversationId, notificationTitle, decodedReaction.emoji)
+                return if (!maskMedia && !decodedReaction.isRemoval && reactionInserted) {
+                    InboundNotificationEvent(conversationId, notificationTitle, decodedReaction.emoji, msgId, tsMs)
                 } else null
             }
         }
@@ -226,7 +231,7 @@ class ProcessInboundLxmfUseCase(
             val meta = """{"dest":"${decodedCard.destHashHex}","name":"${InboundTelemetrySerializer.escapeJson(decodedCard.displayName)}","pk":"${decodedCard.publicKeyHex.orEmpty()}","note":"${InboundTelemetrySerializer.escapeJson(decodedCard.introNote)}"}"""
             val bodyText = decodedCard.introNote.ifBlank { decodedCard.displayName }
             storage.clearInboundTyping(conversationId, senderDestHash)
-            storage.storeInboundMessage(
+            val storedNew = storage.storeInboundMessageIfNew(
                 InboundMessageToPersist(
                     messageHash = msgId,
                     conversationId = conversationId,
@@ -242,7 +247,7 @@ class ProcessInboundLxmfUseCase(
                     maskMediaForRequest = maskMedia,
                 ),
             )
-            return InboundNotificationEvent(conversationId, notificationTitle, decodedCard.displayName)
+            return if (storedNew) InboundNotificationEvent(conversationId, notificationTitle, decodedCard.displayName, msgId, tsMs) else null
         }
 
         if (ownTelemetry.isNotEmpty()) {
@@ -273,7 +278,7 @@ class ProcessInboundLxmfUseCase(
                     val primaryFixTsMs = InboundTelemetrySerializer.resolveFixTsMs(primary, tsMs)
                     val primaryMeta = InboundTelemetrySerializer.buildMetaJson(primary, isLive = isLegacyLiveLiteral)
                     storage.clearInboundTyping(conversationId, senderDestHash)
-                    storage.storeInboundMessage(
+                    val storedNew = storage.storeInboundMessageIfNew(
                         InboundMessageToPersist(
                             messageHash = msgId,
                             conversationId = conversationId,
@@ -289,7 +294,9 @@ class ProcessInboundLxmfUseCase(
                             maskMediaForRequest = maskMedia,
                         ),
                     )
-                    return InboundNotificationEvent(conversationId, notificationTitle, "📍 ${msg.content.ifBlank { "Location" }}")
+                    return if (storedNew) {
+                        InboundNotificationEvent(conversationId, notificationTitle, "📍 ${msg.content.ifBlank { "Location" }}", msgId, tsMs)
+                    } else null
                 }
             }
         }
@@ -308,7 +315,7 @@ class ProcessInboundLxmfUseCase(
         if (effectiveBody.isBlank() && attData == null) return null
 
         storage.clearInboundTyping(conversationId, senderDestHash)
-        storage.storeInboundMessage(
+        val storedNew = storage.storeInboundMessageIfNew(
             InboundMessageToPersist(
                 messageHash = msgId,
                 conversationId = conversationId,
@@ -325,7 +332,7 @@ class ProcessInboundLxmfUseCase(
             ),
         )
         val preview = effectiveBody.ifBlank { attData?.fileName ?: kind }
-        return InboundNotificationEvent(conversationId, notificationTitle, preview)
+        return if (storedNew) InboundNotificationEvent(conversationId, notificationTitle, preview, msgId, tsMs) else null
     }
 
     private fun isPureTypingSignal(
