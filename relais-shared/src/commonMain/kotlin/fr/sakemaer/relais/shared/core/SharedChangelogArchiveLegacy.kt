@@ -2,6 +2,38 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.22",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Unified Contact Telemetry & Non-GPS Sensors",
+            fr = "Télémétrie complète et capteurs sans GPS",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Accepted non-GPS LXMF telemetry packets (battery-only laptops/servers, CPU, RAM, storage, temperature, humidity, pressure, light, and radio RSSI/SNR).",
+                fr = "Prise en charge de la télémétrie LXMF sans GPS (batterie seule pour ordinateurs/serveurs, CPU, RAM, stockage, température, humidité, pression, luminosité et signal radio RSSI/SNR).",
+            ),
+            SharedLocalizedText(
+                en = "Replaced the location action on Contact Details with a dedicated Telemetry screen, adding a vertical details menu in the map toolbar when extra sensor telemetry is present.",
+                fr = "Remplacement du bouton position sur la fiche contact par un écran Télémétrie unifié, avec un menu détails vertical sur la carte lorsque d’autres capteurs sont disponibles.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.21",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Reliable Incoming & Missed Call History",
+            fr = "Correction de l’historique des appels reçus",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed missing incoming, declined, missed, and busy call records when hanging up or resetting call state immediately, and recorded accurate talk duration.",
+                fr = "Correction des appels entrants, refusés, manqués ou occupés qui n’apparaissaient pas dans l’historique lors d’un raccrochage rapide, avec calcul exact de la durée d’appel.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.20",
         date = "2026-12-12",
         title = SharedLocalizedText(
@@ -337,60 +369,4 @@ internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = li
             ),
         ),
     ),
-    SharedChangelogEntry(
-        version = "0.2.0",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Fast Delivery, Media & Rich Chat",
-            fr = "Livraison rapide, Médias & Chat enrichi",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Enabled TCP keepalive and idle read timeout, plus forced TCP reconnect on Wi-Fi/cellular switches to eliminate half-open sockets.",
-                fr = "Activation du keepalive TCP, d’un timeout d’inactivité et de la reconnexion forcée sur bascule Wi-Fi/4G pour éviter les sockets bloquées.",
-            ),
-            SharedLocalizedText(
-                en = "Added periodic Propagation Node sync (30s foreground, 2 min background), 15-min re-announces, backup relay fallback, and 2-min max queue backoff.",
-                fr = "Synchro périodique du nœud Propagation (30 s au premier plan, 2 min en arrière-plan), ré-annonces toutes les 15 min, relais de secours et backoff plafonné à 2 min.",
-            ),
-            SharedLocalizedText(
-                en = "Made links in chat messages clickable to open in the external browser.",
-                fr = "Liens cliquables dans les messages pour ouverture directe dans le navigateur externe.",
-            ),
-            SharedLocalizedText(
-                en = "Displayed chat images as compact thumbnails opening the zoomable in-app viewer instead of external apps.",
-                fr = "Affichage des images en miniatures dans le chat avec ouverture en grand dans la visionneuse zoomable intégrée.",
-            ),
-            SharedLocalizedText(
-                en = "Classified photos sent as files under the Photos tab in Shared Media and tightened reaction pills onto bubbles.",
-                fr = "Classement des photos envoyées comme fichiers dans l’onglet Photos des médias partagés et rapprochement des réactions sur les bulles.",
-            ),
-            SharedLocalizedText(
-                en = "Updated the Relais app icon.",
-                fr = "Nouvelle icône d’application Relais.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.1.0",
-        date = "2026-12-01",
-        title = SharedLocalizedText(
-            en = "Initial Relais Release",
-            fr = "Version initiale de Relais",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "End-to-end encrypted Reticulum/LXMF messaging, LXST voice calls, and Opus voice notes.",
-                fr = "Messagerie chiffrée de bout en bout Reticulum/LXMF, appels vocaux LXST et notes vocales Opus.",
-            ),
-            SharedLocalizedText(
-                en = "Live location sharing, offline maps, LAN/TCP/BLE/LoRa RNode interfaces, and NomadNet browser.",
-                fr = "Partage de position en direct, cartes hors ligne, interfaces LAN/TCP/BLE/LoRa RNode et navigateur NomadNet.",
-            ),
-            SharedLocalizedText(
-                en = "Guided permission onboarding, encrypted backups, and default-closed privacy controls.",
-                fr = "Onboarding guidé des permissions, sauvegardes chiffrées et confidentialité fermée par défaut.",
-            ),
-        ),
-    ),
-)
+) + earlyLegacySharedChangelogReleases

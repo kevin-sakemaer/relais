@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.media.domain.MediaThumbnailAspectPolicy
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
@@ -55,6 +56,7 @@ internal fun SharedMessageBodyContent(
     isPlayingVoice: Boolean,
     imageLoader: (String) -> ImageBitmap?,
     videoThumbLoader: ((String) -> ImageBitmap?)? = null,
+    cachedVideoThumbLoader: ((String) -> ImageBitmap?)? = null,
     onToggleVoicePlay: () -> Unit,
     onOpenImage: () -> Unit,
     onOpenAttachment: () -> Unit,
@@ -66,26 +68,38 @@ internal fun SharedMessageBodyContent(
 ) {
     when (message.kind) {
         SharedMessageKind.IMAGE -> {
+            val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
             val bmp = remember(message.attachmentPath) {
                 if (message.attachmentPath.isNotBlank()) imageLoader(message.attachmentPath) else null
             }
-            if (bmp != null) {
+            if (bmp != null || previewMeta.hasValidDimensions) {
                 val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
-                    intrinsicWidth = bmp.width,
-                    intrinsicHeight = bmp.height,
+                    intrinsicWidth = previewMeta.width.takeIf { it > 0 } ?: (bmp?.width ?: 0),
+                    intrinsicHeight = previewMeta.height.takeIf { it > 0 } ?: (bmp?.height ?: 0),
                     maxWidthDp = 320f,
                     maxHeightDp = 360f,
                 )
-                Image(
-                    bitmap = bmp,
-                    contentDescription = message.attachmentName,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .handCursor()
-                        .clickable(onClick = onOpenImage),
-                )
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = message.attachmentName,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .handCursor()
+                            .clickable(onClick = onOpenImage),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                            .handCursor()
+                            .clickable(onClick = onOpenImage),
+                    )
+                }
             }
             if (message.body.isNotBlank()) SharedLinkifiedMessageText(
                 text = message.body,
@@ -114,16 +128,25 @@ internal fun SharedMessageBodyContent(
             }
         }
         SharedMessageKind.VIDEO -> {
-            val videoThumb by produceState<ImageBitmap?>(null, message.attachmentPath, videoThumbLoader) {
-                value = if (videoThumbLoader != null && message.attachmentPath.isNotBlank()) {
-                    withContext(Dispatchers.IO) { videoThumbLoader(message.attachmentPath) }
+            val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
+            val cachedThumb = remember(message.attachmentPath) {
+                if (cachedVideoThumbLoader != null && message.attachmentPath.isNotBlank()) {
+                    cachedVideoThumbLoader(message.attachmentPath)
                 } else null
             }
-            val thumbBmp = videoThumb
-            if (thumbBmp != null) {
+            val thumbState by produceState((cachedThumb != null) to cachedThumb, message.attachmentPath, videoThumbLoader) {
+                if (value.second == null) {
+                    val loadedBmp = if (videoThumbLoader != null && message.attachmentPath.isNotBlank()) {
+                        withContext(Dispatchers.IO) { videoThumbLoader(message.attachmentPath) }
+                    } else null
+                    value = true to loadedBmp
+                }
+            }
+            val (thumbLoaded, thumbBmp) = thumbState
+            if (thumbBmp != null || previewMeta.hasValidDimensions || (!thumbLoaded && videoThumbLoader != null && message.attachmentPath.isNotBlank())) {
                 val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
-                    intrinsicWidth = thumbBmp.width,
-                    intrinsicHeight = thumbBmp.height,
+                    intrinsicWidth = previewMeta.width.takeIf { it > 0 } ?: (thumbBmp?.width ?: 0),
+                    intrinsicHeight = previewMeta.height.takeIf { it > 0 } ?: (thumbBmp?.height ?: 0),
                     maxWidthDp = 320f,
                     maxHeightDp = 360f,
                 )
@@ -136,12 +159,14 @@ internal fun SharedMessageBodyContent(
                         .clickable(onClick = onOpenAttachment),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        bitmap = thumbBmp,
-                        contentDescription = message.attachmentName.ifBlank { tr("bubble_video") },
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.matchParentSize(),
-                    )
+                    if (thumbBmp != null) {
+                        Image(
+                            bitmap = thumbBmp,
+                            contentDescription = message.attachmentName.ifBlank { tr("bubble_video") },
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                     Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.6f), modifier = Modifier.size(44.dp)) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.padding(10.dp))
                     }

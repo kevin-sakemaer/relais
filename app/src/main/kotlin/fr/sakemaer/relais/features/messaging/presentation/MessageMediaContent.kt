@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.media.domain.MediaThumbnailAspectPolicy
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
 import fr.sakemaer.relais.features.media.presentation.MediaThumbnailCache
@@ -91,6 +92,7 @@ fun MessageMediaContent(
     } else when (message.messageKind) {
         MessageContentKind.VIDEO -> {
             val cachedThumb = remember(message.attachmentPath) { MediaThumbnailCache.getVideo(message.attachmentPath) }
+            val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
             val thumb by produceState(cachedThumb, message.attachmentPath, message.attachmentName) {
                 if (value == null && message.attachmentPath.isNotBlank()) {
                     val decoded = withContext(Dispatchers.IO) {
@@ -102,8 +104,8 @@ fun MessageMediaContent(
                 }
             }
             val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
-                intrinsicWidth = thumb?.width ?: 0,
-                intrinsicHeight = thumb?.height ?: 0,
+                intrinsicWidth = previewMeta.width.takeIf { it > 0 } ?: (thumb?.width ?: 0),
+                intrinsicHeight = previewMeta.height.takeIf { it > 0 } ?: (thumb?.height ?: 0),
             )
             Box(
                 modifier = Modifier
@@ -306,6 +308,7 @@ private fun ImageThumbnailContent(
     onLongPress: (MessageModel) -> Unit,
 ) {
     val cachedBmp = remember(message.attachmentPath) { MediaThumbnailCache.getImage(message.attachmentPath) }
+    val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
     val imageState by produceState((cachedBmp != null) to cachedBmp, message.attachmentPath) {
         if (value.second == null) {
             val decoded = withContext(Dispatchers.IO) {
@@ -319,8 +322,8 @@ private fun ImageThumbnailContent(
     val (loaded, bmp) = imageState
     if (bmp != null || !loaded) {
         val thumbBox = MediaThumbnailAspectPolicy.computeThumbnailSize(
-            intrinsicWidth = bmp?.width ?: 0,
-            intrinsicHeight = bmp?.height ?: 0,
+            intrinsicWidth = previewMeta.width.takeIf { it > 0 } ?: (bmp?.width ?: 0),
+            intrinsicHeight = previewMeta.height.takeIf { it > 0 } ?: (bmp?.height ?: 0),
         )
         Box(
             modifier = Modifier

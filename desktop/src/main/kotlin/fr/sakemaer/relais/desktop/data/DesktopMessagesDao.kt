@@ -168,12 +168,24 @@ class DesktopMessagesDao(
     }
 
     fun countSharedMedia(convId: String): Int = db.withDb { conn ->
-        val clean = convId.trim().lowercase()
-        conn.prepareStatement(
-            "SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND message_kind IN ('IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'LOCATION')",
-        ).use { ps ->
-            ps.setString(1, clean)
-            ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+        conn.prepareStatement("SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND message_kind IN ('IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'LOCATION')").use { ps ->
+            ps.setString(1, convId.trim().lowercase()); ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+        }
+    }
+
+    fun listVideosMissingPreview(limit: Int = 64): List<Triple<String, String, Long>> = db.withDb { conn ->
+        val out = ArrayList<Triple<String, String, Long>>()
+        conn.prepareStatement("SELECT message_hash, attachment_path, media_duration_ms FROM messages WHERE message_kind = 'VIDEO' AND attachment_path != '' AND (enc_metadata_json IS NULL OR enc_metadata_json = '') LIMIT ?").use { ps ->
+            ps.setInt(1, limit)
+            ps.executeQuery().use { rs -> while (rs.next()) out += Triple(rs.getString(1), rs.getString(2), rs.getLong(3)) }
+        }
+        out
+    }
+
+    fun updateMediaPreviewMetadata(messageHash: String, metadataJson: String, durationMs: Long) = db.withDb { conn ->
+        conn.prepareStatement("UPDATE messages SET enc_metadata_json = CASE WHEN ? <> '' THEN ? ELSE enc_metadata_json END, media_duration_ms = CASE WHEN media_duration_ms <= 0 AND ? > 0 THEN ? ELSE media_duration_ms END WHERE message_hash = ?").use { ps ->
+            val enc = vault.encryptString(metadataJson)
+            ps.setString(1, enc); ps.setString(2, enc); ps.setLong(3, durationMs); ps.setLong(4, durationMs); ps.setString(5, messageHash); ps.executeUpdate()
         }
     }
 

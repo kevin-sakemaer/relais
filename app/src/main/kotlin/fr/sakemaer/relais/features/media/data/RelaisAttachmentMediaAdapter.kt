@@ -20,10 +20,15 @@ class RelaisAttachmentMediaAdapter(
 
     override fun extractVideoThumbnailBytes(attachmentPath: String): ByteArray? {
         if (attachmentPath.isBlank()) return null
+        vault.attachments.readThumbnailBytes(attachmentPath)?.let { return it }
         val tmp = File.createTempFile("relais_vid_", ".mp4", context.cacheDir)
         return try {
             if (!vault.attachments.exportDecryptedToTempFile(attachmentPath, tmp)) return null
-            RelaisMediaHelper.extractVideoDurationAndThumb(tmp).second
+            val bytes = RelaisVideoPreviewExtractor.extractFromFile(tmp).thumbJpegBytes
+            if (bytes != null && bytes.isNotEmpty()) {
+                vault.attachments.storeThumbnailBytes(attachmentPath, bytes)
+            }
+            bytes
         } catch (_: Exception) {
             null
         } finally {

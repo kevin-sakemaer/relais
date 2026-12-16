@@ -155,7 +155,13 @@ class DesktopNodeEngine(
         transport = t; router = r; callEngine = c
         reloadInterfacesLocked()
         seedKnownContactsIntoPathTable(t)
-        scope.launch { runCatching { vault.migrateLegacyAttachments() } }
+        scope.launch {
+            runCatching { vault.migrateLegacyAttachments() }
+            val backfilled = runCatching {
+                fr.sakemaer.relais.desktop.platform.DesktopMediaPreviewExtractor.backfillMissingVideoPreviews(messagesDao, vault)
+            }.getOrDefault(0)
+            if (backfilled > 0) onStateUpdated?.invoke()
+        }
 
         announceJob?.cancel()
         announceJob = scope.launch {

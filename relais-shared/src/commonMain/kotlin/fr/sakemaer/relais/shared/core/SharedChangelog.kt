@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.15",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Precomputed Video Thumbnails & Glitch-Free Frame-0 Aspect Ratios",
+                fr = "Miniatures vidéo précalculées et ratios exacts dès la 1re frame",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Precomputed lightweight encrypted video thumbnails (<= 480px JPEG sidecars) and visual media dimensions at reception, send, forward, and one-time background backfill across Android and Desktop.",
+                    fr = "Précalcul de miniatures vidéo légères et chiffrées (sidecar JPEG <= 480 px) ainsi que des dimensions d’affichage à la réception, à l’envoi, au transfert et lors d’un backfill en arrière-plan sur Android et Bureau.",
+                ),
+                SharedLocalizedText(
+                    en = "Rendered conversation video and image bubbles at their exact final aspect ratio from the very first frame on Android and Desktop, eliminating layout/scroll jumps and avoiding full video decryption or ffmpeg spawning on scroll.",
+                    fr = "Affichage des bulles vidéo et photo dans la conversation directement au bon ratio dès le premier affichage sur Android et Bureau, supprimant le saut de mise en page et évitant de déchiffrer la vidéo ou de lancer ffmpeg au défilement.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.14",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -355,28 +373,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Pre-seeded relay public keys and refreshed sync immediately when changing Offline Relay settings.",
                     fr = "Pré-chargement de la clé publique du relais et synchronisation immédiate lors d’un changement de relais hors-ligne.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.10",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Desktop Route & Hop Header, Persistent Read Receipts & Single-Instance Lock",
-                fr = "Route et sauts sur Bureau, file d’accusés de lecture et verrou d’instance unique",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added the live transport type and hop count subtitle (Local, Internet, BLE, LoRa) under the contact name in Desktop conversations, with automatic Reticulum path lookup on open.",
-                    fr = "Ajout de l’indicateur de type de connexion et du nombre de sauts (Local, Internet, BLE, LoRa) sous le nom du contact sur Bureau, avec recherche de route automatique à l’ouverture.",
-                ),
-                SharedLocalizedText(
-                    en = "Added persistent read-receipt retry queuing and opportunistic-safe batching on Desktop (sharing ReadReceiptDeliveryPolicy with Android) so read receipts are never lost across offline periods or reconnects.",
-                    fr = "Ajout d’une file de réessai persistante et d’envois groupés sur Bureau (partageant ReadReceiptDeliveryPolicy avec Android) pour ne jamais perdre d’accusé de lecture lors d’une déconnexion ou d’un redémarrage.",
-                ),
-                SharedLocalizedText(
-                    en = "Added a Desktop single-instance file lock to prevent duplicate instances from competing over SQLite or LAN UDP sockets.",
-                    fr = "Ajout d’un verrou d’instance unique sur Bureau pour éviter que deux processus concurrents n’entrent en conflit sur la base SQLite ou les ports UDP LAN.",
                 ),
             ),
         ),

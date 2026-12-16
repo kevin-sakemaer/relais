@@ -3,6 +3,7 @@ package fr.sakemaer.relais.desktop.engine
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.platform.DesktopMediaAndTileHelper
+import fr.sakemaer.relais.desktop.platform.DesktopMediaPreviewExtractor
 import fr.sakemaer.relais.desktop.platform.DesktopVideoTranscoder
 import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
 import fr.sakemaer.relais.features.media.domain.MediaQualityMode
@@ -27,6 +28,10 @@ internal object DesktopMediaSendHelper {
         val sizeBytes: Long = bytes?.size?.toLong() ?: sourceFile?.length() ?: 0L,
         val fileName: String,
         val mimeType: String,
+        val durationMs: Long = 0L,
+        val width: Int = 0,
+        val height: Int = 0,
+        val thumbJpegBytes: ByteArray? = null,
     )
 
     sealed interface PrepareOutcome {
@@ -103,6 +108,7 @@ internal object DesktopMediaSendHelper {
                 if (tx.isTempFile) runCatching { tx.file.delete() }
                 return PrepareOutcome.Blocked("Insufficient free disk space")
             }
+            val preview = DesktopMediaPreviewExtractor.extractVideoPreview(tx.file, tempDir)
             return PrepareOutcome.Ready(
                 PreparedDesktopAttachment(
                     kind = SharedMessageKind.VIDEO,
@@ -111,6 +117,10 @@ internal object DesktopMediaSendHelper {
                     sizeBytes = outLen,
                     fileName = outName,
                     mimeType = LxmfAttachmentsCodec.guessMimeForFileName(outName),
+                    durationMs = preview.durationMs,
+                    width = preview.width,
+                    height = preview.height,
+                    thumbJpegBytes = preview.thumbJpegBytes,
                 ),
             )
         }
@@ -120,6 +130,7 @@ internal object DesktopMediaSendHelper {
             }
             val raw = runCatching { file.readBytes() }.getOrNull() ?: return null
             val (bytes, name) = media.prepareImageBytes(raw, file.name, profile.imageMaxDimPx, profile.imageJpegQuality)
+            val (imgW, imgH) = DesktopMediaPreviewExtractor.readImageDimensions(bytes)
             return PrepareOutcome.Ready(
                 PreparedDesktopAttachment(
                     kind = SharedMessageKind.IMAGE,
@@ -127,6 +138,8 @@ internal object DesktopMediaSendHelper {
                     sizeBytes = bytes.size.toLong(),
                     fileName = name,
                     mimeType = LxmfAttachmentsCodec.guessMimeForFileName(name),
+                    width = imgW,
+                    height = imgH,
                 ),
             )
         }

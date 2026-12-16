@@ -88,9 +88,31 @@ class DesktopVault(
         return ok
     }
 
+    fun saveThumbnailBytes(vaultName: String, plainJpegBytes: ByteArray): Boolean {
+        if (vaultName.isBlank() || plainJpegBytes.isEmpty()) return false
+        val thumbFile = File(dirs.vaultDir, "${File(vaultName).name}.thumb")
+        return runCatching {
+            thumbFile.outputStream().use { out ->
+                RelaisCryptoPrimitives.encryptVaultStream(masterKey, ByteArrayInputStream(plainJpegBytes), out)
+            }
+            DesktopOsPaths.ensurePrivateFile(thumbFile, dirs.os)
+            true
+        }.getOrElse {
+            runCatching { thumbFile.delete() }
+            false
+        }
+    }
+
+    fun readThumbnailBytes(vaultName: String): ByteArray? {
+        if (vaultName.isBlank()) return null
+        return readAttachmentBytes("${File(vaultName).name}.thumb")
+    }
+
     fun deleteAttachment(vaultName: String) {
         if (vaultName.isBlank()) return
-        runCatching { File(dirs.vaultDir, File(vaultName).name).delete() }
+        val base = File(vaultName).name
+        runCatching { File(dirs.vaultDir, base).delete() }
+        runCatching { File(dirs.vaultDir, "$base.thumb").delete() }
     }
 
     fun cloneAttachment(sourceVaultName: String): String? {
@@ -103,6 +125,7 @@ class DesktopVault(
             src.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(masterKey, inp, out) } }
             tmpPlain.inputStream().use { inp -> dest.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(masterKey, inp, out) } }
             DesktopOsPaths.ensurePrivateFile(dest, dirs.os)
+            readThumbnailBytes(sourceVaultName)?.let { thumb -> saveThumbnailBytes(dest.name, thumb) }
             dest.name
         } catch (_: Exception) {
             runCatching { dest.delete() }

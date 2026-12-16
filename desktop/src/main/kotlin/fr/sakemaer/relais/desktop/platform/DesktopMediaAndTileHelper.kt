@@ -41,48 +41,40 @@ class DesktopMediaAndTileHelper(
         return bmp
     }
 
+    fun getCachedVideoThumbnailBitmap(vaultName: String): ImageBitmap? =
+        vaultName.takeIf { it.isNotBlank() }?.let { videoThumbCache[it] }
+
     fun loadVaultVideoThumbnailBitmap(vaultName: String): ImageBitmap? {
         if (vaultName.isBlank()) return null
         videoThumbCache[vaultName]?.let { return it }
         if (videoThumbMisses.contains(vaultName)) return null
+        vault.readThumbnailBytes(vaultName)?.let { sidecarBytes ->
+            val bmp = runCatching { Image.makeFromEncoded(sidecarBytes).toComposeImageBitmap() }.getOrNull()
+            if (bmp != null) {
+                if (videoThumbCache.size < 64) videoThumbCache[vaultName] = bmp
+                return bmp
+            }
+        }
         DesktopOsPaths.ensurePrivateDir(dirs.exportCacheDir, dirs.os)
-        val id = UUID.randomUUID().toString().take(8)
-        val tmpVideo = File(dirs.exportCacheDir, "vthumb_in_$id.mp4")
-        val tmpFrame = File(dirs.exportCacheDir, "vthumb_out_$id.jpg")
+        val tmpVideo = File(dirs.exportCacheDir, "vthumb_in_${UUID.randomUUID().toString().take(8)}.mp4")
         try {
             if (!vault.exportAttachmentToFile(vaultName, tmpVideo)) {
                 videoThumbMisses.add(vaultName)
                 return null
             }
-            val proc = runCatching {
-                ProcessBuilder(
-                    "ffmpeg", "-y", "-loglevel", "error",
-                    "-i", tmpVideo.absolutePath,
-                    "-frames:v", "1", "-q:v", "4",
-                    tmpFrame.absolutePath,
-                ).redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start()
-            }.getOrNull() ?: run {
-                videoThumbMisses.add(vaultName)
-                return null
-            }
-            val finished = proc.waitFor(4, TimeUnit.SECONDS)
-            if (!finished || proc.exitValue() != 0 || !tmpFrame.isFile || tmpFrame.length() == 0L) {
-                if (!finished) proc.destroyForcibly()
-                videoThumbMisses.add(vaultName)
-                return null
-            }
-            val bmp = runCatching { Image.makeFromEncoded(tmpFrame.readBytes()).toComposeImageBitmap() }.getOrNull()
-            if (bmp != null) {
-                if (videoThumbCache.size < 64) videoThumbCache[vaultName] = bmp
-                return bmp
+            val jpegBytes = DesktopMediaPreviewExtractor.extractVideoPreview(tmpVideo, dirs.exportCacheDir).thumbJpegBytes
+            if (jpegBytes != null && jpegBytes.isNotEmpty()) {
+                vault.saveThumbnailBytes(vaultName, jpegBytes)
+                val bmp = runCatching { Image.makeFromEncoded(jpegBytes).toComposeImageBitmap() }.getOrNull()
+                if (bmp != null) {
+                    if (videoThumbCache.size < 64) videoThumbCache[vaultName] = bmp
+                    return bmp
+                }
             }
             videoThumbMisses.add(vaultName)
             return null
         } finally {
             runCatching { tmpVideo.delete() }
-            runCatching { tmpFrame.delete() }
         }
     }
 

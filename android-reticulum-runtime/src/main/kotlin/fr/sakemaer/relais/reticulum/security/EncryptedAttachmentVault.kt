@@ -122,15 +122,48 @@ class EncryptedAttachmentVault(
         }
     }
 
-    fun deleteFile(path: String): Boolean {
-        if (path.isBlank()) return false
+    private fun resolveVaultChild(path: String): File? {
+        if (path.isBlank()) return null
         return runCatching {
             val baseCanon = vaultDir.canonicalFile
             val canon = File(path).canonicalFile
             val prefix = baseCanon.path.let { if (it.endsWith(File.separator)) it else it + File.separator }
-            if (!canon.path.startsWith(prefix) || !canon.isFile) return@runCatching false
-            secureDelete(canon)
-        }.getOrDefault(false)
+            if (canon.path.startsWith(prefix)) canon else null
+        }.getOrNull()
+    }
+
+    fun storeThumbnailBytes(attachmentPath: String, plainJpegBytes: ByteArray): Boolean {
+        if (plainJpegBytes.isEmpty()) return false
+        val attachmentFile = resolveVaultChild(attachmentPath) ?: return false
+        val key = getOrCreateMasterKey32() ?: return false
+        val thumbFile = File("${attachmentFile.path}.thumb")
+        return try {
+            thumbFile.outputStream().use { out ->
+                RelaisCryptoPrimitives.encryptVaultStream(
+                    key32 = key,
+                    input = ByteArrayInputStream(plainJpegBytes),
+                    output = out,
+                )
+            }
+            true
+        } catch (_: Exception) {
+            runCatching { thumbFile.delete() }
+            false
+        } finally {
+            RelaisCryptoPrimitives.wipeBytes(key)
+        }
+    }
+
+    fun readThumbnailBytes(attachmentPath: String): ByteArray? {
+        val attachmentFile = resolveVaultChild(attachmentPath) ?: return null
+        return readBytes("${attachmentFile.path}.thumb")
+    }
+
+    fun deleteFile(path: String): Boolean {
+        val canon = resolveVaultChild(path) ?: return false
+        val thumb = File("${canon.path}.thumb")
+        if (thumb.isFile) runCatching { secureDelete(thumb) }
+        return if (canon.isFile) runCatching { secureDelete(canon) }.getOrDefault(false) else false
     }
 
     fun cloneFile(sourcePath: String, extensionHint: String = "bin"): String? {
@@ -144,6 +177,7 @@ class EncryptedAttachmentVault(
         return try {
             src.inputStream().use { inp -> tmpPlain.outputStream().use { out -> RelaisCryptoPrimitives.decryptVaultStream(key, inp, out) } }
             tmpPlain.inputStream().use { inp -> target.outputStream().use { out -> RelaisCryptoPrimitives.encryptVaultStream(key, inp, out) } }
+            readThumbnailBytes(sourcePath)?.let { thumb -> storeThumbnailBytes(target.absolutePath, thumb) }
             target.absolutePath
         } catch (_: Exception) {
             runCatching { target.delete() }
