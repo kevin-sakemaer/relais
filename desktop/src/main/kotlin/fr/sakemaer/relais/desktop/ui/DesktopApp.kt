@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.features.messaging.domain.ConversationHeaderTitlePolicy
 import fr.sakemaer.relais.features.messaging.domain.ForwardTarget
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.shared.core.SharedConstants
@@ -99,7 +100,6 @@ fun DesktopRootContent(
             SharedTelemetryDialog(
                 overview = overview,
                 tileLoader = { z, x, y -> controller.media.fetchOsmTile(z, x, y) },
-                onRefreshTelemetry = { controller.requestTelemetry(overview.contactDestHash) },
                 onOpenExternalMap = { la, lo -> controller.platform.openUrl("https://www.openstreetmap.org/?mlat=$la&mlon=$lo#map=15/$la/$lo") },
                 onDismiss = controller::dismissTelemetry,
             )
@@ -288,10 +288,18 @@ private fun DesktopSplitShell(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
+                        val convTitle = ConversationHeaderTitlePolicy.resolveTitle(
+                            conversationId = conv.id,
+                            isSelfNote = isSelf,
+                            selfNoteLabel = tr("self_note_title"),
+                            resolvedName = if (conv.isGroup) convItem?.title else state.trustedContacts.firstOrNull { it.destHash.equals(conv.id, true) }?.displayName ?: convItem?.title,
+                            initialTitle = convItem?.title,
+                            isLoaded = snapshotMatches || state.chats.isNotEmpty() || state.trustedContacts.isNotEmpty(),
+                        )
                         key(conv.id, conv.isGroup) {
                             SharedConversationPane(
                                 conversationId = conv.id,
-                                title = convItem?.title ?: conv.id.take(8),
+                                title = convTitle,
                                 isGroup = conv.isGroup,
                                 isSelfNote = isSelf,
                                 routeSummary = routeText,
@@ -327,18 +335,7 @@ private fun DesktopSplitShell(
                                     controller.platform.pickSaveFile(m.attachmentName.ifBlank { "file" })?.let { controller.saveVaultFileTo(m, it) }
                                 },
                                 onOpenLocation = { controller.openTelemetry(conv.id) },
-                                onAddSharedContact = { m ->
-                                    val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(m.metadataJson)
-                                        ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(m.metadataJson))
-                                        ?.groupValues?.get(1) ?: return@SharedConversationPane
-                                    val name = (Regex(""""name":"([^"]*)"""").find(m.metadataJson)
-                                        ?: Regex(""""displayName":"([^"]*)"""").find(m.metadataJson))
-                                        ?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
-                                    val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(m.metadataJson)
-                                        ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(m.metadataJson))
-                                        ?.groupValues?.get(1).orEmpty()
-                                    controller.addContact(hash, name, pk = pk)
-                                },
+                                onAddSharedContact = { m -> controller.addSharedContactFromMetadata(m.metadataJson) },
                                 onReact = controller::toggleReaction,
                                 onCopyText = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
                                 onDeleteMessage = controller::deleteMessage,

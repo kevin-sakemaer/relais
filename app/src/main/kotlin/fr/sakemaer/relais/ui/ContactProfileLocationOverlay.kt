@@ -67,12 +67,6 @@ fun ContactProfileLocationOverlay(
         onDispose { viewModel.clearSelection() }
     }
 
-    LaunchedEffect(contactDestHash, isUnderlayPreview) {
-        if (!isUnderlayPreview) {
-            viewModel.requestPeerTelemetry(contactDestHash)
-        }
-    }
-
     val cleanDest = contactDestHash.trim().lowercase()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isStateCurrent = uiState.targetDestHash.equals(cleanDest, ignoreCase = true)
@@ -198,14 +192,6 @@ fun ContactProfileLocationOverlay(
             contactName = contact.displayName,
             overview = contactTelemetry,
             isLoading = !isTelemetryLoaded,
-            onRefreshLocation = {
-                outboundGateway.requestPeerTelemetry(contact.destHash, force = true)
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.telemetry_request_sent_toast, contact.displayName),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            },
             onDismiss = { showContactLocationMap = false },
         )
     }

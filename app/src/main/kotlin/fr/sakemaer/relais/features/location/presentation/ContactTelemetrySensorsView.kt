@@ -22,11 +22,9 @@ fun ContactTelemetrySensorsContent(
 @Composable
 fun ContactTelemetryEmptyView(
     contactName: String,
-    onRequestTelemetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) = SharedTelemetryEmptyView(
     contactName = contactName,
-    onRequestTelemetry = onRequestTelemetry,
     modifier = modifier,
 )
 

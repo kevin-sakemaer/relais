@@ -156,13 +156,13 @@ class LiveLocationUiAndTelemetryInteropTest {
             "RelaisOutboundDispatcher must NOT send literal 'LIVE' body text in telemetry messages",
             dispatcherSrc.contains("content = \"LIVE\""),
         )
-        assertTrue(
-            "RelaisOutboundDispatcher must expose sendTelemetryRequest",
-            dispatcherSrc.contains("suspend fun sendTelemetryRequest("),
+        assertFalse(
+            "RelaisOutboundDispatcher must NOT expose active sendTelemetryRequest",
+            dispatcherSrc.contains("sendTelemetryRequest("),
         )
-        assertTrue(
-            "RelaisOutboundGateway must expose requestPeerTelemetry",
-            gatewaySrc.contains("fun requestPeerTelemetry("),
+        assertFalse(
+            "RelaisOutboundGateway must NOT expose active requestPeerTelemetry",
+            gatewaySrc.contains("requestPeerTelemetry("),
         )
         assertTrue(
             "LiveLocationCoordinator must expose sendImmediateFixIfSharing",
@@ -192,13 +192,15 @@ class LiveLocationUiAndTelemetryInteropTest {
             "ContactProfileScreen must show active outbound live session status and allow stopping it",
             profileSrc.contains("activeOutboundLiveSession") && profileSrc.contains("onStopLiveLocation"),
         )
-        assertTrue(
-            "ContactLocationMapDialog must offer onRefreshLocation action",
+        assertFalse(
+            "ContactLocationMapDialog must remain receive-only with no onRefreshLocation trigger",
             mapDialogSrc.contains("onRefreshLocation"),
         )
         assertTrue(
-            "ContactProfileLocationOverlay.kt must exist and render LocationPickerSheet inline",
-            inlineOverlayFile.isFile && inlineOverlayFile.readText().contains("LocationPickerSheet"),
+            "ContactProfileLocationOverlay.kt must exist, render LocationPickerSheet inline, and avoid auto telemetry requests",
+            inlineOverlayFile.isFile &&
+                inlineOverlayFile.readText().contains("LocationPickerSheet") &&
+                !inlineOverlayFile.readText().contains("requestPeerTelemetry"),
         )
         assertTrue(
             "RelaisOverlayHost must delegate PROFILE route to ContactProfileLocationOverlay",
@@ -208,20 +210,29 @@ class LiveLocationUiAndTelemetryInteropTest {
             "RelaisRootApp must NOT bounce ContactProfileScreen back to conversation via onShareLocationForContact",
             rootSrc.contains("onShareLocationForContact"),
         )
-        assertTrue(
-            "RelaisOutboundDispatcher must send collector telemetry requests with 86_400L default timebase",
-            dispatcherSrc.contains("isCollectorRequest = true") && dispatcherSrc.contains("86_400L"),
+        assertFalse(
+            "RelaisOutboundDispatcher must NOT build collector telemetry requests",
+            dispatcherSrc.contains("isCollectorRequest = true"),
         )
+        val desktopSrc = File(findRepoRoot(), "desktop/src/main/kotlin/fr/sakemaer/relais/desktop")
+        val desktopControllerSrc = File(desktopSrc, "engine/DesktopAppController.kt").readText()
+        val desktopAppSrc = File(desktopSrc, "ui/DesktopApp.kt").readText()
         val sensorsViewSrc = File(mainSrc, "features/location/presentation/ContactTelemetrySensorsView.kt").readText()
-        val sharedSensorsViewSrc = File(
+        val sharedSensorsViewSrc = File(sharedUiComponents, "SharedTelemetrySensorsView.kt").readText()
+        val sharedTelemetryLightboxSrc = File(
             findRepoRoot(),
-            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/components/SharedTelemetrySensorsView.kt",
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedTelemetryAndLightbox.kt",
         ).readText()
         assertTrue(
-            "ContactProfileScreen must expose permanent onViewTelemetry button and telemetry view must offer request action",
+            "ContactProfileScreen must expose passive onViewTelemetry button and both Android/Desktop telemetry views must remain receive-only",
             profileSrc.contains("onViewTelemetry") &&
                 sensorsViewSrc.contains("SharedTelemetryEmptyView(") &&
-                sharedSensorsViewSrc.contains("telemetry_request_action"),
+                !sensorsViewSrc.contains("onRequestTelemetry") &&
+                !sharedSensorsViewSrc.contains("onRequestTelemetry") &&
+                !sharedSensorsViewSrc.contains("telemetry_request_action") &&
+                !sharedTelemetryLightboxSrc.contains("onRefreshTelemetry") &&
+                !desktopControllerSrc.contains("fun requestTelemetry") &&
+                !desktopAppSrc.contains("onRefreshTelemetry"),
         )
     }
 

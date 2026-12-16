@@ -441,12 +441,9 @@
 
     <!-- Télémétrie du contact -->
     <string name="contact_view_telemetry">Télémétrie</string>
-    <string name="telemetry_refresh">Actualiser la télémétrie</string>
     <string name="telemetry_more_details">Capteurs &amp; détails</string>
-    <string name="telemetry_request_action">Demander la télémétrie</string>
-    <string name="telemetry_request_sent_toast">Demande de télémétrie envoyée à %1$s</string>
     <string name="telemetry_empty_title">Aucune télémétrie reçue</string>
-    <string name="telemetry_empty_body">Demandez la télémétrie à %1$s pour consulter la position, la batterie ou les capteurs partagés.</string>
+    <string name="telemetry_empty_body">Aucune télémétrie reçue de %1$s pour le moment. Les positions, batteries ou capteurs partagés apparaîtront ici automatiquement.</string>
     <string name="telemetry_loading">Chargement de la télémétrie…</string>
     <string name="telemetry_updated_at">Mise à jour : %1$s</string>
     <string name="telemetry_section_battery">Batterie</string>

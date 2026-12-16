@@ -371,20 +371,4 @@ class RelaisOutboundDispatcher(
     ) = RelaisOutboundAuxSender.sendLiveTelemetry(router, conversationId, isGroup, tel, ::appendGroupMessageFields, ::resolveConversationTargets) { tHex, destBytes, fields, direct ->
         dispatchToTarget(router, transport, tHex, destBytes, content = "", fields = fields, preferDirectLink = direct, allowPropagatedFallback = false)
     }
-
-    suspend fun sendTelemetryRequest(
-        router: LxmfRouter,
-        transport: RnsTransport,
-        peerDestHash: String,
-        timebaseSec: Long? = null,
-    ) {
-        val effectiveTimebase = timebaseSec ?: ((System.currentTimeMillis() / 1000L) - 86_400L)
-        val cleanHex = peerDestHash.lowercase()
-        val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(cleanHex) }.getOrNull() ?: return
-        val fields = mapOf(
-            LxmfConstants.FIELD_COMMANDS to LxmfTelemetryCodec.encodeTelemeterRequestCommand(effectiveTimebase, isCollectorRequest = true),
-        )
-        val res = dispatchToTarget(router, transport, cleanHex, destBytes, content = "", fields = fields, preferDirectLink = true, allowPropagatedFallback = false)
-        Log.i("RelaisOutbound", "TX telemetry request to ${peerDestHash.take(8)} (tb=$effectiveTimebase) -> ${res.outcome}")
-    }
 }

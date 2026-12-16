@@ -234,10 +234,6 @@ class RelaisProfileAndSettingsQueryRepository(
         )
     }
 
-    override suspend fun requestPeerTelemetry(destHash: String) = withContext(Dispatchers.IO) {
-        outboundGateway.requestPeerTelemetry(destHash)
-    }
-
     override suspend fun markMissedCallsRead() = withContext(Dispatchers.IO) {
         networkDao.markMissedCallsRead()
     }

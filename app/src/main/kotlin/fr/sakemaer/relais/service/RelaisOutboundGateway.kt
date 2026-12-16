@@ -38,7 +38,6 @@ class RelaisOutboundGateway(
     private data class PathLookupAttempt(val timestampMs: Long, val onlineInterfaceIds: Set<String>)
 
     private val scope: CoroutineScope get() = engineCoordinator.serviceScope
-    private val lastTelemetryRequestMs = ConcurrentHashMap<String, Long>()
     private val lastPathLookups = ConcurrentHashMap<String, PathLookupAttempt>()
 
     fun sendTextMessage(
@@ -242,26 +241,6 @@ class RelaisOutboundGateway(
             if (!allowed) return@launch
             Log.i("RelaisRouteLookup", "Requesting path for ${cleanHex.take(8)} across ${onlineIds.size} online interface(s)")
             runCatching { t.requestPath(destBytes) }
-        }
-    }
-
-    fun requestPeerTelemetry(
-        peerDestHash: String,
-        timebaseSec: Long? = null,
-        force: Boolean = false,
-    ) {
-        if (SelfNoteConversation.isSelfNote(peerDestHash)) return
-        val cleanHex = peerDestHash.lowercase()
-        val contact = contactsDao.getContact(cleanHex) ?: return
-        if (contact.trustState == ContactTrustState.BLOCKED) return
-        val now = System.currentTimeMillis()
-        val prev = lastTelemetryRequestMs[cleanHex] ?: 0L
-        if (!force && now - prev < 15_000L) return
-        val r = engineCoordinator.lxmfRouter ?: return
-        val t = engineCoordinator.transport ?: return
-        lastTelemetryRequestMs[cleanHex] = now
-        scope.launch(Dispatchers.IO) {
-            dispatcher.sendTelemetryRequest(r, t, cleanHex, timebaseSec)
         }
     }
 

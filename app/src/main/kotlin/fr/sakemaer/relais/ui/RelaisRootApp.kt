@@ -261,6 +261,7 @@ fun RelaisRootApp(
                                 navState = navState.openHeaderInfo(openConv.id, openConv.isGroup, isSelfNote)
                             },
                             onBack = { navState = navState.copy(activeConversation = null) },
+                            initialTitle = allSearchItems.firstOrNull { it.id.equals(openConv.id, true) }?.title ?: trustedContacts.firstOrNull { it.destHash.equals(openConv.id, true) }?.displayName,
                         )
                     }
                 }

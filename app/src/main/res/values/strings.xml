@@ -441,12 +441,9 @@
 
     <!-- Contact Telemetry -->
     <string name="contact_view_telemetry">Telemetry</string>
-    <string name="telemetry_refresh">Refresh telemetry</string>
     <string name="telemetry_more_details">Telemetry sensors</string>
-    <string name="telemetry_request_action">Request telemetry</string>
-    <string name="telemetry_request_sent_toast">Telemetry request sent to %1$s</string>
-    <string name="telemetry_empty_title">No telemetry yet</string>
-    <string name="telemetry_empty_body">Request telemetry from %1$s to view shared location, battery, or sensor readings.</string>
+    <string name="telemetry_empty_title">No telemetry received</string>
+    <string name="telemetry_empty_body">No telemetry has been received from %1$s yet. Shared location, battery, or sensor readings will appear here automatically.</string>
     <string name="telemetry_loading">Loading telemetry…</string>
     <string name="telemetry_updated_at">Updated %1$s</string>
     <string name="telemetry_section_battery">Battery</string>

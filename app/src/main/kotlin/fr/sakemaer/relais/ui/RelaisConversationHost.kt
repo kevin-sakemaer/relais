@@ -26,6 +26,7 @@ import fr.sakemaer.relais.features.location.domain.policy.LocationFixQualityPoli
 import fr.sakemaer.relais.features.location.presentation.LocationFullScreenMapDialog
 import fr.sakemaer.relais.features.location.presentation.LocationPickerSheet
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
+import fr.sakemaer.relais.features.messaging.domain.ConversationHeaderTitlePolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
@@ -58,6 +59,7 @@ fun RelaisConversationHost(
     onOpenHeaderInfo: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
+    initialTitle: String? = null,
     viewModel: ConversationViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -131,14 +133,9 @@ fun RelaisConversationHost(
     }
     val isSelfNote = !isGroup && SelfNoteConversation.isSelfNote(conversationId)
     val selfNoteLabel = stringResource(R.string.self_note_title)
-    val title = remember(conversationId, isGroup, isSelfNote, selfNoteLabel, uiState.group, uiState.directContact, trustedContacts) {
-        when {
-            isSelfNote -> selfNoteLabel
-            isGroup -> uiState.group?.name ?: conversationId.take(8)
-            else -> uiState.directContact?.displayName
-                ?: trustedContacts.firstOrNull { it.destHash.equals(cleanConvId, ignoreCase = true) }?.displayName
-                ?: conversationId.take(8)
-        }
+    val resolvedHeaderName = if (isGroup) uiState.group?.name else uiState.directContact?.displayName ?: trustedContacts.firstOrNull { it.destHash.equals(cleanConvId, true) }?.displayName
+    val title = remember(conversationId, isGroup, isSelfNote, selfNoteLabel, resolvedHeaderName, initialTitle, isStateCurrent) {
+        ConversationHeaderTitlePolicy.resolveTitle(conversationId, isSelfNote, selfNoteLabel, resolvedHeaderName, initialTitle, isStateCurrent)
     }
     val messages = uiState.messages
     val typingSummary = remember(
@@ -319,7 +316,7 @@ fun RelaisConversationHost(
             hasActiveLiveSession = uiState.activeLiveSession != null,
             allowLiveSharing = !isSelfNote,
             onStopLiveSharing = {
-                scope.launch(Dispatchers.IO) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     liveLocationCoordinator.stopSharing(conversationId)
                     RelaisNodeService.sendAction(context, RelaisNodeService.ACTION_REFRESH_LIVE_LOCATION)
                 }
@@ -328,33 +325,15 @@ fun RelaisConversationHost(
             onRequestBackgroundPermission = activityBridge.onRequestBackgroundLocationPermission,
             onSendCurrentPin = { lat, lon ->
                 showLocationPicker = false
-                scope.launch(Dispatchers.IO) {
-                    val fresh = locationProvider.fetchFreshLocation(
-                        timeoutMs = 4_000L,
-                        maxAccuracyM = LocationFixQualityPolicy.MAX_PIN_ACCURACY_M,
-                        maxAgeMs = LocationFixQualityPolicy.MAX_PIN_FIX_AGE_MS,
-                    )
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val fresh = locationProvider.fetchFreshLocation(4_000L, LocationFixQualityPolicy.MAX_PIN_ACCURACY_M, LocationFixQualityPolicy.MAX_PIN_FIX_AGE_MS)
                     val (battPct, battChg) = locationProvider.readBatteryStatus()
-                    outboundGateway.sendLocationPin(
-                        conversationId = conversationId,
-                        isGroup = isGroup,
-                        tel = LxmfTelemetryCodec.LocationTelemetry(
-                            latitude = fresh?.latitude ?: lat,
-                            longitude = fresh?.longitude ?: lon,
-                            altitudeM = fresh?.altitude ?: 0.0,
-                            speedMps = (fresh?.speed ?: 0f).toDouble(),
-                            bearingDeg = (fresh?.bearing ?: 0f).toDouble(),
-                            accuracyM = (fresh?.accuracy ?: 0f).toDouble(),
-                            fixTimestampSec = System.currentTimeMillis() / 1000L,
-                            batteryPercent = battPct,
-                            batteryCharging = battChg,
-                        ),
-                    )
+                    outboundGateway.sendLocationPin(conversationId, isGroup, LxmfTelemetryCodec.LocationTelemetry(fresh?.latitude ?: lat, fresh?.longitude ?: lon, fresh?.altitude ?: 0.0, (fresh?.speed ?: 0f).toDouble(), (fresh?.bearing ?: 0f).toDouble(), (fresh?.accuracy ?: 0f).toDouble(), System.currentTimeMillis() / 1000L, battPct, battChg))
                 }
             },
             onStartLiveSharing = { duration ->
                 showLocationPicker = false
-                scope.launch(Dispatchers.IO) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     liveLocationCoordinator.startSharing(conversationId, isGroup, duration)
                     RelaisNodeService.sendAction(context, RelaisNodeService.ACTION_REFRESH_LIVE_LOCATION)
                 }
@@ -369,7 +348,7 @@ fun RelaisConversationHost(
             trustedContacts = trustedContacts,
             onSelectContact = { destHash ->
                 showShareContactDialog = false
-                scope.launch(Dispatchers.IO) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
                     shareContactCardUseCase.execute(conversationId, destHash)
                 }
             },
