@@ -38,7 +38,7 @@ internal class DesktopPropagationSelector(
         val mode = currentMode()
         val manualHex = identityDao.getSetting(KEY_PROPAGATION_NODE)
         val currentAutoHex = router.propagationNodeDestHash?.let(RelaisCryptoPrimitives::toHexLower)
-        val announces = identityDao.listAnnounces(200).filter { it.aspect == "lxmf.propagation" }
+        val announces = identityDao.listAnnouncesByAspect("lxmf.propagation", 500)
         val candidates = announces.map {
             PropagationNodeCandidate(it.destHash, it.hops, it.lastSeenMs)
         }
@@ -55,6 +55,7 @@ internal class DesktopPropagationSelector(
             val bytes = RelaisCryptoPrimitives.hexToBytes(chosen)
             router.propagationNodeDestHash = bytes
             val pkHex = announces.firstOrNull { it.destHash.equals(chosen, ignoreCase = true) }?.publicKeyHex
+                ?: identityDao.findAnnounce(chosen)?.publicKeyHex
             rememberAnnouncedIdentity(chosen, bytes, transport, pkHex)
             if (scope != null &&
                 transport.getRegisteredInterfaces().any { it.isOnline } && (
@@ -187,8 +188,9 @@ internal class DesktopPropagationSelector(
     }
 
     fun resolveBackupNodes(router: LxmfRouter, transport: RnsTransport): List<ByteArray> {
+        if (!PropagationNodeSelectionPolicy.shouldUseBackupNodes(currentMode())) return emptyList()
         val primaryHex = router.propagationNodeDestHash?.let(RelaisCryptoPrimitives::toHexLower)
-        val announces = identityDao.listAnnounces(100).filter { it.aspect == "lxmf.propagation" }
+        val announces = identityDao.listAnnouncesByAspect("lxmf.propagation", 200)
         val chosen = NodeMaintenancePolicy.selectBackupPropagationHexes(primaryHex, announces.map { it.destHash to it.hops })
         val pkByHex = announces.associateBy({ it.destHash.lowercase() }, { it.publicKeyHex })
         return chosen.map { hex ->
@@ -210,8 +212,7 @@ internal class DesktopPropagationSelector(
         destHex: String,
         destBytes: ByteArray,
         transport: RnsTransport,
-        knownPkHex: String? = identityDao.listAnnounces(200)
-            .firstOrNull { it.destHash.equals(destHex, ignoreCase = true) }?.publicKeyHex,
+        knownPkHex: String? = identityDao.findAnnounce(destHex)?.publicKeyHex,
     ) {
         val pk = knownPkHex?.takeIf { it.length == 128 } ?: return
         runCatching {

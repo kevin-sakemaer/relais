@@ -227,6 +227,29 @@ class DesktopIdentityNetworkDao(
         out
     }
 
+    fun findAnnounce(destHash: String): SharedAnnounce? = db.withDb { conn ->
+        conn.prepareStatement("SELECT dest_hash, identity_hash, public_key_hex, display_name, aspect, hops, via_interface, last_seen_ms FROM announces WHERE dest_hash = ? LIMIT 1").use { ps ->
+            ps.setString(1, destHash.trim().lowercase())
+            ps.executeQuery().use { rs ->
+                if (rs.next()) SharedAnnounce(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getString(7), rs.getLong(8)) else null
+            }
+        }
+    }
+
+    fun listAnnouncesByAspect(aspect: String, limit: Int = 200): List<SharedAnnounce> = db.withDb { conn ->
+        val out = ArrayList<SharedAnnounce>()
+        conn.prepareStatement("SELECT dest_hash, identity_hash, public_key_hex, display_name, aspect, hops, via_interface, last_seen_ms FROM announces WHERE aspect = ? ORDER BY hops ASC, last_seen_ms DESC LIMIT ?").use { ps ->
+            ps.setString(1, aspect)
+            ps.setInt(2, limit)
+            ps.executeQuery().use { rs ->
+                while (rs.next()) {
+                    out += SharedAnnounce(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getString(7), rs.getLong(8))
+                }
+            }
+        }
+        out
+    }
+
     fun insertCall(peerDest: String, peerId: String, label: String, direction: String, startedAtMs: Long, durationSec: Int, reason: String, isRead: Boolean) = db.withDb { conn ->
         conn.prepareStatement("INSERT INTO call_history(peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read) VALUES(?,?,?,?,?,?,?,?)").use { ps ->
             ps.setString(1, peerDest); ps.setString(2, peerId); ps.setString(3, label)

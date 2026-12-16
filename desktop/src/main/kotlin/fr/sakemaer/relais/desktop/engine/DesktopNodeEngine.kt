@@ -10,6 +10,7 @@ import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
+import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfStreamingCodec
@@ -27,6 +28,7 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -40,7 +42,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.atomic.AtomicBoolean
 
 class DesktopNodeEngine(
     private val identityDao: DesktopIdentityNetworkDao,
@@ -73,7 +74,7 @@ class DesktopNodeEngine(
     private var tickerJob: Job? = null
     private var announceJob: Job? = null
     private var inboundJob: Job? = null
-    private val syncingProp = AtomicBoolean(false)
+    private val propSyncMutex = Mutex()
     @Volatile private var lastAnnounceMs: Long = 0L
     @Volatile private var lastPropSyncAttemptMs: Long = 0L
     @Volatile private var lastLanPeerAnnounceMs: Long = 0L
@@ -153,18 +154,9 @@ class DesktopNodeEngine(
         )
 
         transport = t; router = r; callEngine = c
-        reloadInterfacesLocked()
         seedKnownContactsIntoPathTable(t)
-        scope.launch {
-            runCatching { vault.migrateLegacyAttachments() }
-            val backfilled = runCatching {
-                fr.sakemaer.relais.desktop.platform.DesktopMediaPreviewExtractor.backfillMissingVideoPreviews(messagesDao, vault)
-            }.getOrDefault(0)
-            if (backfilled > 0) onStateUpdated?.invoke()
-        }
-
         announceJob?.cancel()
-        announceJob = scope.launch {
+        announceJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             t.announces.collect { evt ->
                 val (aspect, _) = inboundHandler.handleAnnounce(evt, t)
                 if (aspect == "lxmf.propagation") {
@@ -176,7 +168,7 @@ class DesktopNodeEngine(
             }
         }
         inboundJob?.cancel()
-        inboundJob = scope.launch {
+        inboundJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             r.inboundMessages.collect { msg ->
                 try {
                     inboundHandler.handleInboundLxmf(msg, r) { senderHex ->
@@ -186,6 +178,14 @@ class DesktopNodeEngine(
                     }
                 } finally { LxmfStreamingCodec.cleanupSpooledFiles(msg.fields) }
             }
+        }
+        reloadInterfacesLocked()
+        scope.launch {
+            runCatching { vault.migrateLegacyAttachments() }
+            val backfilled = runCatching {
+                fr.sakemaer.relais.desktop.platform.DesktopMediaPreviewExtractor.backfillMissingVideoPreviews(messagesDao, vault)
+            }.getOrDefault(0)
+            if (backfilled > 0) onStateUpdated?.invoke()
         }
         tickerJob?.cancel()
         tickerJob = scope.launch {
@@ -203,7 +203,7 @@ class DesktopNodeEngine(
                     if (!isActive) break
                     flushOutboundQueue()
                     if (!isActive) break
-                    if (NodeMaintenancePolicy.shouldSyncPropagation(now, lastPropSyncAttemptMs, isForegroundUi = true)) {
+                    if (hasReachableInterfaceForPropagation() && NodeMaintenancePolicy.shouldSyncPropagation(now, lastPropSyncAttemptMs, isForegroundUi = true)) {
                         syncPropagationNow()
                     }
                 } else {
@@ -228,6 +228,9 @@ class DesktopNodeEngine(
     private fun hasAnyOnlineInterface(): Boolean =
         transport?.getRegisteredInterfaces()?.any { it.isOnline } == true
 
+    private fun hasReachableInterfaceForPropagation(): Boolean =
+        transport?.getRegisteredInterfaces()?.any { it.isOnline && (it !is JvmAutoInterface || it.activePeerCount() > 0) } == true
+
     private fun onLanPeerDiscovered(ifaceId: String) {
         val r = router ?: return
         val now = System.currentTimeMillis()
@@ -244,8 +247,12 @@ class DesktopNodeEngine(
 
     private fun onTcpInterfaceConnected(ifaceId: String) {
         onStateUpdated?.invoke()
-        val r = router ?: return
+        val r = router ?: return; val t = transport ?: return
         scope.launch {
+            val pn = r.propagationNodeDestHash
+            if (pn != null && (!t.pathTable.hasPath(pn) || t.pathTable.recallPropagationStampCostExact(pn) == null)) {
+                runCatching { t.requestPath(pn) }
+            }
             delay(300L)
             val sent = runCatching { r.announce(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
             if (sent) {
@@ -256,7 +263,7 @@ class DesktopNodeEngine(
             onStateUpdated?.invoke()
             flushOutboundQueue()
             if (!isActive) return@launch
-            syncPropagationNow()
+            syncPropagationNow(force = true)
             if (isActive) onStateUpdated?.invoke()
         }
     }
@@ -264,9 +271,10 @@ class DesktopNodeEngine(
     fun activePropagationHex(): String = propagationSelector.activePropagationHex(router)
 
     fun setPropagationConfig(mode: String, manualHex: String) {
+        lastSyncSummary = ""
         propagationSelector.setModeAndNode(mode, manualHex, router, transport, scope)
         onStateUpdated?.invoke()
-        scope.launch { syncPropagationNow() }
+        scope.launch { syncPropagationNow(force = true) }
     }
 
     private fun seedKnownContactsIntoPathTable(t: RnsTransport) {
@@ -290,25 +298,25 @@ class DesktopNodeEngine(
         runCatching { callEngine?.announceTelephony() }.onFailure { if (it is CancellationException) throw it }
     }
 
-    suspend fun syncPropagationNow() {
+    suspend fun syncPropagationNow(force: Boolean = false) {
         val r = router ?: return; val t = transport ?: return
-        if (!hasAnyOnlineInterface() || !syncingProp.compareAndSet(false, true)) return
-        try {
-            lastPropSyncAttemptMs = System.currentTimeMillis()
+        if (!hasReachableInterfaceForPropagation()) return
+        if (!force && propSyncMutex.isLocked) return
+        propSyncMutex.withLock {
             isSyncingPropagation = true
             onStateUpdated?.invoke()
-            val res = propagationSelector.syncWithAutoFailover(r, t, scope) ?: return
-            val activeHex = propagationSelector.activePropagationHex(r)
-            lastSyncSummary = if (res.success) {
-                "Synced ${res.fetchedCount} msgs"
-            } else {
-                val err = res.error ?: "Sync failed"
-                if (activeHex.isNotBlank()) "$err (${activeHex.take(8)}…)" else err
+            try {
+                lastPropSyncAttemptMs = System.currentTimeMillis()
+                val res = propagationSelector.syncWithAutoFailover(r, t, scope) ?: return@withLock
+                val activeHex = propagationSelector.activePropagationHex(r)
+                lastSyncSummary = if (res.success) "Synced ${res.fetchedCount} msgs" else {
+                    val err = res.error ?: "Sync failed"
+                    if (activeHex.isNotBlank()) "$err (${activeHex.take(8)}…)" else err
+                }
+            } finally {
+                isSyncingPropagation = false
+                if (scope.isActive) onStateUpdated?.invoke()
             }
-        } finally {
-            isSyncingPropagation = false
-            syncingProp.set(false)
-            if (scope.isActive) onStateUpdated?.invoke()
         }
     }
 

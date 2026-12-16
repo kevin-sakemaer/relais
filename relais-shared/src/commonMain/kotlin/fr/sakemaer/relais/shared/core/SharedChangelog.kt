@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.17",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Offline Relay Startup, Path Retry & Relay Lookup Reliability",
+                fr = "Fiabilité des relais hors-ligne au démarrage et en sélection manuelle",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Fixed Desktop startup race by subscribing announce and inbound message collectors before opening interfaces, ignored idle LAN-only interfaces without peers, and serialized manual/reconnect propagation syncs via mutex.",
+                    fr = "Correction d'une condition de course au démarrage sur Bureau (collecteurs d'annonces et messages lancés avant les interfaces), filtrage des interfaces LAN sans pair découvert et sérialisation par mutex des synchronisations manuelles et à la reconnexion.",
+                ),
+                SharedLocalizedText(
+                    en = "Fixed cold-start PropagationSyncClient link establishment to request a fresh Reticulum path and retry when no cached route exists yet, plus dedicated SQL relay lookup without top-200 announce truncation and strict Manual-mode backup isolation across Android and Desktop.",
+                    fr = "Correction de l'établissement de lien à froid dans PropagationSyncClient (demande de route Reticulum et nouvel essai même sans chemin en cache), requête SQL dédiée aux relais hors-ligne sans troncature des 200 annonces et suppression des dépôts de secours non demandés en mode Manuel sur Android et Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.16",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -347,28 +365,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Accelerated IFAC and Reticulum transfers: added runtime-verified native JCA/Conscrypt Ed25519 signing/verification with cached expanded keys and enabled RNS 1.6.2 Link MTU Discovery (16 KB over TCP, 1,196 B over Wi-Fi LAN with interface clamping), speeding up multi-megabyte transfers over IFAC relays while staying 100% RNS 1.6.2 compliant.",
                     fr = "Accélération des transferts IFAC et Reticulum : ajout de l'accélération native JCA/Conscrypt pour Ed25519 (vérifiée RFC 8032) avec mise en cache des clés et activation du Link MTU Discovery RNS 1.6.2 (16 Ko sur TCP, 1 196 o sur Wi-Fi LAN avec plafonnement par interface), accélérant fortement les envois de gros fichiers sur relais IFAC tout en restant 100 % conforme RNS 1.6.2.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.13",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Desktop Hover Message Actions, Android Menu Parity & Switch Glitch Fix",
-                fr = "Actions de message au survol, parité Android & fluidité sur Bureau",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added a hover 3-dot action button beside Desktop message rows (left of your messages, right of peer messages) alongside right-click, keeping full visual parity with the Android message menu.",
-                    fr = "Ajout d’un bouton à trois points au survol des messages sur Bureau (à gauche de vos messages, à droite de ceux du contact) en plus du clic droit, avec la même présentation que sur Android.",
-                ),
-                SharedLocalizedText(
-                    en = "Aligned Desktop message actions 1:1 with Android: quick reaction gating, Reply, Copy, Save/Download (omitted on voice notes), Message Info dialog, Delete confirmation dialog, and unified rounded hover items across all Desktop menus.",
-                    fr = "Alignement 1:1 du menu des messages sur Bureau avec Android : réactions rapides restreintes aux messages reçus, Répondre, Copier, Enregistrer/Télécharger (hors notes vocales), fenêtre Infos du message, confirmation de suppression et survols arrondis dans tous les menus.",
-                ),
-                SharedLocalizedText(
-                    en = "Eliminated the Desktop message list glitch when switching conversations by updating the active thread snapshot synchronously and anchoring the message list to the bottom from the first frame.",
-                    fr = "Suppression du glitch d’affichage lors du changement de conversation sur Bureau grâce au chargement synchrone de la discussion active et à l’ancrage direct en bas du fil dès la première image.",
                 ),
             ),
         ),

@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val earlyLegacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.2",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Direct APK Sharing to Contacts",
+            fr = "Partage direct de l’APK aux contacts",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Tapping “Share Relais app (APK)” now lets you send the app directly to a Relais contact or tap “Other…” to open the Android share sheet.",
+                fr = "Cliquer sur « Partager l’application Relais (APK) » permet d’envoyer l’app directement à un contact Relais, ou de choisir « Autre… » pour ouvrir la feuille de partage Android.",
+            ),
+            SharedLocalizedText(
+                en = "Added multi-segment Reticulum Resource transfers so large files such as the Relais APK transfer cleanly between peers.",
+                fr = "Support des transferts Resource Reticulum multi-segments pour envoyer des fichiers volumineux (comme l’APK Relais) entre pairs.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.1",
         date = "2026-12-12",
         title = SharedLocalizedText(

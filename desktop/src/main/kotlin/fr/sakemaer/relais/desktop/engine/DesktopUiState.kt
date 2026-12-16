@@ -43,6 +43,7 @@ data class DesktopUiState(
     val activeMediaProfile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
     val interfaces: List<SharedInterfaceConfig> = emptyList(),
     val announces: List<SharedAnnounce> = emptyList(),
+    val propagationAnnounces: List<SharedAnnounce> = emptyList(),
     val nomadBookmarks: List<SharedNomadBookmark> = emptyList(),
     val nomadMarkup: String = "",
     val telemetryDialog: SharedTelemetryOverview? = null,

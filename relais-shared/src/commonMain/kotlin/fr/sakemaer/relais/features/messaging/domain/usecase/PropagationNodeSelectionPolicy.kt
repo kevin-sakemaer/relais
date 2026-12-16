@@ -76,5 +76,8 @@ object PropagationNodeSelectionPolicy {
     fun shouldFailoverAfterFailure(mode: String, consecutiveFailures: Int): Boolean =
         normalizeMode(mode) == MODE_AUTO && consecutiveFailures >= FAILURE_THRESHOLD_FOR_FAILOVER
 
+    fun shouldUseBackupNodes(mode: String): Boolean =
+        normalizeMode(mode) == MODE_AUTO
+
     fun nextCooldownUntilMs(nowMs: Long): Long = nowMs + FAILED_NODE_COOLDOWN_MS
 }

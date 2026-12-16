@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.24",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Compact Live Location Header & Group Stop Card",
+            fr = "Indicateur de position épuré & arrêt sur les groupes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced the full-width active live-location banner in conversations with the same green location icon next to the contact or group name in the top bar.",
+                fr = "Remplacement du bandeau plein écran de position en direct dans les discussions par l’icône verte à côté du nom du contact ou du groupe dans la barre supérieure.",
+            ),
+            SharedLocalizedText(
+                en = "Unified live-location stop management inside Contact Details and Group Info.",
+                fr = "Centralisation de la carte d’arrêt du partage en direct dans la fiche contact et les infos du groupe.",
+            ),
+            SharedLocalizedText(
+                en = "Fixed intermittent blank or slow Contact Details opening (instant initial display while decrypting telemetry in the background, and race-free screen selection during back transitions).",
+                fr = "Correction de l’écran vide ou lent à l’ouverture de la fiche contact (affichage instantané pendant le déchiffrement de la télémétrie et sélection sans conflit lors des transitions retour).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.23",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -352,24 +374,6 @@ internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = li
             SharedLocalizedText(
                 en = "Reused the existing activity instance on notification tap (FLAG_ACTIVITY_SINGLE_TOP) and triggered immediate read marking for consecutive inbound messages.",
                 fr = "Réutilisation de l’activité au tap sur une notification (FLAG_ACTIVITY_SINGLE_TOP) et marquage immédiat lors de messages consécutifs.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.2",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Direct APK Sharing to Contacts",
-            fr = "Partage direct de l’APK aux contacts",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Tapping “Share Relais app (APK)” now lets you send the app directly to a Relais contact or tap “Other…” to open the Android share sheet.",
-                fr = "Cliquer sur « Partager l’application Relais (APK) » permet d’envoyer l’app directement à un contact Relais, ou de choisir « Autre… » pour ouvrir la feuille de partage Android.",
-            ),
-            SharedLocalizedText(
-                en = "Added multi-segment Reticulum Resource transfers so large files such as the Relais APK transfer cleanly between peers.",
-                fr = "Support des transferts Resource Reticulum multi-segments pour envoyer des fichiers volumineux (comme l’APK Relais) entre pairs.",
             ),
         ),
     ),

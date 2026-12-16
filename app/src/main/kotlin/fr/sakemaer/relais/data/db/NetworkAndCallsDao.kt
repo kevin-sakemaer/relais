@@ -102,6 +102,15 @@ class NetworkAndCallsDao(private val db: RelaisDatabase) {
         return out
     }
 
+    fun listAnnouncesByAspect(aspect: String, limit: Int = 200): List<AnnounceRow> {
+        val out = ArrayList<AnnounceRow>()
+        db.readableDatabase.rawQuery(
+            "SELECT dest_hash, identity_hash, public_key_hex, display_name, aspect, hops, via_interface, last_seen_ms FROM announces WHERE aspect = ? ORDER BY hops ASC, last_seen_ms DESC LIMIT ?",
+            arrayOf(aspect, limit.toString()),
+        ).use { c -> while (c.moveToNext()) out.add(readAnnounce(c)) }
+        return out
+    }
+
     fun insertCallHistory(row: CallHistoryRow) {
         val cv = ContentValues().apply {
             put("peer_dest_hash", row.peerDestHash.trim().lowercase())
