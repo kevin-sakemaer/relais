@@ -102,7 +102,7 @@ class DesktopAppController(
         val curState = _state.value
         val activeNav = curState.navState
         markVisibleConversationRead(activeNav, curState.showCallInDetail, callSnap.state)
-        val allConvs = messagesDao.listConversations()
+        val allConvs = messagesDao.listConversations(includePendingRequests = settings.privacy.allowUnknownMessages)
         val activeConv = activeNav.activeConversation
         val snap = loadActiveConversationSnapshot(activeConv, messagesDao, contactsDao, engine, ::resolveSenderName)
         val activeProfile = activeConv?.let {
@@ -122,11 +122,12 @@ class DesktopAppController(
                 settings = settings,
                 chats = enrichedChats,
                 archivedChats = allConvs.filter { it.isArchived },
-                pendingRequests = messagesDao.listPendingRequests(),
+                pendingRequests = if (settings.privacy.allowUnknownMessages) emptyList() else messagesDao.listPendingRequests(),
                 pendingGroupInvites = contactsDao.listGroups("PENDING_INVITE"),
                 calls = identityDao.listCalls(),
                 missedCallsCount = identityDao.countUnreadMissedCalls(),
                 trustedContacts = contactsDao.listContactsByTrust("TRUSTED"),
+                pendingContacts = contactsDao.listContactsByTrust("REQUEST_PENDING"),
                 blockedContacts = contactsDao.listContactsByTrust("BLOCKED"),
                 activeConversationId = if (convChanged) latest.activeConversationId else snap.conversationId,
                 activeMessages = if (convChanged) latest.activeMessages else snap.messages,

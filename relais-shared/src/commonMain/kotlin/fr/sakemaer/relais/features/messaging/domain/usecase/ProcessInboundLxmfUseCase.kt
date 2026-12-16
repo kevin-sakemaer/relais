@@ -43,16 +43,19 @@ class ProcessInboundLxmfUseCase(
             return null
         }
 
+        val senderName = knownName?.takeIf { it.isNotBlank() } ?: srcHex.take(8)
+        if (decision != InboundMessageDecision.ACCEPT_INBOX) {
+            return handleUntrustedDirectTextOnly(msg, srcHex, trust, senderName, decision, tsMs, msgId)
+        }
+
         val capMask = LxmfReadReceiptCodec.decodeCapabilitiesMask(msg.fields)
         val decodedReceipt = LxmfReadReceiptCodec.decodeReadReceipt(msg.fields)
         val decodedTyping = LxmfTypingCodec.decodeTypingIndicator(msg.fields)
 
         if (isPureTypingSignal(msg, decodedTyping)) {
-            if (decision == InboundMessageDecision.ACCEPT_INBOX) {
-                storage.markPeerCapabilities(srcHex, capMask or LxmfConstants.CAP_TYPING_INDICATOR)
-                if (settings.typingIndicatorsEnabled) {
-                    storage.recordInboundTyping(srcHex, srcHex, decodedTyping!!.toTypingKindOrNull(), decodedTyping.ttlMs)
-                }
+            storage.markPeerCapabilities(srcHex, capMask or LxmfConstants.CAP_TYPING_INDICATOR)
+            if (settings.typingIndicatorsEnabled) {
+                storage.recordInboundTyping(srcHex, srcHex, decodedTyping!!.toTypingKindOrNull(), decodedTyping.ttlMs)
             }
             return null
         }
@@ -68,12 +71,10 @@ class ProcessInboundLxmfUseCase(
 
         val effectiveCaps = capMask or (if (decodedReceipt != null) LxmfConstants.CAP_READ_RECEIPTS else 0)
         if (decodedReceipt != null) {
-            if (decision == InboundMessageDecision.ACCEPT_INBOX) {
-                storage.markPeerCapabilities(srcHex, effectiveCaps)
-                val nowMs = wallClock.currentTimeMillis()
-                val effectiveReadAtMs = decodedReceipt.readAtMs.takeIf { it in 1L..(nowMs + 300_000L) } ?: nowMs
-                storage.recordInboundReadReceipt(srcHex, decodedReceipt.targetMessageHashes, effectiveReadAtMs)
-            }
+            storage.markPeerCapabilities(srcHex, effectiveCaps)
+            val nowMs = wallClock.currentTimeMillis()
+            val effectiveReadAtMs = decodedReceipt.readAtMs.takeIf { it in 1L..(nowMs + 300_000L) } ?: nowMs
+            storage.recordInboundReadReceipt(srcHex, decodedReceipt.targetMessageHashes, effectiveReadAtMs)
             if (isPureReadReceipt) return null
         }
 
@@ -88,25 +89,20 @@ class ProcessInboundLxmfUseCase(
             LxmfInteractionCodec.decodeReaction(msg.fields) == null &&
             LxmfContactCardCodec.decode(msg.fields, msg.content) == null
         if (isPureSilentTelemetry) {
-            if (decision == InboundMessageDecision.ACCEPT_INBOX) {
-                if (effectiveCaps != 0) storage.markPeerCapabilities(srcHex, effectiveCaps)
-                persistTelemetrySamples(
-                    entries = InboundTelemetrySerializer.dedupeAndSort(ownTelemetry),
-                    msgId = msgId,
-                    senderDestHash = srcHex,
-                    fallbackTsMs = tsMs,
-                    isLive = true,
-                )
-            }
+            if (effectiveCaps != 0) storage.markPeerCapabilities(srcHex, effectiveCaps)
+            persistTelemetrySamples(
+                entries = InboundTelemetrySerializer.dedupeAndSort(ownTelemetry),
+                msgId = msgId,
+                senderDestHash = srcHex,
+                fallbackTsMs = tsMs,
+                isLive = true,
+            )
             return null
         }
 
-        val senderName = knownName?.takeIf { it.isNotBlank() } ?: srcHex.take(8)
-        if (effectiveCaps != 0 && decision == InboundMessageDecision.ACCEPT_INBOX) {
+        if (effectiveCaps != 0) {
             storage.markPeerCapabilities(srcHex, effectiveCaps)
         }
-        val maskMedia = decision != InboundMessageDecision.ACCEPT_INBOX
-        val createPendingRequest = decision == InboundMessageDecision.CREATE_REQUEST_INBOX
 
         return processConversationPayload(
             msg = msg,
@@ -117,9 +113,48 @@ class ProcessInboundLxmfUseCase(
             notificationTitle = senderName,
             tsMs = tsMs,
             msgId = msgId,
-            maskMedia = maskMedia,
-            createPendingRequest = createPendingRequest,
         )
+    }
+
+    private fun handleUntrustedDirectTextOnly(
+        msg: LxmfMessage,
+        srcHex: String,
+        trust: TrustVerdict?,
+        senderName: String,
+        decision: InboundMessageDecision,
+        tsMs: Long,
+        msgId: String,
+    ): InboundNotificationEvent? {
+        val textBody = msg.content.trim()
+        if (textBody.isBlank()) return null
+        val decodedReaction = LxmfInteractionCodec.decodeReaction(msg.fields)
+        if (decodedReaction != null && textBody == decodedReaction.emoji) return null
+        if (LxmfContactCardCodec.decode(msg.fields, msg.content) != null) return null
+        if (LxmfTelemetryCodec.isExplicitLocationPin(msg.fields)) return null
+
+        val decodedReply = LxmfInteractionCodec.decodeReply(msg.fields)
+        if (trust == null) {
+            storage.createPendingRequestContact(srcHex, senderName)
+        }
+        val storedNew = storage.storeInboundMessageIfNew(
+            InboundMessageToPersist(
+                messageHash = msgId,
+                conversationId = srcHex,
+                isGroup = false,
+                senderDestHash = srcHex,
+                senderNameHint = senderName,
+                body = textBody,
+                kind = "TEXT",
+                attachment = null,
+                replyToHash = decodedReply?.replyToHashHex.orEmpty(),
+                replyQuote = decodedReply?.replyQuote.orEmpty(),
+                timestampMs = tsMs,
+                maskMediaForRequest = true,
+            ),
+        )
+        return if (storedNew && decision == InboundMessageDecision.ACCEPT_UNKNOWN_INBOX) {
+            InboundNotificationEvent(srcHex, senderName, textBody, msgId, tsMs)
+        } else null
     }
 
     private fun handleGroupMessage(
@@ -184,7 +219,6 @@ class ProcessInboundLxmfUseCase(
             notificationTitle = "$groupTitle · $senderName",
             tsMs = tsMs,
             msgId = msgId,
-            maskMedia = false,
         )
     }
 
@@ -197,30 +231,26 @@ class ProcessInboundLxmfUseCase(
         notificationTitle: String,
         tsMs: Long,
         msgId: String,
-        maskMedia: Boolean,
-        createPendingRequest: Boolean = false,
     ): InboundNotificationEvent? {
         val decodedReaction = LxmfInteractionCodec.decodeReaction(msg.fields)
         val decodedReply = LxmfInteractionCodec.decodeReply(msg.fields)
-        val decodedAtt = if (maskMedia) LxmfAttachmentsCodec.DecodedAttachments() else LxmfAttachmentsCodec.decodeFields(msg.fields)
+        val decodedAtt = LxmfAttachmentsCodec.decodeFields(msg.fields)
         val decodedCard = LxmfContactCardCodec.decode(msg.fields, msg.content)
         val ownTelemetry = LxmfTelemetryCodec.decodeFullTelemetryFromFields(msg.fields)
             .filter { it.peerHash == null || it.peerHash!!.contentEquals(msg.sourceHash) }
         val hasAttachments = decodedAtt.image != null || decodedAtt.audio != null || decodedAtt.files.isNotEmpty()
 
         if (decodedReaction != null) {
-            var reactionInserted = false
-            if (!maskMedia) {
-                if (decodedReaction.isRemoval) {
-                    storage.removeInboundReaction(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji)
-                } else {
-                    reactionInserted = storage.storeInboundReactionIfNew(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji, tsMs)
-                }
+            val reactionInserted = if (decodedReaction.isRemoval) {
+                storage.removeInboundReaction(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji)
+                false
+            } else {
+                storage.storeInboundReactionIfNew(decodedReaction.targetHashHex, conversationId, senderDestHash, decodedReaction.emoji, tsMs)
             }
             val isPureReaction = (msg.content.isBlank() || msg.content.trim() == decodedReaction.emoji) &&
                 !hasAttachments && decodedCard == null && ownTelemetry.isEmpty()
             if (isPureReaction) {
-                return if (!maskMedia && !decodedReaction.isRemoval && reactionInserted) {
+                return if (!decodedReaction.isRemoval && reactionInserted) {
                     InboundNotificationEvent(conversationId, notificationTitle, decodedReaction.emoji, msgId, tsMs)
                 } else null
             }
@@ -230,7 +260,6 @@ class ProcessInboundLxmfUseCase(
             decodedCard.publicKeyHex?.let { storage.rememberContactPublicKeyIfVerified(decodedCard.destHashHex, it) }
             val meta = """{"dest":"${decodedCard.destHashHex}","name":"${InboundTelemetrySerializer.escapeJson(decodedCard.displayName)}","pk":"${decodedCard.publicKeyHex.orEmpty()}","note":"${InboundTelemetrySerializer.escapeJson(decodedCard.introNote)}"}"""
             val bodyText = decodedCard.introNote.ifBlank { decodedCard.displayName }
-            if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
             storage.clearInboundTyping(conversationId, senderDestHash)
             val storedNew = storage.storeInboundMessageIfNew(
                 InboundMessageToPersist(
@@ -245,7 +274,6 @@ class ProcessInboundLxmfUseCase(
                     replyToHash = decodedReply?.replyToHashHex.orEmpty(),
                     replyQuote = decodedReply?.replyQuote.orEmpty(),
                     timestampMs = tsMs,
-                    maskMediaForRequest = maskMedia,
                 ),
             )
             return if (storedNew) InboundNotificationEvent(conversationId, notificationTitle, decodedCard.displayName, msgId, tsMs) else null
@@ -263,22 +291,19 @@ class ProcessInboundLxmfUseCase(
                     msg.fields[LxmfConstants.FIELD_TELEMETRY_STREAM] != null
                 )
 
-            if (!maskMedia) {
-                persistTelemetrySamples(
-                    entries = entries,
-                    msgId = msgId,
-                    senderDestHash = senderDestHash,
-                    fallbackTsMs = tsMs,
-                    isLive = isLiveSample,
-                )
-            }
+            persistTelemetrySamples(
+                entries = entries,
+                msgId = msgId,
+                senderDestHash = senderDestHash,
+                fallbackTsMs = tsMs,
+                isLive = isLiveSample,
+            )
 
             if (isExplicitLocationBubble) {
                 val primary = entries.last().snapshot
                 if (primary.location != null) {
                     val primaryFixTsMs = InboundTelemetrySerializer.resolveFixTsMs(primary, tsMs)
                     val primaryMeta = InboundTelemetrySerializer.buildMetaJson(primary, isLive = isLegacyLiveLiteral)
-                    if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
                     storage.clearInboundTyping(conversationId, senderDestHash)
                     val storedNew = storage.storeInboundMessageIfNew(
                         InboundMessageToPersist(
@@ -293,7 +318,6 @@ class ProcessInboundLxmfUseCase(
                             replyToHash = decodedReply?.replyToHashHex.orEmpty(),
                             replyQuote = decodedReply?.replyQuote.orEmpty(),
                             timestampMs = primaryFixTsMs,
-                            maskMediaForRequest = maskMedia,
                         ),
                     )
                     return if (storedNew) {
@@ -314,7 +338,6 @@ class ProcessInboundLxmfUseCase(
         val effectiveBody = msg.content.trim()
         if (effectiveBody.isBlank() && attData == null) return null
 
-        if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
         storage.clearInboundTyping(conversationId, senderDestHash)
         val storedNew = storage.storeInboundMessageIfNew(
             InboundMessageToPersist(
@@ -329,7 +352,6 @@ class ProcessInboundLxmfUseCase(
                 replyToHash = decodedReply?.replyToHashHex.orEmpty(),
                 replyQuote = decodedReply?.replyQuote.orEmpty(),
                 timestampMs = tsMs,
-                maskMediaForRequest = maskMedia,
             ),
         )
         val preview = effectiveBody.ifBlank { attData?.fileName ?: kind }

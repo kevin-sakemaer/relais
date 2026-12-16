@@ -18,6 +18,7 @@ enum class TrustVerdict {
 
 enum class InboundMessageDecision {
     ACCEPT_INBOX,
+    ACCEPT_UNKNOWN_INBOX,
     ACCEPT_REQUEST_INBOX,
     CREATE_REQUEST_INBOX,
     DROP_SILENTLY,

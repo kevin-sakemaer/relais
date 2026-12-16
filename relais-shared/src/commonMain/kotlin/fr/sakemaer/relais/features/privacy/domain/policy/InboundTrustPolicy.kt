@@ -27,15 +27,15 @@ object InboundTrustPolicy {
         TrustVerdict.BLOCKED -> InboundMessageDecision.DROP_SILENTLY
         TrustVerdict.REQUEST_PENDING ->
             if (settings.allowUnknownMessages) {
-                InboundMessageDecision.ACCEPT_REQUEST_INBOX
+                InboundMessageDecision.ACCEPT_UNKNOWN_INBOX
             } else {
-                InboundMessageDecision.DROP_SILENTLY
+                InboundMessageDecision.ACCEPT_REQUEST_INBOX
             }
         null ->
             if (settings.allowUnknownMessages) {
-                InboundMessageDecision.CREATE_REQUEST_INBOX
+                InboundMessageDecision.ACCEPT_UNKNOWN_INBOX
             } else {
-                InboundMessageDecision.DROP_SILENTLY
+                InboundMessageDecision.CREATE_REQUEST_INBOX
             }
     }
 

@@ -87,14 +87,32 @@ class DesktopSharedDomainParityTest {
         val unknownDestBytes = RnsDestination.destinationHash(unknownId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
         val unknownDestHex = RelaisCryptoPrimitives.toHexLower(unknownDestBytes)
 
-        // Default-closed privacy drops unknown DMs
+        // Default privacy (OFF): text-only DMs from unknowns route to Message Requests (NOT main inbox), while media-only stays dropped
         handler.handleInboundLxmf(
-            LxmfMessage(myDestBytes, unknownDestBytes, 1750000.0, "", "drop me", messageHash = ByteArray(32) { 0x01 }),
+            LxmfMessage(
+                myDestBytes,
+                unknownDestBytes,
+                1749999.0,
+                "",
+                "",
+                fields = LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment("png", byteArrayOf(1, 2, 3))),
+                messageHash = ByteArray(32) { 0x01 },
+            ),
             router,
         ) {}
         assertTrue(messagesDao.listMessages(unknownDestHex).isEmpty())
+        assertTrue(messagesDao.listPendingRequests().isEmpty())
 
-        // With unknown messages enabled, attachment-only messages from strangers are dropped silently; captions store text-only
+        handler.handleInboundLxmf(
+            LxmfMessage(myDestBytes, unknownDestBytes, 1749999.5, "", "Salut", messageHash = ByteArray(32) { 0x03 }),
+            router,
+        ) {}
+        assertEquals(1, messagesDao.listPendingRequests().size)
+        assertEquals(unknownDestHex, messagesDao.listPendingRequests().first().contact.destHash)
+        assertFalse(messagesDao.listPendingRequests().first().hadHiddenMedia)
+        assertTrue(messagesDao.listConversations(includePendingRequests = false).none { it.id == unknownDestHex })
+
+        // With unknown messages enabled, attachment-only messages from strangers are still dropped silently; captions store text-only and appear in inbox
         controller.setPrivacy("allow_unknown_messages", true)
         handler.handleInboundLxmf(
             LxmfMessage(
@@ -108,7 +126,7 @@ class DesktopSharedDomainParityTest {
             ),
             router,
         ) {}
-        assertTrue(messagesDao.listMessages(unknownDestHex).isEmpty())
+        assertEquals(1, messagesDao.listMessages(unknownDestHex).size)
 
         handler.handleInboundLxmf(
             LxmfMessage(
@@ -123,10 +141,10 @@ class DesktopSharedDomainParityTest {
             router,
         ) {}
         val reqMsgs = messagesDao.listMessages(unknownDestHex)
-        assertEquals(1, reqMsgs.size)
-        assertEquals(SharedMessageKind.TEXT, reqMsgs[0].kind)
-        assertEquals("Bonjour", reqMsgs[0].body)
-        assertEquals("", reqMsgs[0].attachmentPath)
+        assertEquals(2, reqMsgs.size)
+        assertTrue(reqMsgs.all { it.kind == SharedMessageKind.TEXT && it.attachmentPath.isBlank() })
+        assertEquals("Bonjour", reqMsgs[1].body)
+        assertTrue(messagesDao.listConversations(includePendingRequests = true).any { it.id == unknownDestHex })
 
         // Trusted peer: direct text, read receipt, reaction, contact card, typing, group leave
         val aliceId = RnsIdentity.generate()

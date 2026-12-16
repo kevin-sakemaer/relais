@@ -126,7 +126,7 @@ internal fun SplitMasterListPane(
             when (navState.selectedTab) {
                 RelaisMainTab.MESSAGES -> ChatsListScreen(
                     items = activeChats,
-                    pendingRequestsCount = homeState.pendingRequests.size,
+                    pendingRequestsCount = if (homeState.allowUnknownMessages) 0 else homeState.pendingRequestPreviews.size,
                     pendingGroupInvites = homeState.pendingGroupInvites,
                     showOfflineBleBanner = runtime.showOfflineBlePrompt,
                     archivedCount = archivedChats.size,

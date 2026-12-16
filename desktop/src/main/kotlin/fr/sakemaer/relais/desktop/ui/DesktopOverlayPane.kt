@@ -83,8 +83,9 @@ internal fun DesktopOverlayPane(
             onClose = closeOverlay,
         )
         is RelaisOverlayDestination.ContactProfile -> {
-            val c = state.trustedContacts.plus(state.blockedContacts).firstOrNull { it.destHash.equals(ov.destHash, true) }
-                ?: return
+            val c = (state.trustedContacts + state.pendingContacts + state.blockedContacts).firstOrNull {
+                it.destHash.equals(ov.destHash, true)
+            } ?: return
             SharedContactProfilePane(
                 contact = c,
                 trustedContacts = state.trustedContacts,
@@ -95,6 +96,7 @@ internal fun DesktopOverlayPane(
                 onSeeTelemetry = { controller.openTelemetry(c.destHash) },
                 onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.SharedMedia(c.destHash, false))) },
                 onIntroducePeer = { peer -> controller.introduce(c.destHash, peer); controller.showToast("Contact card sent") },
+                onAddToContacts = if (!c.isTrusted && !c.isBlocked) { { controller.acceptRequest(c.destHash) } } else null,
                 onBlockContact = { controller.blockContact(c.destHash) },
                 onDeleteContact = { controller.deleteRequest(c.destHash) },
                 onClose = closeOverlay,

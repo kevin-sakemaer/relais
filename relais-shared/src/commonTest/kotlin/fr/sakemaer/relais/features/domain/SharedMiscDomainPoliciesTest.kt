@@ -35,10 +35,10 @@ class SharedMiscDomainPoliciesTest {
 
         assertEquals(InboundMessageDecision.ACCEPT_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.TRUSTED, closed))
         assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.BLOCKED, open))
-        assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, closed))
-        assertEquals(InboundMessageDecision.ACCEPT_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, open))
-        assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(null, closed))
-        assertEquals(InboundMessageDecision.CREATE_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, open))
+        assertEquals(InboundMessageDecision.ACCEPT_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, closed))
+        assertEquals(InboundMessageDecision.ACCEPT_UNKNOWN_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, open))
+        assertEquals(InboundMessageDecision.CREATE_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, closed))
+        assertEquals(InboundMessageDecision.ACCEPT_UNKNOWN_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, open))
 
         assertEquals(InboundCallDecision.RING_CONTACT, InboundTrustPolicy.evaluateIncomingCall(TrustVerdict.TRUSTED, closed))
         assertEquals(InboundCallDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateIncomingCall(TrustVerdict.BLOCKED, open))

@@ -22,16 +22,17 @@ class InboundTrustPolicyTest {
     }
 
     @Test
-    fun unknownMessagesAreDroppedSilentlyWhenOffAndRoutedToRequestsWhenOn() {
+    fun unknownMessagesRouteToRequestsWhenOffAndToInboxWhenOn() {
         val off = PrivacySettings(allowUnknownMessages = false, allowUnknownCalls = false)
-        assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(null, off))
-        assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, off))
+        assertEquals(InboundMessageDecision.CREATE_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, off))
+        assertEquals(InboundMessageDecision.ACCEPT_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, off))
         assertEquals(InboundMessageDecision.ACCEPT_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.TRUSTED, off))
         assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.BLOCKED, off))
 
         val on = PrivacySettings(allowUnknownMessages = true, allowUnknownCalls = false)
-        assertEquals(InboundMessageDecision.CREATE_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, on))
-        assertEquals(InboundMessageDecision.ACCEPT_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, on))
+        assertEquals(InboundMessageDecision.ACCEPT_UNKNOWN_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, on))
+        assertEquals(InboundMessageDecision.ACCEPT_UNKNOWN_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.REQUEST_PENDING, on))
+        assertEquals(InboundMessageDecision.ACCEPT_INBOX, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.TRUSTED, on))
         assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(TrustVerdict.BLOCKED, on))
     }
 
@@ -70,9 +71,9 @@ class InboundTrustPolicyTest {
                 action = LxmfGroupCodec.GroupAction.MESSAGE,
             ),
         )
-        // Yet that same non-contact group member's direct messages & calls remain blocked when OFF
+        // That same non-contact group member's direct messages go quietly to Requests and calls remain blocked when OFF
         val defaults = PrivacySettings()
-        assertEquals(InboundMessageDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateDirectMessage(null, defaults))
+        assertEquals(InboundMessageDecision.CREATE_REQUEST_INBOX, InboundTrustPolicy.evaluateDirectMessage(null, defaults))
         assertEquals(InboundCallDecision.DROP_SILENTLY, InboundTrustPolicy.evaluateIncomingCall(null, defaults))
     }
 }

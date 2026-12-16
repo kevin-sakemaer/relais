@@ -44,7 +44,14 @@ class DesktopInboundStorageAdapter(
     }
 
     override fun createPendingRequestContact(destHash: String, displayName: String) {
-        contactsDao.upsertContact(destHash, displayName, trustState = "REQUEST_PENDING")
+        val ann = identityDao.listAnnounces().firstOrNull { it.destHash.equals(destHash, ignoreCase = true) }
+        contactsDao.upsertContact(
+            destHash = destHash,
+            displayName = ann?.displayName?.ifBlank { displayName } ?: displayName,
+            identityHash = ann?.identityHash.orEmpty(),
+            publicKeyHex = ann?.publicKeyHex.orEmpty(),
+            trustState = "REQUEST_PENDING",
+        )
     }
 
     override fun getGroupState(groupIdHex: String, senderDestHash: String): Pair<GroupMembershipVerdict?, Boolean> {

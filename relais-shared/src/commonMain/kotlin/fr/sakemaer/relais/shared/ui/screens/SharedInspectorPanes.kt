@@ -91,6 +91,7 @@ fun SharedContactProfilePane(
     onDeleteContact: () -> Unit,
     onClose: () -> Unit,
     mediaProfile: EffectiveMediaProfile? = null,
+    onAddToContacts: (() -> Unit)? = null,
 ) {
     var showRename by remember { mutableStateOf(false) }
     var showIntroduce by remember { mutableStateOf(false) }
@@ -136,6 +137,9 @@ fun SharedContactProfilePane(
                 SharedActionRow(headlineContent = { Text(tr("contact_introduce_to")) }, leadingContent = { Icon(Icons.Default.Share, null) }, onClick = { showIntroduce = true })
             }
             HorizontalDivider()
+            if (!contact.isTrusted && onAddToContacts != null) {
+                SharedActionRow(headlineContent = { Text(tr("contact_add_to_contacts")) }, leadingContent = { Icon(Icons.Default.PersonAdd, null, tint = MaterialTheme.colorScheme.primary) }, onClick = onAddToContacts)
+            }
             SharedActionRow(
                 headlineContent = { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Default.Block, null, tint = MaterialTheme.colorScheme.error) },
