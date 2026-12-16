@@ -189,6 +189,7 @@ internal fun DesktopOverlayPane(
             nomadMarkup = state.nomadMarkup,
             propagationMode = state.settings.propagationMode,
             manualPropagationNodeHex = state.settings.selectedPropagationNodeHex,
+            propagationAnnounces = state.propagationAnnounces,
             onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Advanced(sub))) },
             onCloseToSettings = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings())) },
             onToggleInterface = controller::toggleInterface,

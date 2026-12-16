@@ -135,7 +135,7 @@ internal class RelaisPropagationNodeSelector(
         )
         val manualHex = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE)
         val currentAutoHex = router.propagationNodeDestHash?.let { RelaisCryptoPrimitives.toHexLower(it) }
-        val announces = networkDao.listAnnounces(200).filter { it.aspect == "lxmf.propagation" }
+        val announces = networkDao.listAnnouncesByAspect("lxmf.propagation", 500)
         val candidates = announces.map { PropagationNodeCandidate(it.destHash, it.hops, it.lastSeenMs) }
         val cooldownSnapshot = synchronized(failoverLock) { HashMap(failedCooldownUntilMs) }
         val chosen = PropagationNodeSelectionPolicy.resolveActiveNodeHex(
@@ -150,6 +150,7 @@ internal class RelaisPropagationNodeSelector(
             val bytes = RelaisCryptoPrimitives.hexToBytes(chosen)
             router.propagationNodeDestHash = bytes
             val pkHex = announces.firstOrNull { it.destHash.equals(chosen, ignoreCase = true) }?.publicKeyHex
+                ?: networkDao.findAnnounce(chosen)?.publicKeyHex
             rememberAnnouncedKey(chosen, bytes, transport, pkHex)
             val limitKb = resolveLimitKb(chosen, bytes, transport)
             RelaisRuntimeState.update {
@@ -274,8 +275,10 @@ internal class RelaisPropagationNodeSelector(
     }
 
     fun resolveBackupNodes(router: LxmfRouter, transport: RnsTransport): List<ByteArray> {
+        val mode = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, PropagationNodeSelectionPolicy.MODE_AUTO)
+        if (!PropagationNodeSelectionPolicy.shouldUseBackupNodes(mode)) return emptyList()
         val primaryHex = router.propagationNodeDestHash?.let { RelaisCryptoPrimitives.toHexLower(it) }
-        val announces = networkDao.listAnnounces(100).filter { it.aspect == "lxmf.propagation" }
+        val announces = networkDao.listAnnouncesByAspect("lxmf.propagation", 200)
         val chosen = NodeMaintenancePolicy.selectBackupPropagationHexes(
             primaryHex = primaryHex,
             candidates = announces.map { it.destHash to it.hops },

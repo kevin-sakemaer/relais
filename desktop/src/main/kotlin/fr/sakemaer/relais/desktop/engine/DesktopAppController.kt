@@ -137,6 +137,7 @@ class DesktopAppController(
                 activeMediaProfile = if (convChanged) latest.activeMediaProfile else activeProfile,
                 interfaces = ifaces,
                 announces = identityDao.listAnnounces(),
+                propagationAnnounces = identityDao.listAnnouncesByAspect("lxmf.propagation", 200),
                 nomadBookmarks = identityDao.listNomadBookmarks(),
                 uploadProgressByMessage = engine.uploadProgressByMessage,
             )
@@ -339,7 +340,7 @@ class DesktopAppController(
     }
     fun deleteInterface(id: String) { identityDao.deleteInterface(id); scope.launch { engine.reloadInterfaces(); refresh() } }
     fun setPropagationConfig(mode: String, manualHex: String) { engine.setPropagationConfig(mode, manualHex); refresh() }
-    fun syncPropagation() { scope.launch { engine.syncPropagationNow() } }
+    fun syncPropagation() { scope.launch { engine.syncPropagationNow(force = true) } }
     fun announceNow() { scope.launch { engine.announceNow(); showToast("Announce sent") } }
     fun selectCallProfile(profile: LxstCallProfile) { identityDao.putSetting("default_call_profile", profile.id.toString()); engine.selectCallProfile(profile); refresh() }
     fun fetchNomad(nodeHash: String, path: String) { scope.launch { val out = engine.fetchNomadPage(nodeHash, path); _state.value = _state.value.copy(nomadMarkup = out) } }

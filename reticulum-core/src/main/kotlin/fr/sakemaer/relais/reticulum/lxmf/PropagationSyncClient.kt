@@ -52,16 +52,17 @@ class PropagationSyncClient(
         var link = RnsLink.createOutbound(transport, propagationDestHash, pnId)
         try {
             var established = link.establish(timeoutMs = minOf(linkTimeoutMs, 5_000L))
-            if (!established && hadCachedPath) {
+            if (!established) {
                 link.close()
-                transport.pathTable.invalidatePath(propagationDestHash)
+                if (hadCachedPath) transport.pathTable.invalidatePath(propagationDestHash)
                 transport.requestPath(propagationDestHash)
                 var retryWait = 0L
-                val retryCap = minOf(linkTimeoutMs, 5_000L)
+                val retryCap = minOf(pathTimeoutMs, linkTimeoutMs)
                 while (retryWait < retryCap && !transport.pathTable.hasPath(propagationDestHash)) {
                     delay(100L)
                     retryWait += 100L
                 }
+                pnId = transport.pathTable.recallIdentity(propagationDestHash) ?: pnId
                 link = RnsLink.createOutbound(transport, propagationDestHash, pnId)
                 established = link.establish(timeoutMs = linkTimeoutMs)
             }

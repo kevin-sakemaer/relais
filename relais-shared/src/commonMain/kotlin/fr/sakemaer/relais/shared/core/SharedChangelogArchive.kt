@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.13",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Desktop Hover Message Actions, Android Menu Parity & Switch Glitch Fix",
+            fr = "Actions de message au survol, parité Android & fluidité sur Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a hover 3-dot action button beside Desktop message rows (left of your messages, right of peer messages) alongside right-click, keeping full visual parity with the Android message menu.",
+                fr = "Ajout d’un bouton à trois points au survol des messages sur Bureau (à gauche de vos messages, à droite de ceux du contact) en plus du clic droit, avec la même présentation que sur Android.",
+            ),
+            SharedLocalizedText(
+                en = "Aligned Desktop message actions 1:1 with Android: quick reaction gating, Reply, Copy, Save/Download (omitted on voice notes), Message Info dialog, Delete confirmation dialog, and unified rounded hover items across all Desktop menus.",
+                fr = "Alignement 1:1 du menu des messages sur Bureau avec Android : réactions rapides restreintes aux messages reçus, Répondre, Copier, Enregistrer/Télécharger (hors notes vocales), fenêtre Infos du message, confirmation de suppression et survols arrondis dans tous les menus.",
+            ),
+            SharedLocalizedText(
+                en = "Eliminated the Desktop message list glitch when switching conversations by updating the active thread snapshot synchronously and anchoring the message list to the bottom from the first frame.",
+                fr = "Suppression du glitch d’affichage lors du changement de conversation sur Bureau grâce au chargement synchrone de la discussion active et à l’ancrage direct en bas du fil dès la première image.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.12",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -356,28 +378,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Integrated active and incoming voice calls directly into the detail pane with a live return-to-call banner when switching back to chats.",
                 fr = "Intégration des appels vocaux actifs et entrants dans le panneau principal avec bandeau d’appel en cours pour revenir à l’appel à tout moment.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.24",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Compact Live Location Header & Group Stop Card",
-            fr = "Indicateur de position épuré & arrêt sur les groupes",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Replaced the full-width active live-location banner in conversations with the same green location icon next to the contact or group name in the top bar.",
-                fr = "Remplacement du bandeau plein écran de position en direct dans les discussions par l’icône verte à côté du nom du contact ou du groupe dans la barre supérieure.",
-            ),
-            SharedLocalizedText(
-                en = "Unified live-location stop management inside Contact Details and Group Info.",
-                fr = "Centralisation de la carte d’arrêt du partage en direct dans la fiche contact et les infos du groupe.",
-            ),
-            SharedLocalizedText(
-                en = "Fixed intermittent blank or slow Contact Details opening (instant initial display while decrypting telemetry in the background, and race-free screen selection during back transitions).",
-                fr = "Correction de l’écran vide ou lent à l’ouverture de la fiche contact (affichage instantané pendant le déchiffrement de la télémétrie et sélection sans conflit lors des transitions retour).",
             ),
         ),
     ),
