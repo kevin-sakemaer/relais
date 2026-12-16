@@ -161,4 +161,71 @@ class RnsIfacCodecTest {
             server.close()
         }
     }
+
+    @Test
+    fun reportsIfacMismatchWarningUntilValidFrameAndReportsRefusedError() = runBlocking {
+        val rightCodec = RnsIfacCodec.fromCredentials("MESH_A", "right-pass")!!
+        val raw = RelaisCryptoPrimitives.hexToBytes("0001aabbccddeeff001122334455667788990068656c6c6f")
+        val server = ServerSocket(0)
+        val port = server.localPort
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val statusChanges = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+        val client = TcpClientInterface(
+            id = "tcp_warn",
+            name = "Warn Test",
+            host = " 127.0.0.1 ",
+            port = port,
+            ifacNetName = " MESH_A ",
+            ifacPassphrase = " wrong-pass ",
+            scope = scope,
+            initialBackoffMs = 50L,
+            onStatusChanged = { statusChanges += it },
+        )
+        try {
+            val serverJob = launch(Dispatchers.IO) {
+                server.accept().use { s ->
+                    val out = s.getOutputStream()
+                    // Server sends packets sealed with rightCodec; client has wrong-pass -> rejected!
+                    out.write(HdlcFramer.frame(rightCodec.maskOutgoing(raw)))
+                    out.write(HdlcFramer.frame(rightCodec.maskOutgoing(raw)))
+                    out.flush()
+                    kotlinx.coroutines.delay(500L)
+                }
+            }
+            client.start()
+            withTimeout(5_000) {
+                while (client.statusWarning() != TcpClientInterface.WARNING_IFAC_MISMATCH) kotlinx.coroutines.delay(20)
+            }
+            assertTrue(client.isOnline)
+            assertTrue(statusChanges.contains("tcp_warn"))
+            serverJob.join()
+        } finally {
+            client.stop()
+            scope.cancel()
+            server.close()
+        }
+
+        val closedPort = ServerSocket(0).use { it.localPort }
+        val errScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val errClient = TcpClientInterface(
+            id = "tcp_err",
+            name = "Err",
+            host = "127.0.0.1",
+            port = closedPort,
+            scope = errScope,
+            initialBackoffMs = 500L,
+        )
+        try {
+            errClient.start()
+            withTimeout(5_000) {
+                while (errClient.lastError == null) kotlinx.coroutines.delay(20)
+            }
+            assertTrue(!errClient.isOnline)
+            assertNotNull(errClient.statusWarning())
+        } finally {
+            errClient.stop()
+            errScope.cancel()
+        }
+    }
 }

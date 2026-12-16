@@ -28,6 +28,9 @@ class RelaisDriversManager(
     @Volatile
     var onLanPeerDiscovered: ((String) -> Unit)? = null
 
+    @Volatile
+    var onInterfaceStatusChanged: (() -> Unit)? = null
+
     fun hasAnyOnline(): Boolean = activeDrivers.values.any { it.isOnline }
 
     fun hasAnyTcpOnline(): Boolean = activeDrivers.values.any { it is TcpClientInterface && it.isOnline }
@@ -104,6 +107,7 @@ class RelaisDriversManager(
             ifacNetName = row.ifacNetName,
             ifacPassphrase = row.ifacPassphrase,
             onConnected = { ifaceId -> onTcpConnected?.invoke(ifaceId) },
+            onStatusChanged = { onInterfaceStatusChanged?.invoke() },
         )
         "AUTO_LAN" -> AndroidAutoInterfaceDriver(
             context = appContext,
@@ -136,7 +140,11 @@ class RelaisDriversManager(
         val configured = networkDao.listInterfaces().associateBy { it.id }
         return activeDrivers.values.map { drv ->
             val cfg = configured[drv.id]
-            val warn = if (drv is AndroidAutoInterfaceDriver) drv.statusWarning() else null
+            val warn = when (drv) {
+                is AndroidAutoInterfaceDriver -> drv.statusWarning()
+                is TcpClientInterface -> drv.statusWarning()
+                else -> null
+            }
             RelaisRuntimeState.InterfaceStatus(
                 id = drv.id,
                 name = cfg?.name ?: drv.name,

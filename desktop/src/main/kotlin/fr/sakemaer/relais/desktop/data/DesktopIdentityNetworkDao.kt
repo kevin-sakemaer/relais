@@ -169,11 +169,23 @@ class DesktopIdentityNetworkDao(
     }
 
     fun upsertTcpInterface(id: String, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) = db.withDb { conn ->
+        val cleanHost = host.trim()
+        val cleanName = name.trim().ifBlank { cleanHost }
+        val cleanPort = port.coerceIn(1, 65535)
         conn.prepareStatement(
-            "INSERT OR REPLACE INTO interfaces(id, type, name, enabled, host, port, group_id, ifac_netname, enc_ifac_passphrase) VALUES(?, 'TCP_CLIENT', ?, 1, ?, ?, 'reticulum', ?, ?)",
+            """
+            INSERT INTO interfaces(id, type, name, enabled, host, port, group_id, ifac_netname, enc_ifac_passphrase)
+            VALUES(?, 'TCP_CLIENT', ?, 1, ?, ?, 'reticulum', ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                host = excluded.host,
+                port = excluded.port,
+                ifac_netname = excluded.ifac_netname,
+                enc_ifac_passphrase = excluded.enc_ifac_passphrase
+            """.trimIndent(),
         ).use { ps ->
-            ps.setString(1, id); ps.setString(2, name); ps.setString(3, host); ps.setInt(4, port)
-            ps.setString(5, ifacNet); ps.setString(6, vault.encryptString(ifacPass))
+            ps.setString(1, id); ps.setString(2, cleanName); ps.setString(3, cleanHost); ps.setInt(4, cleanPort)
+            ps.setString(5, ifacNet.trim()); ps.setString(6, vault.encryptString(ifacPass.trim()))
             ps.executeUpdate()
         }
     }

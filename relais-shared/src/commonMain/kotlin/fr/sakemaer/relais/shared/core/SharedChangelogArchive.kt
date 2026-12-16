@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.8",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Foreground Chat Notifications, Desktop Auto-Read & Sentence Capitalization",
+            fr = "Notifications en premier plan, lecture auto Bureau et majuscules automatiques",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Enabled Android incoming message notifications whenever the app is open on the conversation list, Calls tab, Settings, or a different thread (suppressing only notifications for the conversation currently visible on screen).",
+                fr = "Affichage des notifications de messages entrants sur Android lorsque l’application est ouverte sur la liste des conversations, les appels, les paramètres ou une autre discussion (seule la discussion actuellement affichée reste silencieuse).",
+            ),
+            SharedLocalizedText(
+                en = "Automatically marked incoming Desktop messages as read and sent encrypted read receipts immediately when arriving in an already-open conversation.",
+                fr = "Marquage automatique comme lu et envoi immédiat des accusés de lecture sur Bureau lorsqu’un message arrive dans la conversation déjà ouverte.",
+            ),
+            SharedLocalizedText(
+                en = "Enabled sentence-start auto-capitalization in conversation composers on Android and Desktop while keeping URLs and Backspace lowercase overrides intact.",
+                fr = "Activation de la majuscule automatique en début de message et après la ponctuation de fin de phrase dans la zone de saisie sur Android et Bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.7",
         date = "2026-12-13",
         title = SharedLocalizedText(

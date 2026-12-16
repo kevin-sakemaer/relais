@@ -73,7 +73,7 @@ class MediaQualityAndLoraGuardTest {
         val repoSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/data/repository/RelaisProfileAndSettingsQueryRepository.kt").readText()
         val settingsSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/settings/presentation/SettingsScreen.kt").readText()
         val ifacesSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/advanced/presentation/AdvancedInterfacesScreen.kt").readText()
-        val desktopPanesSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedAdvancedPanes.kt").readText()
+        val desktopPanesSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedInterfacesPane.kt").readText()
         val desktopSettingsSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedSettingsPanes.kt").readText()
 
         assertTrue(repoSrc.contains("MediaQualityPolicy.requiresDisablingLoraForMode"))

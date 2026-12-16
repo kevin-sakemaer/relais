@@ -12,21 +12,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,9 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,22 +41,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.features.media.domain.MediaQualityMode
-import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
-import fr.sakemaer.relais.reticulum.interfaces.KnownReticulumTcpServers
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedNomadBookmark
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
-import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
-import fr.sakemaer.relais.shared.ui.components.SharedLoraBlockedByHighQualityDialog
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedAdvancedSubRoute
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -102,7 +90,7 @@ fun SharedAdvancedWorkspace(
             onBack = onCloseToSettings,
             splitIdentityAndAudio = false,
         )
-        SharedAdvancedSubRoute.INTERFACES -> InterfacesPane(
+        SharedAdvancedSubRoute.INTERFACES -> SharedInterfacesPane(
             interfaces = interfaces,
             mediaQualityMode = mediaQualityMode,
             onSwitchMediaQualityToAuto = onSwitchMediaQualityToAuto,
@@ -179,102 +167,6 @@ fun SharedAdvancedWorkspace(
             markup = nomadMarkup,
             onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
             onFetch = onFetchNomadPage,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun InterfacesPane(
-    interfaces: List<SharedInterfaceConfig>,
-    mediaQualityMode: MediaQualityMode,
-    onSwitchMediaQualityToAuto: () -> Unit,
-    onBack: () -> Unit,
-    onToggleInterface: (String, Boolean) -> Unit,
-    onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
-    onDeleteInterface: (String) -> Unit,
-) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var showLoraBlockedDialog by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(tr("adv_interfaces")) },
-                navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.handCursor()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("action_close")) } },
-                actions = { IconButton(onClick = { showAddDialog = true }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Add, contentDescription = "Add TCP") } },
-            )
-        },
-    ) { pad ->
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(pad)) {
-            items(interfaces, key = { it.id }) { iface ->
-                ListItem(
-                    headlineContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(iface.name)
-                            if (iface.isOnline) Text("●", color = Color(0xFF22A06B))
-                        }
-                    },
-                    supportingContent = {
-                        val endpoint = if (iface.type == "AUTO_LAN") "LAN Multicast" else "${iface.host}:${iface.port}${if (iface.ifacNetName.isNotBlank()) " · IFAC" else ""}"
-                        Text("$endpoint · RX ${formatAttachmentSize(iface.rxBytes).ifEmpty { "0 B" }} / TX ${formatAttachmentSize(iface.txBytes).ifEmpty { "0 B" }}")
-                    },
-                    trailingContent = {
-                        val isLora = MediaQualityPolicy.isLoraInterfaceType(iface.type, iface.id)
-                        val loraBlocked = isLora && !MediaQualityPolicy.canEnableLoraInterface(mediaQualityMode) && !iface.enabled
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (loraBlocked) {
-                                IconButton(onClick = { showLoraBlockedDialog = true }, modifier = Modifier.handCursor()) {
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, tr("lora_media_help_cd"), tint = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                            Switch(checked = iface.enabled, enabled = !loraBlocked, onCheckedChange = { onToggleInterface(iface.id, it) }, modifier = Modifier.handCursor(!loraBlocked))
-                            if (iface.type == "TCP_CLIENT") {
-                                IconButton(onClick = { onDeleteInterface(iface.id) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Delete, tr("action_delete")) }
-                            }
-                        }
-                    },
-                )
-            }
-        }
-    }
-
-    if (showLoraBlockedDialog) {
-        SharedLoraBlockedByHighQualityDialog(
-            onSwitchToAuto = onSwitchMediaQualityToAuto,
-            onDismiss = { showLoraBlockedDialog = false },
-        )
-    }
-
-    if (showAddDialog) {
-        var name by remember { mutableStateOf("") }
-        var host by remember { mutableStateOf("") }
-        var port by remember { mutableStateOf("4242") }
-        var ifacNet by remember { mutableStateOf("") }
-        var ifacPass by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text(tr("adv_add_tcp")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("adv_iface_name")) }, singleLine = true)
-                    OutlinedTextField(value = host, onValueChange = { host = it }, label = { Text(tr("adv_iface_host")) }, singleLine = true)
-                    OutlinedTextField(value = port, onValueChange = { port = it.filter(Char::isDigit) }, label = { Text(tr("adv_iface_port")) }, singleLine = true)
-                    OutlinedTextField(value = ifacNet, onValueChange = { ifacNet = it }, label = { Text("IFAC Netname (optional)") }, singleLine = true)
-                    OutlinedTextField(value = ifacPass, onValueChange = { ifacPass = it }, label = { Text("IFAC Passphrase (optional)") }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        KnownReticulumTcpServers.all.take(2).forEach { preset ->
-                            SharedFilterChip(selected = host == preset.host, onClick = { name = preset.name; host = preset.host; port = preset.port.toString() }, label = { Text(preset.name) })
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(enabled = host.isNotBlank(), onClick = { showAddDialog = false; onSaveTcpInterface(null, name.ifBlank { host }, host.trim(), port.toIntOrNull() ?: 4242, ifacNet.trim(), ifacPass) }, modifier = Modifier.handCursor(host.isNotBlank())) {
-                    Text(tr("action_save"))
-                }
-            },
-            dismissButton = { TextButton(onClick = { showAddDialog = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
     }
 }

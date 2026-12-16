@@ -177,6 +177,7 @@ class RelaisNodeEngineCoordinator(
 
         driversManager.onTcpConnected = { ifaceId -> onTcpInterfaceConnected(ifaceId) }
         driversManager.onLanPeerDiscovered = { ifaceId -> onLanPeerDiscovered(ifaceId) }
+        driversManager.onInterfaceStatusChanged = { publishSnapshot() }
         driversManager.reloadInterfaces(t, id, nScope)
         nScope.launch {
             delay(1_200L)
@@ -371,6 +372,7 @@ class RelaisNodeEngineCoordinator(
     private fun teardownEngine() {
         driversManager.onTcpConnected = null
         driversManager.onLanPeerDiscovered = null
+        driversManager.onInterfaceStatusChanged = null
         liveLocationCoordinator.detach()
         callCoordinator.stopImmediate()
         announceJob?.cancel()
