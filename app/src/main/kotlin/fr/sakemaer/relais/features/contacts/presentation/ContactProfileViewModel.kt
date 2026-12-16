@@ -86,6 +86,10 @@ class ContactProfileViewModel(
     fun clearCustomName(destHash: String) {
         viewModelScope.launch(Dispatchers.IO) { renameContactUseCase.clearCustomName(destHash) }
     }
+
+    fun acceptContact(destHash: String) {
+        viewModelScope.launch(Dispatchers.IO) { profileRepo.unblockContact(destHash) }
+    }
 }
 
 private data class ProfileMeta(

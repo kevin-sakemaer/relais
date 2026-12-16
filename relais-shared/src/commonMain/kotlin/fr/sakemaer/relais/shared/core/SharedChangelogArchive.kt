@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.7",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Rich Media Thumbnails & Inline Voice Playback in Replies",
+            fr = "Miniatures et lecture audio dans les citations de réponse",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Upgraded reply quotes and composer reply banners on Android and Desktop to display rounded photo/video thumbnails, exact attached file names and sizes, and an inline Play/Pause control for listening to quoted voice notes directly from a reply bubble.",
+                fr = "Enrichissement des citations de réponse et bannières de composition sur Android et Bureau avec miniatures photo/vidéo arrondies, nom et taille du fichier cité, et bouton Lecture/Pause intégré pour écouter directement une note vocale citée.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.6",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -318,74 +332,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Automatically requests the Reticulum path when opening a 1:1 conversation that has no active route yet, resolving live transport type (Local, Internet, BLE, LoRa) and hop count.",
                 fr = "Interroge automatiquement le réseau Reticulum à l’ouverture d’une conversation 1:1 sans route active pour afficher le type de transport (Local, Internet, BLE, LoRa) et le nombre de sauts.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.19",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Transport-Aware Typing & Voice Recording Indicators",
-            fr = "Indicateurs de frappe et d’enregistrement vocal",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added ephemeral typing and voice-recording indicators (animated bubble at the bottom of the chat and live preview in the conversations list), enabled over Wi-Fi LAN and Internet and automatically disabled on LoRa/BLE.",
-                fr = "Ajout des indicateurs éphémères de frappe et d’enregistrement vocal (bulle animée en bas du fil et aperçu en direct dans la liste des conversations), actifs en Wi-Fi local et Internet et désactivés automatiquement sur LoRa/BLE.",
-            ),
-            SharedLocalizedText(
-                en = "Supported small groups (with count summary when multiple members type simultaneously) and added a Typing Indicators toggle in Settings -> Privacy.",
-                fr = "Prise en charge des petits groupes (avec compteur lorsque plusieurs personnes écrivent ensemble) et ajout d’un interrupteur dans Paramètres -> Confidentialité.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.18",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Distinct Read Receipt Badge",
-            fr = "Badge distinct pour les messages lus",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a filled accent double-check circle badge under read messages and aligned Message Info status with Read state.",
-                fr = "Ajout d’une pastille pleine accentuée avec double coche sous les messages lus et alignement du statut dans Détails du message.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.17",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Reliable Read Receipts Across All Media & Messages",
-            fr = "Accusés de lecture fiables sur tous les médias et messages",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Eliminated an opening race where messages could be marked read locally before contact read-receipt capability loaded, silently dropping receipts for photos, files, videos, voice notes, and text.",
-                fr = "Suppression d’une condition de course à l’ouverture qui marquait les messages lus localement avant le chargement du contact et faisait perdre les accusés de lecture (images, fichiers, vidéos, notes vocales et texte).",
-            ),
-            SharedLocalizedText(
-                en = "Added persistent retry queuing and opportunistic-sized read-receipt batches, plus monotonic delivery-state protection for large media transfers.",
-                fr = "Ajout d’une file de réessai persistante et d’envois opportunistes groupés pour les accusés de lecture, ainsi qu’une protection contre l’écrasement d’état sur les gros médias.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.16",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "GPS Accuracy Filtering & Outlier Cleanup",
-            fr = "Filtrage GPS anti-positions aberrantes",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added accuracy, freshness, and GPS-over-network ranking plus 2-fix spike confirmation so erratic cell/Wi-Fi jumps are no longer broadcast during live location sharing.",
-                fr = "Ajout du filtrage par précision, fraîcheur, priorité GPS et confirmation en 2 points afin d’éviter d’envoyer des sauts aberrants en position en direct.",
-            ),
-            SharedLocalizedText(
-                en = "Filtered coarse outliers and single-point teleportation spikes out of the 24-hour contact location history map.",
-                fr = "Nettoyage automatique des points imprécis et pics de téléportation dans l’historique de position sur 24h.",
             ),
         ),
     ),

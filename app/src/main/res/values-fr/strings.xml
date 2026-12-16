@@ -242,7 +242,7 @@
     <string name="settings_privacy">Confidentialité</string>
     <string name="settings_privacy_sub">Non-contacts, personnes bloquées</string>
     <string name="privacy_unknown_messages">Messages de non-contacts</string>
-    <string name="privacy_unknown_messages_sub">Désactivé par défaut. Si activé, ils arrivent dans Demandes de messages.</string>
+    <string name="privacy_unknown_messages_sub">Désactivé par défaut : les non-contacts arrivent dans Demandes de messages (texte uniquement). Si activé, ils arrivent normalement (texte uniquement).</string>
     <string name="privacy_unknown_calls">Appels de non-contacts</string>
     <string name="privacy_unknown_calls_sub">Désactivé par défaut. Les appels inconnus sont bloqués sauf activation.</string>
     <string name="privacy_blocked_title">Contacts bloqués</string>
@@ -516,6 +516,7 @@
     <string name="attach_video_blocked_toast">Les vidéos sont désactivées sur lien LoRa</string>
     <string name="attach_file_too_large_lora_toast">Fichier trop volumineux pour la limite LoRa de 64 Kio</string>
     <string name="contact_media_quality_title">Qualité média active</string>
+    <string name="contact_add_to_contacts">Ajouter aux contacts</string>
     <string name="media_tier_4k">4K / Original (photos 4096 px)</string>
     <string name="media_tier_1080p">1080p HD (photos 2560 px)</string>
     <string name="media_tier_720p">720p Compact (photos 1600 px)</string>

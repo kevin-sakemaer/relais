@@ -47,9 +47,25 @@ class RelaisInboundStorageAdapter(
     }
 
     override fun createPendingRequestContact(destHash: String, displayName: String) {
+        val clean = destHash.trim().lowercase()
+        var annName = ""
+        var annId = ""
+        var annPk = ""
+        db.readableDatabase.rawQuery(
+            "SELECT display_name, identity_hash, public_key_hex FROM announces WHERE dest_hash = ? LIMIT 1",
+            arrayOf(clean),
+        ).use { c ->
+            if (c.moveToFirst()) {
+                annName = c.getString(0).orEmpty().trim()
+                annId = c.getString(1).orEmpty().trim()
+                annPk = c.getString(2).orEmpty().trim()
+            }
+        }
         contactsDao.upsertContact(
-            destHash = destHash,
-            displayName = displayName,
+            destHash = clean,
+            displayName = annName.ifBlank { displayName },
+            identityHash = annId,
+            publicKeyHex = annPk,
             trustState = ContactTrustState.REQUEST_PENDING,
         )
     }

@@ -184,6 +184,7 @@ fun ContactProfileLocationOverlay(
             onClearConv()
         },
         onBack = { onNavigateOverlay(RelaisOverlayDestination.None) },
+        onAcceptContact = { viewModel.acceptContact(contact.destHash) },
         useTrailingCloseButton = isSideInspectorPanel,
         effectiveMediaProfile = if (isStateCurrent) uiState.effectiveMediaProfile else null,
     )

@@ -120,8 +120,9 @@ class RelaisMessagingQueryRepository(
     override fun observePendingRequestPreviews(): Flow<List<MessageRequestPreview>> =
         db.observeAreas("contacts", "messages")
             .map {
-                contactsDao.listContactsByTrust(ContactTrustState.REQUEST_PENDING).map { c ->
+                contactsDao.listContactsByTrust(ContactTrustState.REQUEST_PENDING).mapNotNull { c ->
                     val msgs = messagesDao.listMessages(c.destHash, 5)
+                    if (msgs.isEmpty()) return@mapNotNull null
                     MessageRequestPreview(
                         contact = c.toDomain(),
                         previewText = msgs.firstOrNull()?.body.orEmpty(),

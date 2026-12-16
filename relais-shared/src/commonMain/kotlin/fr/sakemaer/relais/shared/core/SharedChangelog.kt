@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.11",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Message Requests Inbox Routing & Non-Contact Text-Only Policy",
+                fr = "Demandes de messages par défaut & inconnus en texte seul",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Restored Message Requests under default privacy settings (non-contacts land quietly in Message Requests in strict text-only mode); enabling unknown messages routes those text-only threads directly into the main inbox with notifications.",
+                    fr = "Rétablissement des demandes de messages par défaut (les non-contacts arrivent silencieusement dans Demandes de messages en texte seul) ; l’activation des messages d’inconnus les dirige normalement vers la boîte de réception principale avec notifications.",
+                ),
+                SharedLocalizedText(
+                    en = "Added an Add to Contacts action directly on non-trusted peer profiles across Android and Desktop.",
+                    fr = "Ajout d’une action Ajouter aux contacts directement depuis le profil d’un pair non approuvé sur Android et Bureau.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.10",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -367,20 +385,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Enabled sentence-start auto-capitalization in conversation composers on Android and Desktop while keeping URLs and Backspace lowercase overrides intact.",
                     fr = "Activation de la majuscule automatique en début de message et après la ponctuation de fin de phrase dans la zone de saisie sur Android et Bureau.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.7",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Rich Media Thumbnails & Inline Voice Playback in Replies",
-                fr = "Miniatures et lecture audio dans les citations de réponse",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Upgraded reply quotes and composer reply banners on Android and Desktop to display rounded photo/video thumbnails, exact attached file names and sizes, and an inline Play/Pause control for listening to quoted voice notes directly from a reply bubble.",
-                    fr = "Enrichissement des citations de réponse et bannières de composition sur Android et Bureau avec miniatures photo/vidéo arrondies, nom et taille du fichier cité, et bouton Lecture/Pause intégré pour écouter directement une note vocale citée.",
                 ),
             ),
         ),

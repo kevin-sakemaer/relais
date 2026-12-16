@@ -242,7 +242,7 @@
     <string name="settings_privacy">Privacy &amp; Safety</string>
     <string name="settings_privacy_sub">Unknown senders, blocked contacts</string>
     <string name="privacy_unknown_messages">Messages from non-contacts</string>
-    <string name="privacy_unknown_messages_sub">Off by default. When on, strangers arrive in Message requests.</string>
+    <string name="privacy_unknown_messages_sub">Off by default: non-contacts arrive in Message requests (text only). When on, they arrive normally in your inbox (text only).</string>
     <string name="privacy_unknown_calls">Calls from non-contacts</string>
     <string name="privacy_unknown_calls_sub">Off by default. Unknown callers are silenced unless enabled.</string>
     <string name="privacy_blocked_title">Blocked contacts</string>
@@ -516,6 +516,7 @@
     <string name="attach_video_blocked_toast">Videos are disabled on LoRa links</string>
     <string name="attach_file_too_large_lora_toast">File exceeds the 64 KiB LoRa limit</string>
     <string name="contact_media_quality_title">Active media quality</string>
+    <string name="contact_add_to_contacts">Add to contacts</string>
     <string name="media_tier_4k">4K / Original (4096 px photos)</string>
     <string name="media_tier_1080p">1080p HD (2560 px photos)</string>
     <string name="media_tier_720p">720p Compact (1600 px photos)</string>

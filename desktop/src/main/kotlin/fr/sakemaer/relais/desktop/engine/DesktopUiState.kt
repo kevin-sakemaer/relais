@@ -33,6 +33,7 @@ data class DesktopUiState(
     val calls: List<SharedCallRecord> = emptyList(),
     val missedCallsCount: Int = 0,
     val trustedContacts: List<SharedContact> = emptyList(),
+    val pendingContacts: List<SharedContact> = emptyList(),
     val blockedContacts: List<SharedContact> = emptyList(),
     val activeConversationId: String? = null,
     val activeMessages: List<SharedMessage> = emptyList(),

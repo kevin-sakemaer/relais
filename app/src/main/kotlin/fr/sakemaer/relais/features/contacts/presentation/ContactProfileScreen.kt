@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -80,6 +81,7 @@ fun ContactProfileScreen(
     onBlock: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
+    onAcceptContact: (() -> Unit)? = null,
     useTrailingCloseButton: Boolean = false,
     effectiveMediaProfile: EffectiveMediaProfile? = null,
 ) {
@@ -282,6 +284,14 @@ fun ContactProfileScreen(
 
             SharedSectionDivider()
 
+            if (contact.trustLevel != fr.sakemaer.relais.features.contacts.domain.model.ContactTrustLevel.TRUSTED && onAcceptContact != null) {
+                SharedActionRow(
+                    headlineContent = { Text(stringResource(R.string.contact_add_to_contacts)) },
+                    leadingContent = { Icon(Icons.Default.PersonAdd, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = onAcceptContact,
+                    modifier = rowMod,
+                )
+            }
             SharedActionRow(
                 headlineContent = {
                     Text(stringResource(R.string.action_block), color = MaterialTheme.colorScheme.error)

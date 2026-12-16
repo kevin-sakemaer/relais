@@ -39,7 +39,7 @@ class AppChangelogTest {
     fun changelogReleasesAreNonEmptyOrderedAndMatchCurrentVersion() {
         val releases = AppChangelog.releases
         assertTrue(releases.size >= 3)
-        assertEquals("0.4.10", AppChangelog.latestVersion)
+        assertEquals("0.4.11", AppChangelog.latestVersion)
 
         val versions = releases.map { it.version }
         assertEquals(versions.distinct().size, versions.size)

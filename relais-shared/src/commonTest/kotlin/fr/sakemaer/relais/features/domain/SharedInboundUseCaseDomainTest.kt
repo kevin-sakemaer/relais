@@ -51,7 +51,10 @@ private class RecordingInboundStorage : InboundStoragePort {
 
     override fun getPrivacySettings(): PrivacySettings = settings
     override fun getContactTrust(destHash: String) = trustMap[destHash] ?: (null to null)
-    override fun createPendingRequestContact(destHash: String, displayName: String) { pendingRequests += destHash to displayName }
+    override fun createPendingRequestContact(destHash: String, displayName: String) {
+        pendingRequests += destHash to displayName
+        trustMap[destHash] = TrustVerdict.REQUEST_PENDING to displayName
+    }
     override fun getGroupState(groupIdHex: String, senderDestHash: String) = groupMap[groupIdHex to senderDestHash] ?: (null to false)
     override fun upsertGroupInvite(groupIdHex: String, groupName: String, invitedByHash: String, members: List<LxmfGroupCodec.GroupMemberDescriptor>) {
         invites += groupIdHex
@@ -65,6 +68,8 @@ private class RecordingInboundStorage : InboundStoragePort {
         removedReactions += "$targetHash:$emoji"
     }
     override fun storeInboundMessage(msg: InboundMessageToPersist) { storedMessages += msg }
+    override fun hasStoredMessage(messageHash: String): Boolean =
+        super.hasStoredMessage(messageHash) || storedMessages.any { it.messageHash == messageHash }
     override fun storeInboundTelemetrySample(sample: InboundTelemetrySample) {
         super.storeInboundTelemetrySample(sample)
         storedSamples += sample
@@ -234,21 +239,38 @@ class SharedInboundUseCaseDomainTest {
         val alice = hexStr(0x11)
         val groupId = hexStr(0xAA)
 
-        // Default-closed privacy drops unknown DM
-        assertNull(useCase.execute(inboundMsg(0x22, "hi", msgHashFill = null, tsSec = 0.0)))
+        // Default privacy (OFF): text-only DMs from strangers route quietly to Message Requests (no notification)
+        assertNull(useCase.execute(inboundMsg(0x21, "hi", msgHashFill = 0x20, tsSec = 0.0)))
+        assertEquals(listOf(hexStr(0x21)), storage.pendingRequests.map { it.first })
+        assertEquals("TEXT", storage.storedMessages.last().kind)
+        assertNull(storage.storedMessages.last().attachment)
+        // Follow-up text from REQUEST_PENDING still stays quiet when OFF and does not duplicate contact creation
+        assertNull(useCase.execute(inboundMsg(0x21, "again", msgHashFill = 0x21, tsSec = 1.0)))
+        assertEquals(1, storage.pendingRequests.size)
+
+        // Blocked peer DM is dropped silently regardless of privacy switch
+        storage.trustMap[hexStr(0x23)] = TrustVerdict.BLOCKED to "Blocked"
+        assertNull(useCase.execute(inboundMsg(0x23, "spam", msgHashFill = 0x2A, tsSec = 2.0)))
+
+        // Pure emoji reaction fallback, contact card, and location pin from non-contact are ignored
+        assertNull(useCase.execute(inboundMsg(0x21, "👍", msgHashFill = 0x2B, fields = LxmfInteractionCodec.encodeReactionFields(alice + alice, "👍"))))
+        assertNull(useCase.execute(inboundMsg(0x21, "Card", msgHashFill = 0x2C, fields = LxmfContactCardCodec.encodeFields(LxmfContactCardCodec.ContactCardPayload(alice, "Alice")))))
+        assertNull(useCase.execute(inboundMsg(0x21, "Pin", msgHashFill = 0x2D, fields = mapOf(LxmfConstants.FIELD_LOCATION_PIN to true))))
 
         // Enable unknown messages -> empty attachment without text is dropped silently (strict text-only unknown senders)
         storage.settings = PrivacySettings(allowUnknownMessages = true, typingIndicatorsEnabled = true)
         val reqAtt = LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment("png", byteArrayOf(1, 2, 3)))
         assertNull(useCase.execute(inboundMsg(0x22, "", msgHashFill = null, fields = reqAtt)))
-        assertEquals(0, storage.pendingRequests.size)
+        assertEquals(1, storage.pendingRequests.size)
 
-        // Stranger message with caption -> creates pending request with text only and strips attachment
+        // Unknown message with caption when ON -> delivers to inbox with notification, text-only, keeps REQUEST_PENDING
         val reqTextEv = useCase.execute(inboundMsg(0x22, "Hello", msgHashFill = 0x29, fields = reqAtt))
         assertEquals("Hello", reqTextEv?.preview)
-        assertEquals(1, storage.pendingRequests.size)
+        assertEquals(2, storage.pendingRequests.size)
         assertEquals("TEXT", storage.storedMessages.last().kind)
         assertNull(storage.storedMessages.last().attachment)
+        // Duplicate messageHash is ignored without re-notifying
+        assertNull(useCase.execute(inboundMsg(0x22, "Hello", msgHashFill = 0x29, fields = reqAtt)))
 
         storage.trustMap[alice] = TrustVerdict.TRUSTED to "Alice"
         // Typing TEXT & STOP

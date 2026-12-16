@@ -127,16 +127,11 @@ fun RelaisRootApp(
     val selfNoteTitle = stringResource(R.string.self_note_title)
     val typingMap = if (homeState.typingIndicatorsEnabled) homeState.typingByConversation else emptyMap()
     val (activeChats, archivedChats) = remember(
-        trustedContacts,
-        homeState.groups,
-        homeState.summaries,
-        homeState.convPrefs,
-        homeState.activeLiveIds,
-        selfNoteTitle,
-        typingMap,
+        trustedContacts, homeState.pendingRequestPreviews, homeState.allowUnknownMessages,
+        homeState.groups, homeState.summaries, homeState.convPrefs, homeState.activeLiveIds, selfNoteTitle, typingMap,
     ) {
         buildPartitionedConversations(
-            trustedContacts = trustedContacts,
+            trustedContacts = if (homeState.allowUnknownMessages) trustedContacts + homeState.pendingRequestPreviews.map { it.contact } else trustedContacts,
             groups = homeState.groups,
             summaries = homeState.summaries,
             prefs = homeState.convPrefs,
@@ -344,7 +339,7 @@ fun RelaisRootApp(
                             when (tab) {
                                 RelaisMainTab.MESSAGES -> ChatsListScreen(
                                     items = activeChats,
-                                    pendingRequestsCount = homeState.pendingRequests.size,
+                                    pendingRequestsCount = if (homeState.allowUnknownMessages) 0 else homeState.pendingRequestPreviews.size,
                                     pendingGroupInvites = homeState.pendingGroupInvites,
                                     showOfflineBleBanner = runtime.showOfflineBlePrompt,
                                     archivedCount = archivedChats.size,

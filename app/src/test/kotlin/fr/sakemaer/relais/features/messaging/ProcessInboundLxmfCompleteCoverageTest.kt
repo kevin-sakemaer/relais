@@ -4,9 +4,11 @@ import fr.sakemaer.relais.core.time.WallClock
 import fr.sakemaer.relais.reticulum.crypto.MinimalMsgPack
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
+import fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfMessage
+import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.features.messaging.domain.usecase.InboundMessageToPersist
 import fr.sakemaer.relais.features.messaging.domain.usecase.InboundStoragePort
 import fr.sakemaer.relais.features.messaging.domain.usecase.ProcessInboundLxmfUseCase
@@ -147,10 +149,22 @@ class ProcessInboundLxmfCompleteCoverageTest {
         val storage = StubStorage()
         val uc = ProcessInboundLxmfUseCase(storage, clock)
 
-        // Pure reaction from unknown sender when allowUnknownMessages=true -> CREATE_REQUEST_INBOX + maskMedia=true -> returns null
+        // Pure reaction (blank or emoji fallback), contact card, and location pin from unknown sender -> dropped silently even when allowUnknownMessages=true
         storage.privacy = PrivacySettings(allowUnknownMessages = true)
         val reactFields = LxmfInteractionCodec.encodeReactionFields("aa".repeat(32), "👍")
         assertNull(uc.execute(LxmfMessage(dst, src, 1000.0, "", "", reactFields)))
+        assertNull(uc.execute(LxmfMessage(dst, src, 1001.0, "", "👍", reactFields)))
+        val cardFields = LxmfContactCardCodec.encodeFields(
+            LxmfContactCardCodec.ContactCardPayload(destHashHex = "cc".repeat(16), displayName = "Carol"),
+        )
+        assertNull(uc.execute(LxmfMessage(dst, src, 1002.0, "", "Contact", cardFields)))
+        val pinFields = mapOf<Int, Any?>(LxmfConstants.FIELD_LOCATION_PIN to true)
+        assertNull(uc.execute(LxmfMessage(dst, src, 1003.0, "", "Location", pinFields)))
+        val replyFields = LxmfInteractionCodec.encodeReplyFields("bb".repeat(32), "Quote")
+        assertNotNull(uc.execute(LxmfMessage(dst, src, 1004.0, "", "Reply text", replyFields)))
+        assertEquals("TEXT", storage.persistedMessages.last().kind)
+        assertEquals("bb".repeat(32), storage.persistedMessages.last().replyToHash)
+        assertEquals("Quote", storage.persistedMessages.last().replyQuote)
         assertEquals(0, storage.reactions)
 
         // Trusted peer for all attachment sniff tests

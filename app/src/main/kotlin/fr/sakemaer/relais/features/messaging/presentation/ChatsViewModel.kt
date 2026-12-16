@@ -38,6 +38,7 @@ data class ChatsHomeUiState(
     val missedCallsCount: Int = 0,
     val typingByConversation: Map<String, List<PeerTypingState>> = emptyMap(),
     val typingIndicatorsEnabled: Boolean = true,
+    val allowUnknownMessages: Boolean = false,
 )
 
 class ChatsViewModel(
@@ -72,8 +73,10 @@ class ChatsViewModel(
         contactsPart,
         chatsPart,
         messagingRepo.observeTypingIndicators(),
-        profileRepo.observeSettings().map { it.privacySettings.typingIndicatorsEnabled }.distinctUntilChanged(),
-    ) { c, m, typing, typingEnabled ->
+        profileRepo.observeSettings()
+            .map { it.privacySettings.typingIndicatorsEnabled to it.privacySettings.allowUnknownMessages }
+            .distinctUntilChanged(),
+    ) { c, m, typing, privacyFlags ->
         ChatsHomeUiState(
             trustedContacts = c.first,
             pendingRequests = c.second,
@@ -86,7 +89,8 @@ class ChatsViewModel(
             callHistory = m.calls,
             missedCallsCount = m.missed,
             typingByConversation = typing,
-            typingIndicatorsEnabled = typingEnabled,
+            typingIndicatorsEnabled = privacyFlags.first,
+            allowUnknownMessages = privacyFlags.second,
         )
     }.stateIn(
         scope = viewModelScope,

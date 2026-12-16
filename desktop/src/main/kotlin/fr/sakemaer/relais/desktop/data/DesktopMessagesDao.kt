@@ -275,8 +275,9 @@ class DesktopMessagesDao(
         }
     }
 
-    fun listConversations(): List<SharedConversationItem> {
+    fun listConversations(includePendingRequests: Boolean = false): List<SharedConversationItem> {
         val trusted = contactsDao.listContactsByTrust("TRUSTED")
+        val peers = if (includePendingRequests) trusted + contactsDao.listContactsByTrust("REQUEST_PENDING") else trusted
         val groups = contactsDao.listGroups("ACTIVE")
         val prefs = db.withDb { conn ->
             val m = HashMap<String, Triple<Boolean, Boolean, Boolean>>()
@@ -302,8 +303,9 @@ class DesktopMessagesDao(
             isMuted = selfPref.third,
             isSelfNote = true,
         )
-        for (c in trusted) {
+        for (c in peers) {
             val msgs = listMessages(c.destHash)
+            if (!c.isTrusted && msgs.isEmpty()) continue
             val pref = prefs[c.destHash] ?: Triple(false, false, false)
             val unread = msgs.count { !it.outgoing && dbUnreadCountCheck(c.destHash, it.messageHash) }
             items += SharedConversationItem(c.destHash, c.displayName, false, msgs.lastOrNull(), unread, msgs.lastOrNull()?.timestampMs ?: 0L, pref.second, pref.first, pref.third)
@@ -317,10 +319,10 @@ class DesktopMessagesDao(
         return items.sortedWith(compareByDescending<SharedConversationItem> { it.isPinned }.thenByDescending { it.sortTimestampMs })
     }
 
-    fun listPendingRequests(): List<SharedMessageRequest> = contactsDao.listContactsByTrust("REQUEST_PENDING").map { c ->
+    fun listPendingRequests(): List<SharedMessageRequest> = contactsDao.listContactsByTrust("REQUEST_PENDING").mapNotNull { c ->
         val msgs = listMessages(c.destHash)
-        val last = msgs.lastOrNull()
-        SharedMessageRequest(c, last?.body.orEmpty(), msgs.any { it.kind != SharedMessageKind.TEXT })
+        val last = msgs.lastOrNull() ?: return@mapNotNull null
+        SharedMessageRequest(c, last.body, msgs.any { it.kind != SharedMessageKind.TEXT && it.attachmentPath.isBlank() })
     }
 
     private fun dbUnreadCountCheck(convId: String, msgHash: String): Boolean = db.withDb { conn ->

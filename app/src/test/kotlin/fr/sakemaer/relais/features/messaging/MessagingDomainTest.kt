@@ -79,14 +79,19 @@ class MessagingDomainTest {
 
         val storageOff = FakeInboundStorage(PrivacySettings(allowUnknownMessages = false))
         val ucOff = ProcessInboundLxmfUseCase(storageOff, object : WallClock { override fun currentTimeMillis() = 1000L })
-        assertNull(ucOff.execute(msg))
-        assertTrue(storageOff.persistedMessages.isEmpty())
+        assertNull(ucOff.execute(msg)) // Quiet in Message Requests (no push notification)
+        assertEquals(1, storageOff.persistedMessages.size)
+        assertEquals("TEXT", storageOff.persistedMessages.first().kind)
+        assertEquals("Bonjour", storageOff.persistedMessages.first().body)
+        assertNull(storageOff.persistedMessages.first().attachment)
+        assertEquals(listOf(RelaisCryptoPrimitives.toHexLower(aliceDest)), storageOff.pendingCreated)
 
         val storageOn = FakeInboundStorage(PrivacySettings(allowUnknownMessages = true))
         val ucOn = ProcessInboundLxmfUseCase(storageOn, object : WallClock { override fun currentTimeMillis() = 1000L })
         val notif = ucOn.execute(msg)
-        assertNotNull(notif)
+        assertNotNull(notif) // Arrives normally in main inbox with text only
         assertEquals(1, storageOn.persistedMessages.size)
+        assertEquals("TEXT", storageOn.persistedMessages.first().kind)
         assertTrue(storageOn.persistedMessages.first().maskMediaForRequest)
         assertNull(storageOn.persistedMessages.first().attachment)
     }
