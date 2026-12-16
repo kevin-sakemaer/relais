@@ -98,6 +98,12 @@ class MediaQualityAndLoraGuardTest {
         assertTrue(sharedInspectorSrc.contains("SharedContactMediaQualityCard"))
         assertTrue(groupAdapterSrc.contains("buildAdaptedFieldsForTarget"))
         assertTrue(dispSrc.contains("shouldDeferTargetOnLora"))
+
+        val pickerHelperSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/ui/RelaisMediaPickerHelper.kt").readText()
+        val profileVmSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/contacts/presentation/ContactProfileViewModel.kt").readText()
+        assertTrue(pickerHelperSrc.contains("ensurePeerLinkMetricsBeforeMedia("))
+        assertTrue(pickerHelperSrc.indexOf("ensurePeerLinkMetricsBeforeMedia(") < pickerHelperSrc.indexOf("val profile = resolveEffectiveMediaProfile("))
+        assertTrue(profileVmSrc.contains("requestPeerRouteIfMissing("))
     }
 
     @Test

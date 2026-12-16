@@ -188,6 +188,8 @@ class DesktopAppController(
             if (snap != null) updated.withActiveConversationSnapshot(snap) else updated
         }
         val becameVisible = visibleConversationFor(next, _state.value.showCallInDetail)
+        val profileDest = (next.overlay as? fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination.ContactProfile)?.destHash
+        if (profileDest != null) engine.requestPeerRouteIfMissing(profileDest)
         if (becameVisible != null) {
             if (!becameVisible.isGroup && becameVisible.id != SharedConstants.SELF_NOTE_ID) engine.requestPeerRouteIfMissing(becameVisible.id)
             scope.launch { refresh() }
@@ -197,18 +199,14 @@ class DesktopAppController(
     fun setShowCallInDetail(show: Boolean) {
         val cur = _state.value
         _state.value = cur.copy(showCallInDetail = show)
-        if (!show && visibleConversationFor(cur.navState, false) != null) {
-            scope.launch { refresh() }
-        }
+        if (!show && visibleConversationFor(cur.navState, false) != null) scope.launch { refresh() }
     }
 
     fun setWindowMode(mode: SharedWindowMode) {
         if (currentWindowMode == mode) return
         currentWindowMode = mode
         val cur = _state.value
-        if (visibleConversationFor(cur.navState, cur.showCallInDetail) != null) {
-            scope.launch { refresh() }
-        }
+        if (visibleConversationFor(cur.navState, cur.showCallInDetail) != null) scope.launch { refresh() }
     }
 
     private fun visibleConversationFor(nav: SharedNavState, showCall: Boolean, callState: LxstCallEngine.CallState = _state.value.runtime.callSnapshot.state) =
@@ -239,6 +237,7 @@ class DesktopAppController(
 
     fun sendFile(convId: String, isGroup: Boolean, file: File) {
         scope.launch {
+            engine.ensurePeerLinkMetricsBeforeMedia(convId, isGroup)
             val route = if (!isGroup) engine.resolvePeerRoute(convId) else null
             val profile = DesktopMediaSendHelper.resolveEffectiveProfile(
                 convId, isGroup, route, engine.onlineInterfaceSummaries(), identityDao, engine.transport, contactsDao, engine::resolvePeerRoute,

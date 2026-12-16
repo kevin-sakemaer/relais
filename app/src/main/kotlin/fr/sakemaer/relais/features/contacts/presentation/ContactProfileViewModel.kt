@@ -68,6 +68,7 @@ class ContactProfileViewModel(
         val clean = destHash.trim().lowercase()
         if (clean.isNotBlank()) {
             selection.acquire(clean)
+            messagingRepo.requestPeerRouteIfMissing(clean)
         }
     }
 

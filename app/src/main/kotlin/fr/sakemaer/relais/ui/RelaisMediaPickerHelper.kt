@@ -65,6 +65,7 @@ object RelaisMediaPickerHelper {
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
     ): Boolean {
+        outboundGateway.ensurePeerLinkMetricsBeforeMedia(conversationId, isGroup)
         val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
         val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
         val isVideo = mime.startsWith("video/")
@@ -107,7 +108,7 @@ object RelaisMediaPickerHelper {
         return true
     }
 
-    fun sendArbitraryFileUri(
+    suspend fun sendArbitraryFileUri(
         context: Context,
         uri: Uri,
         conversationId: String,
@@ -115,6 +116,7 @@ object RelaisMediaPickerHelper {
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
     ): Boolean {
+        outboundGateway.ensurePeerLinkMetricsBeforeMedia(conversationId, isGroup)
         val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
         val mimeHint = context.contentResolver.getType(uri).orEmpty().lowercase()
         val nameHint = RelaisMediaHelper.readFileName(context, uri, "file.bin")

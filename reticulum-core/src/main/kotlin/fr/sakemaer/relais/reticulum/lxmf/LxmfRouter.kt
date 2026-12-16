@@ -377,9 +377,16 @@ class LxmfRouter(
             val resourceReceiver = LxmfStreamingTransferHelper.createResourceReceiver(link, spoolDir, transport, allowAttachmentsFromSender, ::deliverInboundIfNew, ::log)
             val prevClosed = link.onClosed
             link.onClosed = { resourceReceiver.cancel(); prevClosed?.invoke() }
+            link.onRemoteIdentified = { remoteId ->
+                if (remoteId.publicKey.size == RnsConstants.PUBLIC_KEY_BYTES) {
+                    val peer = RnsDestination.destinationHash(remoteId, LxmfConstants.APP_NAME, LxmfConstants.ASPECT_DELIVERY)
+                    LxmfStreamingTransferHelper.recordInboundLinkMetrics(transport, link, peer)
+                }
+            }
             link.onPacketWithRaw = { packet, plaintext ->
                 runCatching { link.provePacket(packet) }
                 LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }?.let { raw ->
+                    if (raw.signatureValid) LxmfStreamingTransferHelper.recordInboundLinkMetrics(transport, link, raw.sourceHash)
                     deliverInboundIfNew(LxmfStreamingTransferHelper.stripUntrustedAttachmentsIfNeeded(raw, allowAttachmentsFromSender), "direct")
                 }
             }

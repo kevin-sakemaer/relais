@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.9",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Linux Wi-Fi LAN AutoInterface, Desktop RNS 1.6.2 Sync Parity & Route Upgrades",
+            fr = "AutoInterface Wi-Fi Linux, synchro Bureau RNS 1.6.2 et persistance des routes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added Linux predictable Wi-Fi interface support (wlp*/wlo*/wlx*) to AutoInterface while ignoring virtual container/VM bridges (virbr*, docker*, veth*, br-*), and fixed IPv4 LAN fallback receiver liveness alongside a local rnsd daemon.",
+                fr = "Prise en charge des interfaces Wi-Fi Linux (wlp*/wlo*/wlx*) dans AutoInterface en ignorant les ponts virtuels (virbr*, docker*, veth*, br-*), et maintien fiable du repli LAN IPv4 lorsque rnsd occupe le port IPv6.",
+            ),
+            SharedLocalizedText(
+                en = "Brought Desktop to RNS 1.6.2 parity with persistent SQLite destination stamp caching, periodic re-announces, automatic propagation sync, backup propagation nodes, and immediate LAN peer discovery announces.",
+                fr = "Alignement du client Bureau sur RNS 1.6.2 avec cache SQLite des tampons d’annonce, ré-annonces périodiques, synchronisation automatique du relais de propagation, relais de secours et annonces dès détection d’un pair local.",
+            ),
+            SharedLocalizedText(
+                en = "Persisted shorter LAN/hub route upgrades directly into SQLite, prevented emitting invalid unstamped announces when stamps are required, and scaled multi-hop Direct Link timeouts smoothly.",
+                fr = "Mise à jour persistante en base SQLite des meilleures routes locales ou Internet découvertes, blocage des annonces non estampillées lorsque RNS 1.6.2 l’exige et adaptation du délai de lien direct multi-sauts.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.8",
         date = "2026-12-13",
         title = SharedLocalizedText(

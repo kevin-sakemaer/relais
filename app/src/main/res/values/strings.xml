@@ -517,6 +517,11 @@
     <string name="attach_video_blocked_toast">Videos are disabled on LoRa links</string>
     <string name="attach_file_too_large_lora_toast">File exceeds the 64 KiB LoRa limit</string>
     <string name="contact_media_quality_title">Active media quality</string>
+    <string name="contact_media_quality_help_cd">Media quality details</string>
+    <string name="media_tier_short_4k">4K / Original</string>
+    <string name="media_tier_short_1080p">1080p HD</string>
+    <string name="media_tier_short_720p">720p Compact</string>
+    <string name="media_tier_short_lora">Low bandwidth / LoRa</string>
     <string name="contact_add_to_contacts">Add to contacts</string>
     <string name="media_tier_4k">4K / Original (4096 px photos)</string>
     <string name="media_tier_1080p">1080p HD (2560 px photos)</string>

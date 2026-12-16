@@ -337,7 +337,10 @@ class DesktopNodeEngine(
     fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
     fun sendReadReceipts(convId: String, hashes: List<String>) = outbound.sendReadReceipts(scope, router, transport, convId, hashes)
     fun resolvePeerRoute(destHash: String): PeerRouteInfo? = routeTracker.resolvePeerRoute(destHash, transport, identityDao)
-    fun requestPeerRouteIfMissing(destHash: String) = routeTracker.requestPeerRouteIfMissing(destHash, transport, contactsDao, scope)
+    fun requestPeerRouteIfMissing(destHash: String) =
+        routeTracker.requestPeerRouteIfMissing(destHash, transport, contactsDao, identityDao, { localIdentity }, scope)
+    suspend fun ensurePeerLinkMetricsBeforeMedia(convId: String, isGroup: Boolean, timeoutMs: Long = 2_500L) =
+        routeTracker.ensurePeerLinkMetricsBeforeMedia(convId, isGroup, transport, contactsDao, identityDao, localIdentity, timeoutMs)
 
     fun startCall(destHash: String) {
         val eng = callEngine ?: return

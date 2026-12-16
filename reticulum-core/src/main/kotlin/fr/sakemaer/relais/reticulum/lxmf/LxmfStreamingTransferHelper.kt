@@ -177,6 +177,12 @@ internal object LxmfStreamingTransferHelper {
         return if (filtered.size == msg.fields.size) msg else msg.copy(fields = filtered)
     }
 
+    internal fun recordInboundLinkMetrics(transport: RnsTransport, link: RnsLink, peerDest16: ByteArray) {
+        val rttSec = link.rttSeconds
+        if (peerDest16.size != RnsConstants.TRUNCATED_HASH_BYTES || rttSec <= 0.0) return
+        transport.linkMetrics.record(peerDest16, link.mtu, (rttSec * 1000.0).toLong().coerceAtLeast(1L))
+    }
+
     fun createResourceReceiver(
         link: RnsLink,
         spoolDir: File?,
@@ -189,13 +195,19 @@ internal object LxmfStreamingTransferHelper {
         spoolDir = spoolDir,
         onCompletedFile = { _, file ->
             val msg = unpackCompletedFile(file, spoolDir, transport, allowAttachmentsFromSender)
-            if (msg != null) deliverInboundIfNew(msg, "resource-stream") else log("RX streamed resource unpack null")
+            if (msg != null) {
+                if (msg.signatureValid) recordInboundLinkMetrics(transport, link, msg.sourceHash)
+                deliverInboundIfNew(msg, "resource-stream")
+            } else log("RX streamed resource unpack null")
         },
         onSplitFirstSegmentCheck = createSplitFirstSegmentCheck(allowAttachmentsFromSender),
         onCompleted = { _, data ->
             val raw = LxmfCodec.unpackDirect(data) { src -> transport.pathTable.recallIdentity(src) }
             val msg = raw?.let { stripUntrustedAttachmentsIfNeeded(it, allowAttachmentsFromSender) }
-            if (msg != null) deliverInboundIfNew(msg, "resource") else log("RX resource unpackDirect null (${data.size}B)")
+            if (msg != null) {
+                if (msg.signatureValid) recordInboundLinkMetrics(transport, link, msg.sourceHash)
+                deliverInboundIfNew(msg, "resource")
+            } else log("RX resource unpackDirect null (${data.size}B)")
         },
     ).apply { onLog = log }
 }

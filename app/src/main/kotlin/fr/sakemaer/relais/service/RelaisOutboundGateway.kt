@@ -39,6 +39,7 @@ class RelaisOutboundGateway(
 
     private val scope: CoroutineScope get() = engineCoordinator.serviceScope
     private val lastPathLookups = ConcurrentHashMap<String, PathLookupAttempt>()
+    private val peerLinkProbeHelper = RelaisPeerLinkProbeHelper()
 
     fun sendTextMessage(
         conversationId: String,
@@ -215,6 +216,7 @@ class RelaisOutboundGateway(
                         hops = livePath.hops,
                     ),
                 )
+                peerLinkProbeHelper.probePeerIfEligible(cleanHex, contactsDao, identityDao, engineCoordinator, timeoutMs = 4_500L)
                 return@launch
             }
             val onlineIds = t.getRegisteredInterfaces().asSequence().filter { it.isOnline }.map { it.id }.toSet()
@@ -241,8 +243,22 @@ class RelaisOutboundGateway(
             if (!allowed) return@launch
             Log.i("RelaisRouteLookup", "Requesting path for ${cleanHex.take(8)} across ${onlineIds.size} online interface(s)")
             runCatching { t.requestPath(destBytes) }
+            peerLinkProbeHelper.probePeerIfEligible(cleanHex, contactsDao, identityDao, engineCoordinator, timeoutMs = 4_500L)
         }
     }
+
+    suspend fun ensurePeerLinkMetricsBeforeMedia(
+        conversationId: String,
+        isGroup: Boolean,
+        timeoutMs: Long = 2_500L,
+    ) = peerLinkProbeHelper.ensureMetricsBeforeMedia(
+        conversationId = conversationId,
+        isGroup = isGroup,
+        contactsDao = contactsDao,
+        identityDao = identityDao,
+        engineCoordinator = engineCoordinator,
+        timeoutMs = timeoutMs,
+    )
 
     fun startOutboundCall(destHashHex: String, label: String): Boolean {
         if (SelfNoteConversation.isSelfNote(destHashHex)) return false

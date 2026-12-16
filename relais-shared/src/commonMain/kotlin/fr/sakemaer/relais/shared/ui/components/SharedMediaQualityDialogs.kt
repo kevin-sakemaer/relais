@@ -20,6 +20,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,8 +116,39 @@ fun SharedLoraMediaConstraintsDialog(
 @Composable
 fun SharedContactMediaQualityCard(
     profile: EffectiveMediaProfile,
-    onClickLoraHelp: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    var showDetails by remember { mutableStateOf(false) }
+    val shortTierKey = when (profile.tier) {
+        MediaQualityTier.ULTRA_4K -> "media_tier_short_4k"
+        MediaQualityTier.HD_1080P -> "media_tier_short_1080p"
+        MediaQualityTier.COMPACT_720P -> "media_tier_short_720p"
+        MediaQualityTier.LOW_LORA -> "media_tier_short_lora"
+    }
+    Card(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(tr("contact_media_quality_title"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(tr(shortTierKey), style = MaterialTheme.typography.bodyMedium)
+            }
+            IconButton(onClick = { showDetails = true }, modifier = Modifier.handCursor()) {
+                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = tr("contact_media_quality_help_cd"), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+    if (showDetails) {
+        SharedContactMediaQualityDetailsDialog(profile = profile, onDismiss = { showDetails = false })
+    }
+}
+
+@Composable
+fun SharedContactMediaQualityDetailsDialog(
+    profile: EffectiveMediaProfile,
+    onDismiss: () -> Unit,
 ) {
     val tierKey = when (profile.tier) {
         MediaQualityTier.ULTRA_4K -> "media_tier_4k"
@@ -136,31 +171,42 @@ fun SharedContactMediaQualityCard(
         MediaResolutionReason.MANUAL_COMPACT,
         MediaResolutionReason.MANUAL_LORA, -> "media_reason_manual"
     }
-    Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(tr("contact_media_quality_title"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(tr(tierKey), style = MaterialTheme.typography.bodyMedium)
-                Text(tr(reasonKey), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("contact_media_quality_title")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr(tierKey), style = MaterialTheme.typography.titleSmall)
+                Text(tr(reasonKey), style = MaterialTheme.typography.bodyMedium)
                 if (profile.observedMtu != null && profile.observedRttMs != null) {
                     Text(
                         tr("media_metrics_detail", profile.observedMtu, profile.observedRttMs),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (profile.isLoraConstrained) {
+                    val loraBodyKey = when (profile.fallbackReason) {
+                        MediaFallbackReason.DIRECT_LORA_ROUTE -> "lora_media_dialog_body_route"
+                        MediaFallbackReason.LORA_ONLY_ONLINE -> "lora_media_dialog_body_online"
+                        MediaFallbackReason.SLOW_LINK_HEURISTIC -> "lora_media_dialog_body_slow"
+                        MediaFallbackReason.MANUAL_LORA_MODE,
+                        MediaFallbackReason.NONE, -> "lora_media_dialog_body_manual"
+                    }
+                    Text(
+                        tr(loraBodyKey),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            if (profile.isLoraConstrained) {
-                IconButton(onClick = onClickLoraHelp, modifier = Modifier.handCursor()) {
-                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = tr("lora_media_help_cd"), tint = MaterialTheme.colorScheme.primary)
-                }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) {
+                Text(tr("action_close"))
             }
-        }
-    }
+        },
+    )
 }
 
 fun mediaQualityLabelKey(mode: MediaQualityMode): String = when (mode) {
