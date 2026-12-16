@@ -95,6 +95,8 @@
 
     <!-- Conversation & Composer -->
     <string name="composer_hint">Message…</string>
+    <string name="composer_caption_hint">Ajouter une légende…</string>
+    <string name="action_remove_attachment">Retirer la pièce jointe</string>
     <string name="composer_hold_to_record">Maintenir le micro pour parler, glisser à gauche pour annuler</string>
     <string name="composer_recording">Enregistrement %1$s</string>
     <string name="composer_slide_cancel">Glisser à gauche pour annuler</string>

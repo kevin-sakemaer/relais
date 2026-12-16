@@ -40,6 +40,7 @@ import fr.sakemaer.relais.shared.ui.screens.SharedCallDetailPane
 import fr.sakemaer.relais.shared.ui.screens.SharedCallsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsSearchPane
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
 import fr.sakemaer.relais.shared.ui.screens.SharedConversationPane
 import fr.sakemaer.relais.shared.ui.screens.SharedForwardPickerDialog
 import fr.sakemaer.relais.shared.ui.screens.SharedImageLightboxDialog
@@ -321,10 +322,7 @@ private fun DesktopSplitShell(
                                 },
                                 onSendText = { txt, rep -> controller.sendText(conv.id, conv.isGroup, txt, rep) },
                                 onTypingChanged = { active -> if (!isSelf && !conv.isGroup) controller.sendTyping(conv.id, active) },
-                                onAttachFile = {
-                                    val file = controller.platform.pickOpenFile("Attach file or image") ?: return@SharedConversationPane
-                                    controller.sendFile(conv.id, conv.isGroup, file)
-                                },
+                                onAttachFile = { controller.platform.pickOpenFile("Attach file or image")?.let { controller.stageFile(conv.id, conv.isGroup, it) } },
                                 onToggleVoiceRecord = { controller.toggleVoiceRecord(conv.id, conv.isGroup) },
                                 onToggleVoicePlay = controller::toggleVoicePlay,
                                 onOpenImage = { controller.setLightbox(it) },
@@ -350,6 +348,9 @@ private fun DesktopSplitShell(
                                 replyTarget = state.replyTargetsByConversation[convKey],
                                 onReplyTargetChange = { controller.setReplyTarget(conv.id, it) },
                                 loraMediaFallbackReason = if (snapshotMatches) state.activeMediaProfile.fallbackReason else fr.sakemaer.relais.features.media.domain.MediaFallbackReason.NONE,
+                                pendingAttachment = state.pendingAttachmentsByConversation[convKey]?.let { SharedPendingAttachment(it.display, it.previewBitmap) },
+                                isPreparingMedia = convKey in state.preparingMediaConversations,
+                                onRemovePendingAttachment = { controller.clearPendingAttachment(conv.id) },
                             )
                         }
                     }

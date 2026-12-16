@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val earlyLegacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.1",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "In-app Changelog",
+            fr = "Journal des nouveautés intégré",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a Changelog entry in Settings (and clickable version footer) to follow release notes directly in the app.",
+                fr = "Ajout d’une entrée Changelog dans les Paramètres (et sur le pied de page de version) pour suivre les évolutions directement dans l’app.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.0",
         date = "2026-12-12",
         title = SharedLocalizedText(

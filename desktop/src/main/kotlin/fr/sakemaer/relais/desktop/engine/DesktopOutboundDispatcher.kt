@@ -96,6 +96,8 @@ internal class DesktopOutboundDispatcher(
         isGroup: Boolean,
         att: DesktopMediaSendHelper.PreparedDesktopAttachment,
         onStateUpdated: (() -> Unit)? = null,
+        caption: String = "",
+        replyTo: SharedMessage? = null,
     ) {
         val vaultPath = try {
             when {
@@ -110,7 +112,7 @@ internal class DesktopOutboundDispatcher(
             vault.saveThumbnailBytes(vaultPath, att.thumbJpegBytes)
         }
         val metaJson = MediaPreviewMetadata.encode(att.width, att.height)
-        sendVaultedMessage(router, transport, convId, isGroup, "", att.kind, vaultPath, att.fileName, att.mimeType, att.sizeBytes, att.durationMs, null, onStateUpdated, metaJson)
+        sendVaultedMessage(router, transport, convId, isGroup, caption.trim(), att.kind, vaultPath, att.fileName, att.mimeType, att.sizeBytes, att.durationMs, replyTo, onStateUpdated, metaJson)
     }
 
     suspend fun sendTextOrMedia(

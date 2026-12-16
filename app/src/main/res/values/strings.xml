@@ -95,6 +95,8 @@
 
     <!-- Conversation & Composer -->
     <string name="composer_hint">Message…</string>
+    <string name="composer_caption_hint">Add a caption…</string>
+    <string name="action_remove_attachment">Remove attachment</string>
     <string name="composer_hold_to_record">Hold mic to record, slide left to cancel</string>
     <string name="composer_recording">Recording %1$s</string>
     <string name="composer_slide_cancel">Slide left to cancel</string>

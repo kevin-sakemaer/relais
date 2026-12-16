@@ -73,9 +73,11 @@ class RelaisOutboundGateway(
         mediaDurationMs: Long = 0L,
         caption: String = "",
         metadataJson: String = "",
+        replyToHash: String = "",
+        replyQuote: String = "",
     ) {
         RelaisTypingDispatcher.resetLocalThrottle(conversationId)
-        val row = createLocalMessage(conversationId, isGroup, caption.trim(), kind, attachmentPath, attachmentMime, attachmentName, attachmentSizeBytes, mediaDurationMs, metadataJson)
+        val row = createLocalMessage(conversationId, isGroup, caption.trim(), kind, attachmentPath, attachmentMime, attachmentName, attachmentSizeBytes, mediaDurationMs, metadataJson, replyToHash, replyQuote)
         dispatchAsync(row)
     }
 

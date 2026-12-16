@@ -2,6 +2,24 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.23",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Predictive Back & Fluid Hero Transitions",
+            fr = "Animations fluides, Heroes & retour prédictif",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Enabled native Android 15 Predictive Back gestures with live card shrinking over the previous screen, plus Material 3 depth transitions across screens and tabs.",
+                fr = "Activation du retour prédictif Android 15 avec rétrécissement fluide de la page sur l’écran précédent et transitions Material 3 entre les écrans et onglets.",
+            ),
+            SharedLocalizedText(
+                en = "Added Hero shared-element animations for conversation avatars and titles (list -> chat -> contact/group info) as well as photo thumbnails -> full-screen lightbox.",
+                fr = "Ajout des animations Hero sur les avatars et titres (liste -> discussion -> fiche contact/groupe) ainsi que sur l’ouverture plein écran des photos.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.22",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -352,20 +370,6 @@ internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = li
             SharedLocalizedText(
                 en = "Added multi-segment Reticulum Resource transfers so large files such as the Relais APK transfer cleanly between peers.",
                 fr = "Support des transferts Resource Reticulum multi-segments pour envoyer des fichiers volumineux (comme l’APK Relais) entre pairs.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.1",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "In-app Changelog",
-            fr = "Journal des nouveautés intégré",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a Changelog entry in Settings (and clickable version footer) to follow release notes directly in the app.",
-                fr = "Ajout d’une entrée Changelog dans les Paramètres (et sur le pied de page de version) pour suivre les évolutions directement dans l’app.",
             ),
         ),
     ),

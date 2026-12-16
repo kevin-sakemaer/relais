@@ -225,30 +225,25 @@ class DesktopAppController(
 
     fun updateDraft(convId: String, text: String) { _state.update { it.withDraft(convId, text) } }
     fun setReplyTarget(convId: String, target: SharedMessage?) { _state.update { it.withReplyTarget(convId, target) } }
+    fun clearPendingAttachment(convId: String) { _state.update { it.withPendingAttachment(convId, null) } }
 
     fun sendText(convId: String, isGroup: Boolean, text: String, replyTo: SharedMessage?) {
-        _state.update { it.withDraft(convId, "").withReplyTarget(convId, null) }
-        scope.launch { engine.sendTextOrMedia(convId, isGroup, text, SharedMessageKind.TEXT, replyTo = replyTo) }
-    }
-
-    fun resolveContactMediaProfile(destHash: String) = DesktopMediaSendHelper.resolveEffectiveProfile(
-        destHash, false, engine.resolvePeerRoute(destHash), engine.onlineInterfaceSummaries(), identityDao, engine.transport,
-    )
-
-    fun sendFile(convId: String, isGroup: Boolean, file: File) {
-        scope.launch {
-            engine.ensurePeerLinkMetricsBeforeMedia(convId, isGroup)
-            val route = if (!isGroup) engine.resolvePeerRoute(convId) else null
-            val profile = DesktopMediaSendHelper.resolveEffectiveProfile(
-                convId, isGroup, route, engine.onlineInterfaceSummaries(), identityDao, engine.transport, contactsDao, engine::resolvePeerRoute,
-            )
-            when (val res = DesktopMediaSendHelper.prepareFileToSend(file, profile, media, vault.dirs.exportCacheDir)) {
-                is DesktopMediaSendHelper.PrepareOutcome.Blocked -> showToast(res.errorToast)
-                is DesktopMediaSendHelper.PrepareOutcome.Ready -> engine.sendPreparedAttachment(convId, isGroup, res.attachment)
-                null -> Unit
-            }
+        var staged: DesktopPendingAttachment? = null
+        _state.update { cur ->
+            staged = cur.pendingAttachmentsByConversation[convId.lowercase()]
+            val next = cur.withDraft(convId, "").withReplyTarget(convId, null).withPendingAttachment(convId, null)
+            if (staged != null) next.withPreparingMedia(convId, true) else next
         }
+        val att = staged
+        if (att != null) DesktopPendingAttachmentHelper.sendStagedAsync(scope, _state, convId, isGroup, att.file, text.trim(), replyTo, engine, identityDao, contactsDao, media, vault, ::showToast)
+        else if (text.isNotBlank()) scope.launch { engine.sendTextOrMedia(convId, isGroup, text, SharedMessageKind.TEXT, replyTo = replyTo) }
     }
+
+    fun stageFile(convId: String, isGroup: Boolean, file: File) =
+        DesktopPendingAttachmentHelper.stageAsync(scope, _state, convId, isGroup, file, engine, identityDao, contactsDao, media, vault, ::showToast)
+
+    fun resolveContactMediaProfile(destHash: String) = DesktopMediaSendHelper.resolveEffectiveProfile(destHash, false, engine.resolvePeerRoute(destHash), engine.onlineInterfaceSummaries(), identityDao, engine.transport)
+    fun sendFile(convId: String, isGroup: Boolean, file: File) { scope.launch { DesktopPendingAttachmentHelper.sendStagedAttachment(convId, isGroup, file, "", null, engine, identityDao, contactsDao, media, vault)?.let(::showToast) } }
 
     fun toggleVoiceRecord(convId: String, isGroup: Boolean) {
         if (!_state.value.isRecordingVoice) {
