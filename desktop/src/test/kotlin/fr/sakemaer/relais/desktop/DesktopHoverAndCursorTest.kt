@@ -216,11 +216,11 @@ class DesktopHoverAndCursorTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("New call").performMouseInput {
+            onNodeWithText("Call").performMouseInput {
                 enter(center)
                 moveTo(center)
             }
-            onNodeWithText("New call").performClick()
+            onNodeWithText("Call").performClick()
             assertEquals(1, callClicked)
         }
 
@@ -306,7 +306,7 @@ class DesktopHoverAndCursorTest {
         val strictDividerFiles = listOf(
             File(appFeatures, "messaging/presentation/ConversationActionsSheet.kt"),
             File(appFeatures, "messaging/presentation/MessageActionsSheet.kt"),
-            File(appFeatures, "contacts/presentation/ContactProfileScreen.kt"),
+            File(uiScreens, "SharedContactProfileScreen.kt"),
             File(appFeatures, "settings/presentation/SettingsScreen.kt"),
             File(appFeatures, "groups/presentation/GroupInfoScreen.kt"),
             File(appFeatures, "settings/presentation/ShareApkSheet.kt"),

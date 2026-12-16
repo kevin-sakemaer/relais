@@ -155,6 +155,13 @@ fun ContactProfileLocationOverlay(
         announcedNameOverride = latestAnnouncedName,
         sharedMediaCount = sharedMediaCount,
         onCall = { onStartCall(contact.destHash, contact.displayName) },
+        onCopyAddress = {
+            RelaisMediaPickerHelper.copyToClipboard(
+                context,
+                contact.destHash,
+                context.getString(R.string.contact_address_copied),
+            )
+        },
         onRename = { newName -> viewModel.rename(contact.destHash, newName) },
         onClearCustomName = { viewModel.clearCustomName(contact.destHash) },
         onShareLocation = { showLocationPicker = true },

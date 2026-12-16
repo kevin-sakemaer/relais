@@ -15,28 +15,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -67,7 +58,6 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
-import fr.sakemaer.relais.shared.ui.components.SharedContactMediaQualityCard
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
@@ -85,106 +75,54 @@ fun SharedContactProfilePane(
     onStartCall: () -> Unit,
     onSeeTelemetry: () -> Unit,
     onOpenSharedMedia: () -> Unit,
-    onIntroducePeer: (SharedContact) -> Unit,
+    onIntroducePeer: (SharedContact) -> Unit = {},
     onBlockContact: () -> Unit,
     onDeleteContact: () -> Unit,
     onClose: () -> Unit,
+    onClearCustomName: () -> Unit = { onRename("") },
+    onIntroduceTo: ((otherDestHash: String, note: String) -> Unit)? = null,
+    announcedNameOverride: String? = null,
+    sharedMediaCount: Int = 0,
+    hasTelemetry: Boolean = false,
+    isTelemetryLiveNow: Boolean = false,
     mediaProfile: EffectiveMediaProfile? = null,
     onAddToContacts: (() -> Unit)? = null,
 ) {
-    var showRename by remember { mutableStateOf(false) }
-    var showIntroduce by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = {
-            SharedOverlayTopBar(title = tr("contact_profile_title"), useTrailingCloseButton = useTrailingCloseButton, onCloseOrBack = onClose)
+    val otherTrusted = remember(trustedContacts, contact.destHash) {
+        trustedContacts.filter { !it.destHash.equals(contact.destHash, ignoreCase = true) }
+    }
+    SharedContactProfileScreen(
+        destHash = contact.destHash,
+        displayName = contact.displayName,
+        customName = contact.customName,
+        announcedName = contact.announcedName,
+        isTrusted = contact.isTrusted,
+        otherTrustedContacts = otherTrusted,
+        hasTelemetry = hasTelemetry,
+        isTelemetryLiveNow = isTelemetryLiveNow,
+        announcedNameOverride = announcedNameOverride,
+        sharedMediaCount = sharedMediaCount,
+        onCall = onStartCall,
+        onCopyAddress = onCopyHash,
+        onRename = onRename,
+        onClearCustomName = onClearCustomName,
+        onShareLocation = null,
+        onViewTelemetry = onSeeTelemetry,
+        onOpenSharedMedia = onOpenSharedMedia,
+        onIntroduceTo = { otherDest, note ->
+            if (onIntroduceTo != null) {
+                onIntroduceTo(otherDest, note)
+            } else {
+                otherTrusted.firstOrNull { it.destHash.equals(otherDest, ignoreCase = true) }?.let(onIntroducePeer)
+            }
         },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SharedRelaisAvatar(name = contact.displayName, idHint = contact.destHash, size = 72.dp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(contact.displayName, style = MaterialTheme.typography.headlineSmall)
-                IconButton(onClick = { showRename = true }, modifier = Modifier.handCursor()) {
-                    Icon(Icons.Default.Edit, contentDescription = tr("contact_rename"), modifier = Modifier.size(18.dp))
-                }
-            }
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(tr("adv_id_lxmf"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Text(LxmaUriCodec.formatShortHash(contact.destHash), fontFamily = FontFamily.Monospace)
-                    }
-                    IconButton(onClick = onCopyHash, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, contentDescription = tr("action_copy")) }
-                }
-            }
-            if (mediaProfile != null) {
-                SharedContactMediaQualityCard(profile = mediaProfile)
-            }
-
-            SharedActionRow(headlineContent = { Text(tr("calls_new_call")) }, leadingContent = { Icon(Icons.Default.Call, null) }, onClick = onStartCall)
-            SharedActionRow(headlineContent = { Text(tr("contact_view_telemetry")) }, leadingContent = { Icon(Icons.Default.LocationOn, null) }, onClick = onSeeTelemetry)
-            SharedActionRow(headlineContent = { Text(tr("shared_media_title")) }, leadingContent = { Icon(Icons.Default.PermMedia, null) }, onClick = onOpenSharedMedia)
-            val otherContacts = remember(trustedContacts, contact.destHash) {
-                trustedContacts.filter { !it.destHash.equals(contact.destHash, ignoreCase = true) }
-            }
-            if (otherContacts.isNotEmpty()) {
-                SharedActionRow(headlineContent = { Text(tr("contact_introduce_to")) }, leadingContent = { Icon(Icons.Default.Share, null) }, onClick = { showIntroduce = true })
-            }
-            HorizontalDivider()
-            if (!contact.isTrusted && onAddToContacts != null) {
-                SharedActionRow(headlineContent = { Text(tr("contact_add_to_contacts")) }, leadingContent = { Icon(Icons.Default.PersonAdd, null, tint = MaterialTheme.colorScheme.primary) }, onClick = onAddToContacts)
-            }
-            SharedActionRow(
-                headlineContent = { Text(tr("action_block"), color = MaterialTheme.colorScheme.error) },
-                leadingContent = { Icon(Icons.Default.Block, null, tint = MaterialTheme.colorScheme.error) },
-                onClick = onBlockContact,
-            )
-            SharedActionRow(
-                headlineContent = { Text(tr("action_delete"), color = MaterialTheme.colorScheme.error) },
-                leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                onClick = onDeleteContact,
-            )
-        }
-    }
-
-    if (showRename) {
-        var newName by remember(contact.displayName) { mutableStateOf(contact.customName.ifBlank { contact.displayName }) }
-        AlertDialog(
-            onDismissRequest = { showRename = false },
-            title = { Text(tr("contact_rename")) },
-            text = { OutlinedTextField(value = newName, onValueChange = { newName = it }, singleLine = true) },
-            confirmButton = {
-                Button(enabled = newName.isNotBlank(), onClick = { showRename = false; onRename(newName.trim()) }, modifier = Modifier.handCursor(newName.isNotBlank())) {
-                    Text(tr("action_save"))
-                }
-            },
-            dismissButton = { TextButton(onClick = { showRename = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
-        )
-    }
-
-    if (showIntroduce) {
-        val candidates = trustedContacts.filter { !it.destHash.equals(contact.destHash, ignoreCase = true) }
-        AlertDialog(
-            onDismissRequest = { showIntroduce = false },
-            title = { Text(tr("contact_introduce_to")) },
-            text = {
-                LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                    items(candidates, key = { it.destHash }) { target ->
-                        SharedActionRow(
-                            headlineContent = { Text(target.displayName) },
-                            leadingContent = { SharedRelaisAvatar(name = target.displayName, idHint = target.destHash, size = 34.dp) },
-                            onClick = { showIntroduce = false; onIntroducePeer(target) },
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showIntroduce = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
-        )
-    }
+        onBlock = onBlockContact,
+        onDelete = onDeleteContact,
+        onBack = onClose,
+        onAcceptContact = onAddToContacts,
+        useTrailingCloseButton = useTrailingCloseButton,
+        effectiveMediaProfile = mediaProfile,
+    )
 }
 
 @Composable

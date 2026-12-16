@@ -227,7 +227,8 @@ class RenameRandomNameAndBatteryTelemetryTest {
                 settingsSrc.contains("action_generate_random_name"),
         )
         assertTrue(
-            profileSrc.contains("onRename") && profileSrc.contains("RenameContactDialog"),
+            profileSrc.contains("onRename") &&
+                profileSrc.contains("SharedContactProfileScreen("),
         )
         assertTrue(
             mapDialogSrc.contains("batteryPercent"),
@@ -255,7 +256,9 @@ class RenameRandomNameAndBatteryTelemetryTest {
         val modelsSrc = File(mainSrc, "data/db/RelaisDbModels.kt").readText()
         val daoSrc = File(mainSrc, "data/db/ContactsAndGroupsDao.kt").readText()
         val profileSrc = File(mainSrc, "features/contacts/presentation/ContactProfileScreen.kt").readText()
-        val dialogsSrc = File(mainSrc, "features/contacts/presentation/ContactProfileDialogs.kt").readText()
+        val sharedScreensDir = File(findRepoRoot(), "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens")
+        val sharedProfileSrc = File(sharedScreensDir, "SharedContactProfileScreen.kt").readText()
+        val dialogsSrc = File(sharedScreensDir, "SharedContactProfileDialogs.kt").readText()
         val engineSrc = File(mainSrc, "service/RelaisNodeEngineCoordinator.kt").readText()
 
         val dbVer = Regex("""const\s+val\s+DB_VERSION\s*=\s*(\d+)""").find(schemaSrc)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
@@ -274,13 +277,15 @@ class RenameRandomNameAndBatteryTelemetryTest {
             daoSrc.contains("put(\"custom_name\"") && daoSrc.contains("fun updateAnnouncedNameIfKnown("),
         )
         assertTrue(
-            "ContactProfileScreen must place Edit button in TopAppBar actions and show published name",
-            profileSrc.contains("actions = {") &&
-                profileSrc.contains("Icons.Default.Edit") &&
-                profileSrc.contains("contact_announced_name_sub"),
+            "SharedContactProfileScreen must place Edit button in TopAppBar actions and show published name",
+            profileSrc.contains("SharedContactProfileScreen(") &&
+                sharedProfileSrc.contains("actions = {") &&
+                sharedProfileSrc.contains("Icons.Default.Edit") &&
+                sharedProfileSrc.contains("contact_announced_name_sub") &&
+                sharedProfileSrc.contains("SharedRenameContactDialog("),
         )
         assertFalse(
-            "ContactProfileDialogs must NOT show random-name generator (reserved for Onboarding and Profile)",
+            "SharedContactProfileDialogs must NOT show random-name generator (reserved for Onboarding and Profile)",
             dialogsSrc.contains("RandomDisplayNameGenerator") || dialogsSrc.contains("Icons.Default.Casino"),
         )
         assertTrue(

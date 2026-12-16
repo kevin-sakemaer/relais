@@ -301,14 +301,20 @@ class NonGpsTelemetryAndOverviewTest {
     fun telemetryUiWiringRespectsCleanProfileMoreVertGatingAndNonGpsView() {
         val mainSrc = File(findRepoRoot(), "app/src/main/kotlin/fr/sakemaer/relais")
         val profileSrc = File(mainSrc, "features/contacts/presentation/ContactProfileScreen.kt").readText()
+        val sharedProfileSrc = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedContactProfileScreen.kt",
+        ).readText()
         val overlaySrc = File(mainSrc, "ui/ContactProfileLocationOverlay.kt").readText()
         val dialogSrc = File(mainSrc, "features/location/presentation/ContactLocationMapDialog.kt").readText()
         val enStrings = File(findRepoRoot(), "app/src/main/res/values/strings.xml").readText()
         val frStrings = File(findRepoRoot(), "app/src/main/res/values-fr/strings.xml").readText()
 
         assertTrue(profileSrc.contains("onViewTelemetry"))
-        assertTrue(profileSrc.contains("R.string.contact_view_telemetry"))
+        assertTrue(profileSrc.contains("SharedContactProfileScreen("))
+        assertTrue(sharedProfileSrc.contains("contact_view_telemetry"))
         assertFalse("ContactProfileScreen must stay clean without raw battery widget", profileSrc.contains("batteryPercent"))
+        assertFalse("SharedContactProfileScreen must stay clean without raw battery widget", sharedProfileSrc.contains("batteryPercent"))
 
         assertTrue(overlaySrc.contains("if (showContactLocationMap)"))
         assertTrue(dialogSrc.contains("overview.hasLocation && overview.hasExtraMapTelemetry"))

@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.11",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Clock-Aligned Shared GPS Polling & Battery Optimization",
+            fr = "Poll GPS mutualisé sur créneaux ronds & économie de batterie",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced continuous GPS tracking with a shared clock-aligned scheduler (sending an immediate fix on start, then one shared GNSS fix on round boundaries such as 12:00, 12:05, 12:10) and shut down all location listeners between slots.",
+                fr = "Remplacement du suivi GPS continu par un ordonnanceur partagé aligné sur l’horloge (un point immédiat au démarrage puis 1 seul réveil GPS aux créneaux ronds : 12:00, 12:05, 12:10…) avec coupure complète du GPS entre deux envois.",
+            ),
+            SharedLocalizedText(
+                en = "Added single-flight fix coalescing and a 20-second shared fix cache across all active shared sessions plus hybrid AlarmManager Doze wakeups.",
+                fr = "Mutualisation « single-flight » avec cache de 20 secondes entre tous les destinataires actifs (1 seule acquisition GNSS et lecture batterie par créneau) et réveil hybride AlarmManager face au mode Doze.",
+            ),
+            SharedLocalizedText(
+                en = "Updated live location update frequencies to 1 min, 5 min, 10 min, 15 min, and 30 min (added 10 min and removed 30 sec with automatic fallback to 1 min).",
+                fr = "Mise à jour des fréquences de partage à 1 min, 5 min, 10 min, 15 min et 30 min (ajout de 10 min et retrait de 30 s avec repli automatique vers 1 min).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.9",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -362,20 +384,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Fixed missing incoming, declined, missed, and busy call records when hanging up or resetting call state immediately, and recorded accurate talk duration.",
                 fr = "Correction des appels entrants, refusés, manqués ou occupés qui n’apparaissaient pas dans l’historique lors d’un raccrochage rapide, avec calcul exact de la durée d’appel.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.20",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Automatic Route & Hop Lookup in Conversations",
-            fr = "Découverte automatique de route et de sauts",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Automatically requests the Reticulum path when opening a 1:1 conversation that has no active route yet, resolving live transport type (Local, Internet, BLE, LoRa) and hop count.",
-                fr = "Interroge automatiquement le réseau Reticulum à l’ouverture d’une conversation 1:1 sans route active pour afficher le type de transport (Local, Internet, BLE, LoRa) et le nombre de sauts.",
             ),
         ),
     ),

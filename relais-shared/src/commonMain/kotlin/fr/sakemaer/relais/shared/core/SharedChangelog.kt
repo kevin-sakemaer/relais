@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.14",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Shared Contact Details UI & Copiable Contact Address",
+                fr = "Fiche contact unifiée et adresse LXMF copiable",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Displayed the contact's full copiable LXMF address directly under the published name (or under the display name when no custom alias is set) in Contact Details, and removed the redundant Verify security code row.",
+                    fr = "Affichage de l’adresse LXMF complète et copiable directement sous le nom publié (ou sous le nom du contact sans alias personnalisé) dans Détails du contact, avec suppression de l’option redondante Vérifier la sécurité.",
+                ),
+                SharedLocalizedText(
+                    en = "Unified Contact Details into a shared Compose Multiplatform screen in :relais-shared so Android and Desktop share the exact same layout, quick-action buttons, published name subtitle, custom alias reset, shared media count, bidirectional contact introductions, and delete confirmation dialog.",
+                    fr = "Unification de la fiche contact dans un écran partagé Compose Multiplatform (:relais-shared) afin qu’Android et Bureau partagent exactement la même interface, les raccourcis d’action, le sous-titre Nom publié, la réinitialisation de l’alias, le compteur de médias partagés, les présentations bidirectionnelles et la confirmation de suppression.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.13",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -337,28 +355,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Pre-seeded relay public keys and refreshed sync immediately when changing Offline Relay settings.",
                     fr = "Pré-chargement de la clé publique du relais et synchronisation immédiate lors d’un changement de relais hors-ligne.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.11",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Clock-Aligned Shared GPS Polling & Battery Optimization",
-                fr = "Poll GPS mutualisé sur créneaux ronds & économie de batterie",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Replaced continuous GPS tracking with a shared clock-aligned scheduler (sending an immediate fix on start, then one shared GNSS fix on round boundaries such as 12:00, 12:05, 12:10) and shut down all location listeners between slots.",
-                    fr = "Remplacement du suivi GPS continu par un ordonnanceur partagé aligné sur l’horloge (un point immédiat au démarrage puis 1 seul réveil GPS aux créneaux ronds : 12:00, 12:05, 12:10…) avec coupure complète du GPS entre deux envois.",
-                ),
-                SharedLocalizedText(
-                    en = "Added single-flight fix coalescing and a 20-second shared fix cache across all active shared sessions plus hybrid AlarmManager Doze wakeups.",
-                    fr = "Mutualisation « single-flight » avec cache de 20 secondes entre tous les destinataires actifs (1 seule acquisition GNSS et lecture batterie par créneau) et réveil hybride AlarmManager face au mode Doze.",
-                ),
-                SharedLocalizedText(
-                    en = "Updated live location update frequencies to 1 min, 5 min, 10 min, 15 min, and 30 min (added 10 min and removed 30 sec with automatic fallback to 1 min).",
-                    fr = "Mise à jour des fréquences de partage à 1 min, 5 min, 10 min, 15 min et 30 min (ajout de 10 min et retrait de 30 s avec repli automatique vers 1 min).",
                 ),
             ),
         ),
