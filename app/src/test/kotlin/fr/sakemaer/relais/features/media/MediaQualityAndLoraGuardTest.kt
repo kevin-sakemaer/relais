@@ -91,11 +91,13 @@ class MediaQualityAndLoraGuardTest {
         assertTrue(frStrings.contains("name=\"media_quality_auto_sub\">4K"))
 
         val profileScreenSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/features/contacts/presentation/ContactProfileScreen.kt").readText()
-        val sharedInspectorSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedInspectorPanes.kt").readText()
+        val sharedProfileSrc = File(root, "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedContactProfileScreen.kt").readText()
+        val desktopOverlaySrc = File(root, "desktop/src/main/kotlin/fr/sakemaer/relais/desktop/ui/DesktopOverlayPane.kt").readText()
         val groupAdapterSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisGroupMediaAdapter.kt").readText()
         val dispSrc = File(root, "app/src/main/kotlin/fr/sakemaer/relais/service/RelaisOutboundDispatcher.kt").readText()
-        assertTrue(profileScreenSrc.contains("SharedContactMediaQualityCard"))
-        assertTrue(sharedInspectorSrc.contains("SharedContactMediaQualityCard"))
+        assertTrue(sharedProfileSrc.contains("SharedContactMediaQualityCard"))
+        assertTrue(profileScreenSrc.contains("SharedContactProfileScreen("))
+        assertTrue(desktopOverlaySrc.contains("SharedContactProfilePane("))
         assertTrue(groupAdapterSrc.contains("buildAdaptedFieldsForTarget"))
         assertTrue(dispSrc.contains("shouldDeferTargetOnLora"))
 

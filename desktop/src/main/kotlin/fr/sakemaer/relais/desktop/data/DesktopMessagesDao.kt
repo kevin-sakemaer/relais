@@ -167,6 +167,16 @@ class DesktopMessagesDao(
         out
     }
 
+    fun countSharedMedia(convId: String): Int = db.withDb { conn ->
+        val clean = convId.trim().lowercase()
+        conn.prepareStatement(
+            "SELECT COUNT(*) FROM messages WHERE conversation_id = ? AND message_kind IN ('IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'LOCATION')",
+        ).use { ps ->
+            ps.setString(1, clean)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
+        }
+    }
+
     fun getMessage(hash: String): SharedMessage? = db.withDb { conn ->
         conn.prepareStatement(
             "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms, read_at_ms FROM messages WHERE message_hash = ?",

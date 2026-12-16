@@ -48,7 +48,7 @@ class DesktopContactsGroupsDao(
             INSERT INTO contacts(dest_hash, display_name, identity_hash, public_key_hex, trust_state, verified_at_ms, created_at_ms, updated_at_ms, supports_read_receipts, custom_name, capabilities_mask)
             VALUES(?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(dest_hash) DO UPDATE SET
-                display_name = CASE WHEN contacts.custom_name <> '' THEN contacts.custom_name ELSE excluded.display_name END,
+                display_name = CASE WHEN excluded.display_name <> '' THEN excluded.display_name ELSE contacts.display_name END,
                 identity_hash = CASE WHEN excluded.identity_hash <> '' THEN excluded.identity_hash ELSE contacts.identity_hash END,
                 public_key_hex = CASE WHEN excluded.public_key_hex <> '' THEN excluded.public_key_hex ELSE contacts.public_key_hex END,
                 trust_state = excluded.trust_state,
@@ -80,9 +80,9 @@ class DesktopContactsGroupsDao(
 
     fun renameContact(destHash: String, newName: String) = db.withDb { conn ->
         val clean = destHash.trim().lowercase()
-        val trimmed = newName.trim()
-        conn.prepareStatement("UPDATE contacts SET custom_name = ?, display_name = ?, updated_at_ms = ? WHERE dest_hash = ?").use { ps ->
-            ps.setString(1, trimmed); ps.setString(2, trimmed); ps.setLong(3, System.currentTimeMillis()); ps.setString(4, clean)
+        val trimmed = newName.trim().take(40)
+        conn.prepareStatement("UPDATE contacts SET custom_name = ?, updated_at_ms = ? WHERE dest_hash = ?").use { ps ->
+            ps.setString(1, trimmed); ps.setLong(2, System.currentTimeMillis()); ps.setString(3, clean)
             ps.executeUpdate()
         }
     }

@@ -1,7 +1,9 @@
 package fr.sakemaer.relais.desktop.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
+import fr.sakemaer.relais.shared.ui.theme.tr
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedGroup
@@ -86,20 +88,33 @@ internal fun DesktopOverlayPane(
             val c = (state.trustedContacts + state.pendingContacts + state.blockedContacts).firstOrNull {
                 it.destHash.equals(ov.destHash, true)
             } ?: return
+            val profileMeta = remember(c.destHash, state.runtime.inboundMessageSeq, state.activeMessages.size, state.announces) {
+                controller.loadContactProfileMeta(c.destHash)
+            }
+            val copiedToast = tr("contact_address_copied")
+            val introSentToast = tr("contact_introduce_sent")
             SharedContactProfilePane(
                 contact = c,
                 trustedContacts = state.trustedContacts,
                 useTrailingCloseButton = true,
                 onRename = { controller.renameContact(c.destHash, it) },
-                onCopyHash = { controller.platform.copyToClipboard(c.destHash); controller.showToast("Copied") },
+                onClearCustomName = { controller.renameContact(c.destHash, "") },
+                onCopyHash = { controller.platform.copyToClipboard(c.destHash); controller.showToast(copiedToast) },
                 onStartCall = { controller.startCall(c.destHash) },
                 onSeeTelemetry = { controller.openTelemetry(c.destHash) },
                 onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.SharedMedia(c.destHash, false))) },
-                onIntroducePeer = { peer -> controller.introduce(c.destHash, peer); controller.showToast("Contact card sent") },
+                onIntroduceTo = { otherDest, note -> controller.introduce(c.destHash, otherDest, note); controller.showToast(introSentToast) },
                 onAddToContacts = if (!c.isTrusted && !c.isBlocked) { { controller.acceptRequest(c.destHash) } } else null,
                 onBlockContact = { controller.blockContact(c.destHash) },
-                onDeleteContact = { controller.deleteRequest(c.destHash) },
+                onDeleteContact = {
+                    controller.deleteRequest(c.destHash)
+                    controller.updateNavState(navState.copy(activeConversation = null, overlay = RelaisOverlayDestination.None))
+                },
                 onClose = closeOverlay,
+                announcedNameOverride = profileMeta.latestAnnouncedName,
+                sharedMediaCount = profileMeta.sharedMediaCount,
+                hasTelemetry = profileMeta.hasTelemetry,
+                isTelemetryLiveNow = profileMeta.isTelemetryLiveNow,
                 mediaProfile = controller.resolveContactMediaProfile(c.destHash),
             )
         }

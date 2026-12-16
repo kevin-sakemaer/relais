@@ -1,4 +1,4 @@
-package fr.sakemaer.relais.features.contacts.presentation
+package fr.sakemaer.relais.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,15 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import fr.sakemaer.relais.R
-import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
+import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
-import fr.sakemaer.relais.ui.components.RelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
+import fr.sakemaer.relais.shared.ui.components.handCursor
+import fr.sakemaer.relais.shared.ui.theme.tr
 
 @Composable
-internal fun RenameContactDialog(
+fun SharedRenameContactDialog(
     currentCustomName: String,
     announcedName: String,
     onConfirm: (String) -> Unit,
@@ -38,50 +38,58 @@ internal fun RenameContactDialog(
     onDismiss: () -> Unit,
 ) {
     var draft by remember(currentCustomName) { mutableStateOf(currentCustomName) }
+    val saveEnabled = draft.trim().isNotEmpty() || currentCustomName.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.contact_rename)) },
+        title = { Text(tr("contact_rename")) },
         text = {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it.take(40) },
-                label = { Text(stringResource(R.string.contact_custom_name_label)) },
+                label = { Text(tr("contact_custom_name_label")) },
                 placeholder = { if (announcedName.isNotBlank()) Text(announcedName) },
                 supportingText = if (announcedName.isNotBlank()) {
-                    { Text(stringResource(R.string.contact_announced_name_sub, announcedName)) }
-                } else null,
+                    { Text(tr("contact_announced_name_sub", announcedName)) }
+                } else {
+                    null
+                },
                 trailingIcon = if (draft.isNotEmpty()) {
                     {
-                        IconButton(onClick = { draft = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_clear))
+                        IconButton(onClick = { draft = "" }, modifier = Modifier.handCursor()) {
+                            Icon(Icons.Default.Close, contentDescription = tr("action_clear"))
                         }
                     }
-                } else null,
+                } else {
+                    null
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
             TextButton(
-                enabled = draft.trim().isNotEmpty() || currentCustomName.isNotBlank(),
+                enabled = saveEnabled,
                 onClick = {
                     val trimmed = draft.trim()
                     if (trimmed.isEmpty()) onClearCustomName() else onConfirm(trimmed)
                 },
+                modifier = Modifier.handCursor(saveEnabled),
             ) {
-                Text(stringResource(R.string.action_save))
+                Text(tr("action_save"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) {
+                Text(tr("action_cancel"))
+            }
         },
     )
 }
 
 @Composable
-internal fun IntroducePickDialog(
+fun SharedIntroduceContactDialog(
     targetName: String,
-    candidates: List<ContactModel>,
+    candidates: List<SharedContact>,
     onConfirm: (otherDestHash: String, note: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -90,26 +98,30 @@ internal fun IntroducePickDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${stringResource(R.string.contact_introduce_to)} ($targetName)") },
+        title = { Text("${tr("contact_introduce_to")} ($targetName)") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.contact_introduce_note_hint)) },
+                    label = { Text(tr("contact_introduce_note_hint")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 LazyColumn(modifier = Modifier.height(220.dp)) {
-                    items(candidates, key = { it.destHash }) { c ->
-                        val chosen = selectedDest == c.destHash
+                    items(candidates, key = { it.destHash }) { candidate ->
+                        val chosen = selectedDest == candidate.destHash
                         SharedActionRow(
-                            headlineContent = { Text(c.displayName) },
-                            leadingContent = { RelaisAvatar(name = c.displayName, idHint = c.destHash, size = 36.dp) },
+                            headlineContent = { Text(candidate.displayName) },
+                            leadingContent = {
+                                SharedRelaisAvatar(name = candidate.displayName, idHint = candidate.destHash, size = 36.dp)
+                            },
                             trailingContent = if (chosen) {
                                 { Text("✓", color = MaterialTheme.colorScheme.primary) }
-                            } else null,
-                            onClick = { selectedDest = c.destHash },
+                            } else {
+                                null
+                            },
+                            onClick = { selectedDest = candidate.destHash },
                         )
                     }
                 }
@@ -119,12 +131,15 @@ internal fun IntroducePickDialog(
             Button(
                 enabled = selectedDest != null,
                 onClick = { selectedDest?.let { onConfirm(it, note) } },
+                modifier = Modifier.handCursor(selectedDest != null),
             ) {
-                Text(stringResource(R.string.action_send))
+                Text(tr("action_send"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.handCursor()) {
+                Text(tr("action_cancel"))
+            }
         },
     )
 }

@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.20",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Automatic Route & Hop Lookup in Conversations",
+            fr = "Découverte automatique de route et de sauts",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Automatically requests the Reticulum path when opening a 1:1 conversation that has no active route yet, resolving live transport type (Local, Internet, BLE, LoRa) and hop count.",
+                fr = "Interroge automatiquement le réseau Reticulum à l’ouverture d’une conversation 1:1 sans route active pour afficher le type de transport (Local, Internet, BLE, LoRa) et le nombre de sauts.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.19",
         date = "2026-12-12",
         title = SharedLocalizedText(

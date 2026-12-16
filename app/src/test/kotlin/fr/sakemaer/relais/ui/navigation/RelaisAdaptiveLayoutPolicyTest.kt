@@ -199,7 +199,13 @@ class RelaisAdaptiveLayoutPolicyTest {
         assertTrue(overlayHostSrc.contains("useTrailingCloseButton = isSideInspectorPanel && overlay.isSelfNote"))
         assertTrue(profileOverlaySrc.contains("useTrailingCloseButton = isSideInspectorPanel"))
 
-        for (screenSrc in listOf(sharedMediaSrc, contactProfileSrc, groupInfoSrc)) {
+        val sharedProfileSrc = File(
+            findRepoRoot(),
+            "relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/ui/screens/SharedContactProfileScreen.kt",
+        ).readText()
+        assertTrue(contactProfileSrc.contains("useTrailingCloseButton: Boolean = false"))
+        assertTrue(contactProfileSrc.contains("SharedContactProfileScreen("))
+        for (screenSrc in listOf(sharedMediaSrc, sharedProfileSrc, groupInfoSrc)) {
             assertTrue(screenSrc.contains("useTrailingCloseButton: Boolean = false"))
             assertTrue(screenSrc.contains("Icons.Default.Close"))
         }
@@ -375,7 +381,7 @@ class RelaisAdaptiveLayoutPolicyTest {
         assertTrue("Missing Icons.Default.Close in SharedOverlayTopBar", sharedTopBarSrc.contains("Icons.Default.Close"))
 
         val trailingScreens = listOf(
-            "features/contacts/presentation/ContactProfileScreen.kt" to true,
+            "features/contacts/presentation/ContactProfileScreen.kt" to false,
             "features/groups/presentation/GroupInfoScreen.kt" to true,
             "features/contacts/presentation/ContactsPickerSheet.kt" to false,
             "features/messaging/presentation/ChatsSearchScreen.kt" to true,

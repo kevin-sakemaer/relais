@@ -370,7 +370,8 @@ class DesktopAppController(
     fun togglePtt() = engine.togglePttMode()
     fun setPttTalking(talking: Boolean) = engine.setPttTalking(talking)
     fun sendTyping(convId: String, active: Boolean) = engine.sendTyping(convId, active)
-    fun introduce(targetDest: String, peer: SharedContact) { scope.launch { val r = engine.router ?: return@launch; val card = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.ContactCardPayload(peer.destHash, peer.displayName, peer.publicKeyHex); r.sendMessage(RelaisCryptoPrimitives.hexToBytes(targetDest), content = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.buildFallbackBody(card), fields = fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec.encodeFields(card)) } }
+    fun introduce(targetDest: String, otherDest: String, note: String = "") { scope.launch { DesktopContactProfileHelper.introduceTwoContacts(targetDest, otherDest, note, contactsDao, engine.router) } }
+    internal fun loadContactProfileMeta(destHash: String) = DesktopContactProfileHelper.loadContactProfileMeta(destHash, contactsDao, messagesDao, _state.value.announces)
     fun acceptGroup(gid: String) { contactsDao.upsertGroup(gid, contactsDao.getGroup(gid)?.name ?: "Group", "ACTIVE"); refresh() }
     fun declineGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); refresh() }
     fun renameGroup(gid: String, name: String) { contactsDao.upsertGroup(gid, name, "ACTIVE"); refresh() }
@@ -393,7 +394,6 @@ class DesktopAppController(
 
     fun shutdown() {
         callCoordinator.shutdown(); engine.onStateUpdated = null; engine.inboundHandler.onDataChanged = null
-        val job = scope.coroutineContext[Job]; scope.cancel()
-        runBlocking { withTimeoutOrNull(1_500L) { job?.join() } }; synchronized(refreshLock) {}
+        val job = scope.coroutineContext[Job]; scope.cancel(); runBlocking { withTimeoutOrNull(1_500L) { job?.join() } }; synchronized(refreshLock) {}
     }
 }
