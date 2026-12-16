@@ -13,6 +13,7 @@ object AndroidTcpClientDriver {
         ifacNetName: String = "",
         ifacPassphrase: String = "",
         onConnected: ((String) -> Unit)? = null,
+        onStatusChanged: ((String) -> Unit)? = null,
     ): TcpClientInterface = TcpClientInterface(
         id = id,
         name = name,
@@ -22,5 +23,6 @@ object AndroidTcpClientDriver {
         ifacPassphrase = ifacPassphrase.trim(),
         scope = scope,
         onConnected = onConnected,
+        onStatusChanged = onStatusChanged,
     )
 }

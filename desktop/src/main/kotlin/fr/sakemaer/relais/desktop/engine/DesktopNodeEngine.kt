@@ -10,9 +10,6 @@ import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
-import fr.sakemaer.relais.reticulum.interfaces.JvmAutoInterface
-import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
-import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.lxmf.LxmfStreamingCodec
@@ -56,7 +53,12 @@ class DesktopNodeEngine(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val startMutex = Mutex()
-    private val activeInterfaces = ArrayList<RnsInterface>()
+    private val interfacesManager = DesktopInterfacesManager(
+        identityDao = identityDao,
+        onLanPeerDiscovered = { id -> onLanPeerDiscovered(id) },
+        onTcpConnected = { id -> onTcpInterfaceConnected(id) },
+        onStatusChanged = { onStateUpdated?.invoke() },
+    )
     private val propagationSelector = DesktopPropagationSelector(identityDao)
     private val outbound = DesktopOutboundDispatcher(identityDao, contactsDao, messagesDao, vault, propagationSelector)
     private val routeTracker = DesktopRouteTracker()
@@ -213,29 +215,8 @@ class DesktopNodeEngine(
 
     private suspend fun reloadInterfacesLocked() {
         val t = transport ?: return
-        activeInterfaces.forEach { runCatching { t.unregisterInterface(it.id); it.stop() } }
-        activeInterfaces.clear()
-        if (!enableNetworkSockets) return
-        for (cfg in identityDao.getInterfaces().filter { it.enabled }) {
-            val iface: RnsInterface = if (cfg.type == "AUTO_LAN") {
-                JvmAutoInterface(
-                    id = cfg.id,
-                    name = cfg.name,
-                    groupId = cfg.groupId,
-                    scope = scope,
-                    onPeerDiscovered = { _ -> onLanPeerDiscovered(cfg.id) },
-                )
-            } else {
-                TcpClientInterface(
-                    id = cfg.id, name = cfg.name, host = cfg.host, port = cfg.port,
-                    ifacNetName = cfg.ifacNetName, ifacPassphrase = cfg.ifacPassphrase, scope = scope,
-                    onConnected = { ifaceId -> onTcpInterfaceConnected(ifaceId) },
-                )
-            }
-            t.registerInterface(iface)
-            activeInterfaces.add(iface)
-            scope.launch { iface.start() }
-        }
+        interfacesManager.reloadInterfaces(t, scope, enableNetworkSockets)
+        onStateUpdated?.invoke()
     }
 
     private fun hasAnyOnlineInterface(): Boolean =
@@ -256,6 +237,7 @@ class DesktopNodeEngine(
     }
 
     private fun onTcpInterfaceConnected(ifaceId: String) {
+        onStateUpdated?.invoke()
         val r = router ?: return
         scope.launch {
             delay(300L)
@@ -265,9 +247,11 @@ class DesktopNodeEngine(
                 runCatching { callEngine?.announceTelephony(preferredInterfaceId = ifaceId) }.onFailure { if (it is CancellationException) throw it }
             }
             if (!isActive) return@launch
+            onStateUpdated?.invoke()
             flushOutboundQueue()
             if (!isActive) return@launch
             syncPropagationNow()
+            if (isActive) onStateUpdated?.invoke()
         }
     }
 
@@ -375,21 +359,14 @@ class DesktopNodeEngine(
 
     suspend fun fetchNomadPage(nodeHash: String, path: String): String { val t = transport ?: return "Node offline"; val res = NomadNetClient(t).fetchPage(nodeHash, path); return if (res.ok) res.markup else "Error: ${res.error}" }
 
-    fun onlineInterfaceSummaries(): List<SharedInterfaceConfig> {
-        val byId = activeInterfaces.associateBy { it.id }
-        return identityDao.getInterfaces().map { cfg ->
-            val live = byId[cfg.id]
-            cfg.copy(isOnline = live?.isOnline == true, rxBytes = live?.rxBytes ?: 0L, txBytes = live?.txBytes ?: 0L)
-        }
-    }
+    fun onlineInterfaceSummaries(): List<SharedInterfaceConfig> = interfacesManager.onlineInterfaceSummaries()
 
     fun shutdown() {
         onStateUpdated = null
         inboundHandler.onDataChanged = null
         tickerJob?.cancel(); announceJob?.cancel(); inboundJob?.cancel()
         audio.stopCallAudio(); audio.stopVoiceNotePlayback()
-        val toStop = activeInterfaces.toList(); activeInterfaces.clear()
-        runBlocking { toStop.forEach { runCatching { it.stop() } } }
+        runBlocking { interfacesManager.stopAll(transport) }
         router?.stop(); transport?.shutdown()
         val engineJob = scope.coroutineContext[Job]
         scope.cancel()

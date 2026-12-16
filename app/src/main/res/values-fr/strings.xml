@@ -319,6 +319,7 @@
     <string name="adv_iface_name">Libellé</string>
     <string name="adv_iface_ifac_name">Nom réseau IFAC (optionnel)</string>
     <string name="adv_iface_ifac_pass">Mot de passe IFAC (optionnel)</string>
+    <string name="adv_iface_ifac_mismatch">Clé IFAC invalide — vérifiez les identifiants</string>
     <string name="adv_iface_lora_title">Paramètres radio LoRa RNode</string>
     <string name="adv_iface_lora_freq">Fréquence (Hz)</string>
     <string name="adv_iface_lora_bw">Bande passante (Hz)</string>

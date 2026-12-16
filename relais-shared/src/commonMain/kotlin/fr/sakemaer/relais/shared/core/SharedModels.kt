@@ -150,6 +150,7 @@ data class SharedInterfaceConfig(
     val isOnline: Boolean = false,
     val rxBytes: Long = 0L,
     val txBytes: Long = 0L,
+    val statusWarning: String? = null,
 )
 
 data class SharedAnnounce(

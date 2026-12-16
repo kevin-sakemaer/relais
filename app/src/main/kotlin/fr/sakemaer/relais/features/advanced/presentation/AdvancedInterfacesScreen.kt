@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.reticulum.interfaces.KnownReticulumTcpServers
 import fr.sakemaer.relais.reticulum.interfaces.KnownTcpServer
+import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.advanced.domain.model.InterfaceConfigModel
 import fr.sakemaer.relais.features.advanced.domain.model.InterfaceStatusModel
@@ -103,10 +104,18 @@ fun AdvancedInterfacesScreen(
         ) {
             items(interfaces, key = { it.id }) { iface ->
                 val st = statusById[iface.id]
-                val statusLabel = if (st?.online == true) {
-                    "${stringResource(R.string.adv_iface_online)} · ↑${st.txBytes / 1024}k ↓${st.rxBytes / 1024}k"
-                } else {
-                    st?.warning ?: stringResource(R.string.adv_iface_offline)
+                val resolvedWarn = st?.warning?.let { raw ->
+                    if (raw == TcpClientInterface.WARNING_IFAC_MISMATCH) stringResource(R.string.adv_iface_ifac_mismatch) else raw
+                }
+                val statusLabel = when {
+                    st?.online == true -> {
+                        val base = "${stringResource(R.string.adv_iface_online)} · ↑${st.txBytes / 1024}k ↓${st.rxBytes / 1024}k"
+                        if (resolvedWarn != null) "$base · ⚠ $resolvedWarn" else base
+                    }
+                    !iface.enabled -> stringResource(R.string.adv_iface_offline)
+                    resolvedWarn != null -> "${stringResource(R.string.adv_iface_offline)} · $resolvedWarn"
+                    st != null -> stringResource(R.string.status_connecting)
+                    else -> stringResource(R.string.adv_iface_offline)
                 }
                 ListItem(
                     headlineContent = { Text(iface.name) },
