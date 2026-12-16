@@ -7,17 +7,27 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
+import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
 import fr.sakemaer.relais.data.db.MessageKind
 import fr.sakemaer.relais.data.db.RelaisDatabase
 import fr.sakemaer.relais.features.media.data.RelaisMediaHelper
 import fr.sakemaer.relais.features.media.data.VideoTranscoder
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageLinkParser
+import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteClassifier
+import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
+import fr.sakemaer.relais.service.RelaisGroupMediaAdapter
 import fr.sakemaer.relais.service.RelaisOutboundGateway
+import fr.sakemaer.relais.service.RelaisRuntimeState
 
 data class SharedPayload(
     val text: String? = null,
@@ -27,6 +37,26 @@ data class SharedPayload(
 
 object RelaisMediaPickerHelper {
 
+    fun resolveEffectiveMediaProfile(
+        conversationId: String,
+        isGroup: Boolean,
+        db: RelaisDatabase,
+    ): EffectiveMediaProfile {
+        if (isGroup) {
+            val localHex = IdentityAndSettingsDao(db).getLocalIdentityRow()?.lxmfDestHash.orEmpty()
+            return RelaisGroupMediaAdapter.resolveProfileForGroup(db, ContactsAndGroupsDao(db), conversationId, localHex)
+        }
+        val clean = conversationId.trim().lowercase()
+        val isSelfNote = SelfNoteConversation.isSelfNote(clean)
+        return RelaisGroupMediaAdapter.resolveProfileForTarget(db, clean, isSelfNote)
+    }
+
+    private fun toastOnMain(context: Context, resId: Int) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context, context.getString(resId), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     suspend fun sendPickedMediaUri(
         context: Context,
         uri: Uri,
@@ -35,12 +65,17 @@ object RelaisMediaPickerHelper {
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
     ): Boolean {
+        val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
         val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
         val isVideo = mime.startsWith("video/")
+        if (isVideo && !profile.videoEnabled) {
+            toastOnMain(context, R.string.attach_video_blocked_toast)
+            return false
+        }
         val prep = if (isVideo) {
-            VideoTranscoder.transcodeToCompactMp4(context, uri)
+            VideoTranscoder.transcodeToCompactMp4(context, uri, profile)
         } else {
-            RelaisMediaHelper.prepareImage(context, uri)
+            RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality)
         } ?: return false
 
         val ext = prep.fileName.substringAfterLast('.', if (isVideo) "mp4" else "jpg")
@@ -66,14 +101,45 @@ object RelaisMediaPickerHelper {
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
     ): Boolean {
-        val prep = RelaisMediaHelper.prepareArbitraryFile(context, uri) ?: return false
+        val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
+        val mimeHint = context.contentResolver.getType(uri).orEmpty().lowercase()
+        val nameHint = RelaisMediaHelper.readFileName(context, uri, "file.bin")
+        val likelyVideo = mimeHint.startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(nameHint)
+        if (likelyVideo && !profile.videoEnabled) {
+            toastOnMain(context, R.string.attach_video_blocked_toast)
+            return false
+        }
+        val isLikelyImage = mimeHint.startsWith("image/") || LxmfAttachmentsCodec.isImageFileName(nameHint)
+        val rawCap = if (isLikelyImage) RelaisMediaHelper.MAX_ARBITRARY_FILE_BYTES.toLong() else profile.maxFileBytes
+        val prep = RelaisMediaHelper.prepareArbitraryFile(context, uri, rawCap) ?: run {
+            toastOnMain(
+                context,
+                if (profile.isLoraConstrained) R.string.attach_file_too_large_lora_toast else R.string.media_file_too_large,
+            )
+            return false
+        }
         val mimeLower = prep.mimeType.trim().lowercase()
         val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(prep.bytes)
         val isImage = mimeLower.startsWith("image/") ||
             LxmfAttachmentsCodec.isImageFileName(prep.fileName) ||
             sniffExt != null
         val isVideo = !isImage && (mimeLower.startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(prep.fileName))
-        val finalPrep = if (isImage) RelaisMediaHelper.prepareImage(context, uri) ?: prep else prep
+        if (isVideo && !profile.videoEnabled) {
+            toastOnMain(context, R.string.attach_video_blocked_toast)
+            return false
+        }
+        val finalPrep = if (isImage) {
+            RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality) ?: prep
+        } else {
+            if (prep.bytes.size.toLong() > profile.maxFileBytes) {
+                toastOnMain(
+                    context,
+                    if (profile.isLoraConstrained) R.string.attach_file_too_large_lora_toast else R.string.media_file_too_large,
+                )
+                return false
+            }
+            prep
+        }
         val fallbackExt = when {
             isImage -> sniffExt ?: "jpg"
             isVideo -> "mp4"

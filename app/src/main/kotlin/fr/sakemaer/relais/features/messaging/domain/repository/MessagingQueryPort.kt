@@ -11,6 +11,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface MessagingQueryPort {
     fun observeConversationPreviews(): Flow<Map<String, ConversationPreview>>
@@ -22,6 +23,7 @@ interface MessagingQueryPort {
     fun observeReactions(conversationId: String): Flow<Map<String, List<MessageReactionModel>>>
     fun observeUploadProgress(): Flow<Map<String, Float?>>
     fun observePeerRoute(destHash: String): Flow<PeerRouteInfo?>
+    fun observePeerLinkMtuAndRtt(destHash: String): Flow<Pair<Int, Long>?> = flowOf(null)
     fun requestPeerRouteIfMissing(destHash: String)
     fun observeTypingIndicators(): Flow<Map<String, List<PeerTypingState>>>
     fun notifyTypingActivity(conversationId: String, isGroup: Boolean, activity: TypingKind?)

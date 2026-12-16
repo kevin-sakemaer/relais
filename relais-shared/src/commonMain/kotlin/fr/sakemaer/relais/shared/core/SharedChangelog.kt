@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.9",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Media Quality Settings, Automatic LoRa Fallback & Guardrails",
+                fr = "Réglage qualité média, repli LoRa automatique & garde-fous",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added adaptive Media quality settings (Auto, High quality / Original, Compact 720p, and Low bandwidth / LoRa) across Android and Desktop: Auto reaches 4K/4096 px over local LAN (1–2 hops) and fast TCP links (1–2 hops, MTU > 500, RTT <= 500 ms), adapts per recipient in groups, transcodes video with ffmpeg on Desktop when available, and displays active link quality diagnostics in Contact Details.",
+                    fr = "Ajout du réglage adaptatif Qualité des médias (Automatique, Haute qualité / Original, Compact 720p et Bas débit / LoRa) sur Android et Bureau : le mode Automatique atteint la 4K/4096 px en Wi-Fi local (1–2 sauts) et lien TCP rapide (MTU > 500, RTT <= 500 ms), s’adapte par destinataire en groupe, utilise ffmpeg sur Bureau si disponible et affiche le diagnostic temps réel dans Détails du contact.",
+                ),
+                SharedLocalizedText(
+                    en = "Added bidirectional LoRa guardrails preventing incompatible High quality / LoRa combinations with clickable ? explanations and Switch to Auto, disabled video uploads, compressed photos (640 px), and capped files at 64 KiB on LoRa routes or slow-link heuristics while queuing deferred group media for LoRa members.",
+                    fr = "Ajout de garde-fous bidirectionnels empêchant d’activer ensemble Haute qualité et LoRa avec bouton ? et passage en Automatique, désactivation vidéo, photos 640 px et fichiers max 64 Kio sous contrainte LoRa avec mise en attente des médias différés pour les membres LoRa en groupe.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.8",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -363,20 +381,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added tap-to-jump navigation with brief message highlight when tapping any reply quote on both Android and Desktop, visible reply labels/emojis for photos, videos, voice notes, files, locations, and contact cards, plus Android swipe gestures (swipe right on incoming messages to reply, swipe left on your own messages to self-reply).",
                     fr = "Ajout de la navigation par appui sur le message cité avec surbrillance temporaire sur Android et Bureau, d’aperçus visibles pour les réponses aux photos, vidéos, notes vocales, fichiers, positions et fiches contact, ainsi que du geste de réponse par glissement sur Android (droite pour répondre à un contact, gauche pour s’auto-répondre).",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.5",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Visual Breathing Room in Action Lists & Bottom Sheets",
-                fr = "Espacement amélioré dans les listes d’actions",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Introduced SharedSectionDivider with 8 dp vertical padding and increased vertical row spacing on Android and shared screens so the first action row in Settings, Contact Details, Group Info, Bottom Sheets (chat/message actions, APK share), and pickers no longer sits flush against the divider line.",
-                    fr = "Ajout de SharedSectionDivider avec marge verticale de 8 dp et ajustement de l’espacement des lignes sous Android et les écrans partagés afin que le premier élément des listes (Paramètres, Détails du contact, Infos du groupe, menus contextuels et sélecteurs) ne soit plus collé au trait de séparation.",
                 ),
             ),
         ),

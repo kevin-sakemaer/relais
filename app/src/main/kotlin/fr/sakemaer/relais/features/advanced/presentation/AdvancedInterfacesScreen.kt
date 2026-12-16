@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Tune
@@ -44,6 +45,9 @@ import fr.sakemaer.relais.reticulum.interfaces.KnownTcpServer
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.advanced.domain.model.InterfaceConfigModel
 import fr.sakemaer.relais.features.advanced.domain.model.InterfaceStatusModel
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
+import fr.sakemaer.relais.shared.ui.components.SharedLoraBlockedByHighQualityDialog
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +55,8 @@ import java.util.UUID
 fun AdvancedInterfacesScreen(
     interfaces: List<InterfaceConfigModel>,
     runtimeStatuses: List<InterfaceStatusModel>,
+    mediaQualityMode: MediaQualityMode = MediaQualityMode.AUTO,
+    onSwitchMediaQualityToAuto: () -> Unit = {},
     onUpsertInterface: (InterfaceConfigModel) -> Unit,
     onDeleteInterface: (String) -> Unit,
     onRequestBlePermissions: () -> Unit,
@@ -59,6 +65,7 @@ fun AdvancedInterfacesScreen(
     var showAddTcp by remember { mutableStateOf(false) }
     var editingTcp by remember { mutableStateOf<InterfaceConfigModel?>(null) }
     var editingLora by remember { mutableStateOf<InterfaceConfigModel?>(null) }
+    var showLoraBlockedDialog by remember { mutableStateOf(false) }
 
     val statusById = remember(runtimeStatuses) { runtimeStatuses.associateBy { it.id } }
     val existingTcpKeys = remember(interfaces) {
@@ -115,8 +122,10 @@ fun AdvancedInterfacesScreen(
                         Text("$extra$ifacTag$statusLabel")
                     },
                     trailingContent = {
-                        Row {
-                            if (iface.type == "RNODE_LORA") {
+                        val isLora = MediaQualityPolicy.isLoraInterfaceType(iface.type, iface.id)
+                        val loraBlocked = isLora && !MediaQualityPolicy.canEnableLoraInterface(mediaQualityMode) && !iface.enabled
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            if (isLora) {
                                 IconButton(onClick = { editingLora = iface }) {
                                     Icon(Icons.Default.Tune, contentDescription = null)
                                 }
@@ -129,10 +138,20 @@ fun AdvancedInterfacesScreen(
                                     Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
                                 }
                             }
+                            if (loraBlocked) {
+                                IconButton(onClick = { showLoraBlockedDialog = true }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.HelpOutline,
+                                        contentDescription = stringResource(R.string.lora_media_help_cd),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                             Switch(
                                 checked = iface.enabled,
+                                enabled = !loraBlocked,
                                 onCheckedChange = { checked ->
-                                    if (checked && (iface.type == "BLE_MESH" || iface.type == "RNODE_LORA")) {
+                                    if (checked && (iface.type == "BLE_MESH" || isLora)) {
                                         onRequestBlePermissions()
                                     }
                                     onUpsertInterface(iface.copy(enabled = checked))
@@ -244,6 +263,13 @@ fun AdvancedInterfacesScreen(
                 onUpsertInterface(updated)
                 editingLora = null
             },
+        )
+    }
+
+    if (showLoraBlockedDialog) {
+        SharedLoraBlockedByHighQualityDialog(
+            onSwitchToAuto = onSwitchMediaQualityToAuto,
+            onDismiss = { showLoraBlockedDialog = false },
         )
     }
 }

@@ -77,8 +77,10 @@ internal object RnsLinkHandshakeCoordinator {
         )
         val ifaceMaxMtu = link.transport.interfaceHwMtu(interfaceId).coerceIn(RnsConstants.MTU, RnsConstants.MAX_LINK_MTU)
         val confirmedMtu = RnsLinkWireCodec.decodeSignalling(signalling)?.first ?: RnsConstants.MTU
+        val negotiatedMtu = minOf(confirmedMtu, ifaceMaxMtu)
         val rtt = link.activateInitiatorFromProof(derived, peerId, interfaceId)
-        link.updateNegotiatedMtu(minOf(confirmedMtu, ifaceMaxMtu))
+        link.updateNegotiatedMtu(negotiatedMtu)
+        link.transport.linkMetrics.record(link.destinationHash, negotiatedMtu, (rtt * 1000.0).toLong().coerceAtLeast(0L))
         link.sendEncrypted(RnsConstants.CONTEXT_LRRTT, MinimalMsgPack.pack(rtt), preferredIface = interfaceId)
         link.startInitiatorKeepaliveLoop()
         link.notifyEstablishedFromHandshake()

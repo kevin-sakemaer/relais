@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
 import fr.sakemaer.relais.ui.theme.ThemeMode
 
 @Composable
@@ -106,6 +107,72 @@ internal fun settingsIntervalLabelFor(interval: LiveLocationInterval): String = 
         LiveLocationInterval.THIRTY_MIN -> R.string.location_interval_30m
     },
 )
+
+@Composable
+internal fun MediaQualitySettingsDialog(
+    selectedMode: MediaQualityMode,
+    onSelectMode: (MediaQualityMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_media_quality)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MediaQualityMode.entries.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelectMode(option)
+                                onDismiss()
+                            }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = selectedMode == option,
+                            onClick = {
+                                onSelectMode(option)
+                                onDismiss()
+                            },
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(mediaQualityLabelFor(option))
+                            Text(
+                                text = stringResource(mediaQualitySubResFor(option)),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
+@Composable
+internal fun mediaQualityLabelFor(mode: MediaQualityMode): String = stringResource(
+    when (mode) {
+        MediaQualityMode.AUTO -> R.string.media_quality_auto
+        MediaQualityMode.HIGH_ORIGINAL -> R.string.media_quality_high
+        MediaQualityMode.COMPACT_720P -> R.string.media_quality_compact
+        MediaQualityMode.LOW_LORA -> R.string.media_quality_low_lora
+    },
+)
+
+private fun mediaQualitySubResFor(mode: MediaQualityMode): Int = when (mode) {
+    MediaQualityMode.AUTO -> R.string.media_quality_auto_sub
+    MediaQualityMode.HIGH_ORIGINAL -> R.string.media_quality_high_sub
+    MediaQualityMode.COMPACT_720P -> R.string.media_quality_compact_sub
+    MediaQualityMode.LOW_LORA -> R.string.media_quality_low_lora_sub
+}
 
 @Composable
 private fun ThemeOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {

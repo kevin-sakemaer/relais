@@ -266,6 +266,10 @@ class ContactProfileBlankAndSlowFixTest {
         override suspend fun setThemeMode(modeCode: String) {}
         override suspend fun setDynamicColorsEnabled(enabled: Boolean) {}
         override suspend fun setLiveLocationInterval(interval: LiveLocationInterval) {}
+        override suspend fun setMediaQualityMode(
+            mode: fr.sakemaer.relais.features.media.domain.MediaQualityMode,
+            disableLoraIfNeeded: Boolean,
+        ): Boolean = true
         override suspend fun setAllowUnknownMessages(allowed: Boolean) {}
         override suspend fun setAllowUnknownCalls(allowed: Boolean) {}
         override suspend fun setTypingIndicatorsEnabled(enabled: Boolean) {}

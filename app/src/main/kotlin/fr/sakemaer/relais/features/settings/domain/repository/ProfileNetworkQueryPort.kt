@@ -10,6 +10,7 @@ import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
 import fr.sakemaer.relais.features.settings.domain.model.AppSettingsSnapshot
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,7 @@ interface ProfileNetworkQueryPort {
     suspend fun setThemeMode(modeCode: String)
     suspend fun setDynamicColorsEnabled(enabled: Boolean)
     suspend fun setLiveLocationInterval(interval: LiveLocationInterval)
+    suspend fun setMediaQualityMode(mode: MediaQualityMode, disableLoraIfNeeded: Boolean = false): Boolean
     suspend fun setAllowUnknownMessages(allowed: Boolean)
     suspend fun setAllowUnknownCalls(allowed: Boolean)
     suspend fun setTypingIndicatorsEnabled(enabled: Boolean)

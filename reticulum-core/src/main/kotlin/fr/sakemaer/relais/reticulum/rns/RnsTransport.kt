@@ -28,6 +28,7 @@ class RnsTransport(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     val stampConfig: RnsStampConfig = RnsStampConfig.DISABLED,
     val stampStore: DestinationStampStore? = null,
+    val linkMetrics: PeerLinkMetricsStore = PeerLinkMetricsStore(),
     private val localTransportIdHash: ByteArray = RelaisCryptoPrimitives.randomBytes(RnsConstants.TRUNCATED_HASH_BYTES),
     private val destinationStampTimeoutMs: Long = 90_000L,
 ) {

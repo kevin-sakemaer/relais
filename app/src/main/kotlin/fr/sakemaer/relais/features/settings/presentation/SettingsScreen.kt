@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,9 +55,11 @@ import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
 import fr.sakemaer.relais.features.onboarding.domain.model.RandomDisplayNameGenerator
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
 import fr.sakemaer.relais.features.settings.domain.model.formatAppVersionDisplay
 import fr.sakemaer.relais.features.settings.domain.repository.ApkShareGateway
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedHighQualityBlockedByLoraDialog
 import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.theme.ThemeMode
@@ -74,6 +77,9 @@ fun SettingsScreen(
     dynamicColors: Boolean,
     liveLocationInterval: LiveLocationInterval = LiveLocationInterval.DEFAULT,
     onChangeLiveLocationInterval: (LiveLocationInterval) -> Unit = {},
+    mediaQualityMode: MediaQualityMode = MediaQualityMode.AUTO,
+    hasEnabledLoraInterface: Boolean = false,
+    onChangeMediaQualityMode: (MediaQualityMode, Boolean) -> Unit = { _, _ -> },
     trustedContacts: List<ContactModel> = emptyList(),
     onOpenConversationAfterApkSend: (String) -> Unit = {},
     onSaveDisplayName: (String) -> Unit,
@@ -100,10 +106,13 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var showEditName by remember { mutableStateOf(false) }
     var showAppearance by remember { mutableStateOf(false) }
+    var showMediaQuality by remember { mutableStateOf(false) }
+    var showHighQualityLoraConfirm by remember { mutableStateOf(false) }
     var showLocationInterval by remember { mutableStateOf(false) }
     var showShareApkSheet by remember { mutableStateOf(false) }
     var isExportingApk by remember { mutableStateOf(false) }
     val intervalLabel = settingsIntervalLabelFor(liveLocationInterval)
+    val mediaQualityLabel = mediaQualityLabelFor(mediaQualityMode)
     val appVersion = remember(context) {
         val raw = runCatching {
             @Suppress("DEPRECATION")
@@ -173,6 +182,13 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.settings_live_location_interval)) },
                 supportingContent = { Text(stringResource(R.string.settings_live_location_interval_sub, intervalLabel)) },
                 onClick = { showLocationInterval = true },
+                modifier = rowMod,
+            )
+            SharedActionRow(
+                leadingContent = { Icon(Icons.Default.Tune, contentDescription = null) },
+                headlineContent = { Text(stringResource(R.string.settings_media_quality)) },
+                supportingContent = { Text(stringResource(R.string.settings_media_quality_sub, mediaQualityLabel)) },
+                onClick = { showMediaQuality = true },
                 modifier = rowMod,
             )
             SharedActionRow(
@@ -288,6 +304,33 @@ fun SettingsScreen(
             onChangeThemeMode = onChangeThemeMode,
             onToggleDynamicColors = onToggleDynamicColors,
             onDismiss = { showAppearance = false },
+        )
+    }
+
+    if (showMediaQuality) {
+        MediaQualitySettingsDialog(
+            selectedMode = mediaQualityMode,
+            onSelectMode = { mode ->
+                if (mode == MediaQualityMode.HIGH_ORIGINAL && hasEnabledLoraInterface) {
+                    showHighQualityLoraConfirm = true
+                } else {
+                    onChangeMediaQualityMode(mode, false)
+                }
+            },
+            onDismiss = { showMediaQuality = false },
+        )
+    }
+
+    if (showHighQualityLoraConfirm) {
+        SharedHighQualityBlockedByLoraDialog(
+            onDisableLoraAndSwitch = {
+                showHighQualityLoraConfirm = false
+                onChangeMediaQualityMode(MediaQualityMode.HIGH_ORIGINAL, true)
+            },
+            onKeepAuto = {
+                showHighQualityLoraConfirm = false
+                onChangeMediaQualityMode(MediaQualityMode.AUTO, false)
+            },
         )
     }
 

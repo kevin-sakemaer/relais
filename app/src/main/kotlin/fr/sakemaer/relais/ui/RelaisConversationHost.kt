@@ -200,6 +200,7 @@ fun RelaisConversationHost(
         peerSupportsReadReceipts = peerSupportsReadReceipts,
         isSelfNote = isSelfNote,
         peerRoute = uiState.peerRoute,
+        effectiveMediaProfile = uiState.effectiveMediaProfile,
         typingSummary = typingSummary,
         attachmentReader = attachmentReader,
         draft = uiState.draft,
@@ -252,7 +253,7 @@ fun RelaisConversationHost(
                 }
             }
         },
-        onPickPhotoOrVideo = { activityBridge.onPickPhotoOrVideo(conversationId, isGroup) },
+        onPickPhotoOrVideo = { activityBridge.onPickPhotoOrVideo(conversationId, isGroup, uiState.effectiveMediaProfile.videoEnabled) },
         onTakePhoto = { activityBridge.onTakePhoto(conversationId, isGroup) },
         onPickFile = { activityBridge.onPickFile(conversationId, isGroup) },
         onOpenLocationPicker = { showLocationPicker = true },

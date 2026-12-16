@@ -33,6 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
 import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
 import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
@@ -52,6 +55,7 @@ import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffect
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
+import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -76,6 +80,7 @@ fun ConversationScreen(
     peerSupportsReadReceipts: Boolean = false,
     isSelfNote: Boolean = false,
     peerRoute: PeerRouteInfo? = null,
+    effectiveMediaProfile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
     typingSummary: ConversationTypingSummary? = null,
     attachmentReader: AttachmentContentReader,
     onLocalTypingActivity: (TypingKind?) -> Unit = {},
@@ -117,6 +122,7 @@ fun ConversationScreen(
     var replyTarget by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var selectedMessage by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var showAttachSheet by remember(conversationId) { mutableStateOf(false) }
+    var showLoraMediaHelp by remember(conversationId) { mutableStateOf(false) }
     var lightboxMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var videoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var infoMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
@@ -334,7 +340,13 @@ fun ConversationScreen(
             onShareLocation = onOpenLocationPicker,
             onShareContact = onOpenShareContactPicker,
             onDismiss = { showAttachSheet = false },
+            loraFallbackReason = effectiveMediaProfile.fallbackReason,
+            onShowLoraHelp = { showLoraMediaHelp = true },
         )
+    }
+
+    if (showLoraMediaHelp) {
+        SharedLoraMediaConstraintsDialog(effectiveMediaProfile.fallbackReason) { showLoraMediaHelp = false }
     }
 
     selectedMessage?.let { msg ->
@@ -362,10 +374,7 @@ fun ConversationScreen(
             body = stringResource(R.string.msg_delete_confirm_body),
             confirmLabel = stringResource(R.string.action_delete),
             cancelLabel = stringResource(R.string.action_cancel),
-            onConfirm = {
-                pendingDeleteMsg = null
-                onDeleteMessage(toDelete)
-            },
+            onConfirm = { pendingDeleteMsg = null; onDeleteMessage(toDelete) },
             onDismiss = { pendingDeleteMsg = null },
         )
     }
@@ -373,23 +382,17 @@ fun ConversationScreen(
     infoMsg?.let { snapshot ->
         val liveMsg = messages.firstOrNull { it.messageHash == snapshot.messageHash } ?: snapshot
         MessageInfoDialog(
-            message = liveMsg,
-            peerLabel = title,
-            myDestHash = myDestHash,
+            message = liveMsg, peerLabel = title, myDestHash = myDestHash,
             reactions = reactionsByMessage[liveMsg.messageHash].orEmpty(),
-            senderNames = senderNames,
-            peerSupportsReadReceipts = peerSupportsReadReceipts,
-            onCopyHash = onCopyText,
-            onDismiss = { infoMsg = null },
+            senderNames = senderNames, peerSupportsReadReceipts = peerSupportsReadReceipts,
+            onCopyHash = onCopyText, onDismiss = { infoMsg = null },
         )
     }
 
     videoMsg?.let { vidMsg ->
         VideoPlayerDialog(
-            attachmentPath = vidMsg.attachmentPath,
-            attachmentReader = attachmentReader,
-            fileName = vidMsg.attachmentName,
-            onSaveToDevice = { onSaveMediaToDevice(vidMsg) },
+            attachmentPath = vidMsg.attachmentPath, attachmentReader = attachmentReader,
+            fileName = vidMsg.attachmentName, onSaveToDevice = { onSaveMediaToDevice(vidMsg) },
             onDismiss = { videoMsg = null },
         )
     }

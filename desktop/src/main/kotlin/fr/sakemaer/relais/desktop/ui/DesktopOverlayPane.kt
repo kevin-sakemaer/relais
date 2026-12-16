@@ -98,6 +98,7 @@ internal fun DesktopOverlayPane(
                 onBlockContact = { controller.blockContact(c.destHash) },
                 onDeleteContact = { controller.deleteRequest(c.destHash) },
                 onClose = closeOverlay,
+                mediaProfile = controller.resolveContactMediaProfile(c.destHash),
             )
         }
         is RelaisOverlayDestination.GroupInfo -> {
@@ -137,6 +138,9 @@ internal fun DesktopOverlayPane(
         is RelaisOverlayDestination.Settings -> SharedSettingsWorkspace(
             subRoute = ov.sub,
             settings = state.settings,
+            hasEnabledLoraInterface = state.interfaces.any {
+                it.enabled && fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.isLoraInterfaceType(it.type, it.id)
+            },
             lxmfDestHex = state.runtime.lxmfDestHex,
             blockedContacts = state.blockedContacts,
             onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings(sub))) },
@@ -144,6 +148,7 @@ internal fun DesktopOverlayPane(
             onCopyAddress = { controller.platform.copyToClipboard(it); controller.showToast("Copied") },
             onOpenMyQr = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Qr(0))) },
             onChangeTheme = controller::setTheme,
+            onSelectMediaQuality = controller::setMediaQualityMode,
             onToggleUnknownMessages = { controller.setPrivacy("allow_unknown_messages", it) },
             onToggleUnknownCalls = { controller.setPrivacy("allow_unknown_calls", it) },
             onToggleTyping = { controller.setPrivacy("typing_indicators_enabled", it) },
@@ -162,6 +167,7 @@ internal fun DesktopOverlayPane(
             interfaces = state.interfaces,
             announces = state.announces,
             defaultProfile = state.settings.defaultCallProfile,
+            mediaQualityMode = state.settings.mediaQualityMode,
             nomadBookmarks = state.nomadBookmarks,
             nomadMarkup = state.nomadMarkup,
             propagationMode = state.settings.propagationMode,
@@ -169,6 +175,7 @@ internal fun DesktopOverlayPane(
             onNavigateSub = { sub -> controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Advanced(sub))) },
             onCloseToSettings = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.Settings())) },
             onToggleInterface = controller::toggleInterface,
+            onSwitchMediaQualityToAuto = { controller.setMediaQualityMode(fr.sakemaer.relais.features.media.domain.MediaQualityMode.AUTO) },
             onSaveTcpInterface = controller::saveTcpInterface,
             onDeleteInterface = controller::deleteInterface,
             onSetPropagationConfig = controller::setPropagationConfig,

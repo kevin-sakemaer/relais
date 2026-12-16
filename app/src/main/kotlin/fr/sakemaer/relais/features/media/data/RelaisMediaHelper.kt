@@ -46,9 +46,14 @@ object RelaisMediaHelper {
         return fallback
     }
 
-    fun prepareImage(context: Context, uri: Uri): PreparedMediaResult? {
+    fun prepareImage(
+        context: Context,
+        uri: Uri,
+        maxDimPx: Int = 1600,
+        quality: Int = 82,
+    ): PreparedMediaResult? {
         val raw = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        val stripped = ExifStripper.stripAndResize(raw, maxDimPx = 1600, quality = 82) ?: return null
+        val stripped = ExifStripper.stripAndResize(raw, maxDimPx = maxDimPx, quality = quality) ?: return null
         val origName = readFileName(context, uri, "photo.jpg").substringBeforeLast('.')
         return PreparedMediaResult(
             bytes = stripped.bytes,
@@ -63,9 +68,13 @@ object RelaisMediaHelper {
         }
     }.getOrNull()
 
-    fun prepareArbitraryFile(context: Context, uri: Uri): PreparedMediaResult? {
+    fun prepareArbitraryFile(
+        context: Context,
+        uri: Uri,
+        maxBytes: Long = MAX_ARBITRARY_FILE_BYTES.toLong(),
+    ): PreparedMediaResult? {
         val declaredSize = readFileSize(context, uri)
-        if (declaredSize != null && declaredSize > MAX_ARBITRARY_FILE_BYTES) return null
+        if (declaredSize != null && declaredSize > maxBytes) return null
         val name = readFileName(context, uri, "file.bin")
         val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
         val initialCap = declaredSize?.toInt()?.coerceIn(4096, 1024 * 1024) ?: 8192
@@ -77,7 +86,7 @@ object RelaisMediaHelper {
                 val n = input.read(chunk)
                 if (n <= 0) break
                 total += n
-                if (total > MAX_ARBITRARY_FILE_BYTES) return null
+                if (total > maxBytes) return null
                 out.write(chunk, 0, n)
             }
             out.toByteArray()

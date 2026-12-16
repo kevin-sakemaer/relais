@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
 import fr.sakemaer.relais.features.contacts.domain.model.ContactTrustLevel
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings
 import fr.sakemaer.relais.features.settings.domain.model.AppSettingsSnapshot
 import fr.sakemaer.relais.features.settings.domain.repository.ApkShareGateway
@@ -12,6 +14,7 @@ import fr.sakemaer.relais.features.settings.domain.repository.ProfileNetworkQuer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +49,18 @@ class SettingsViewModel(
 
     fun setDynamicColorsEnabled(enabled: Boolean) {
         viewModelScope.launch { profileRepo.setDynamicColorsEnabled(enabled) }
+    }
+
+    val hasEnabledLoraInterface: StateFlow<Boolean> = profileRepo.observeInterfaces()
+        .map { list -> list.any { it.enabled && MediaQualityPolicy.isLoraInterfaceType(it.type, it.id) } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false,
+        )
+
+    fun setMediaQualityMode(mode: MediaQualityMode, disableLoraIfNeeded: Boolean = false) {
+        viewModelScope.launch { profileRepo.setMediaQualityMode(mode, disableLoraIfNeeded) }
     }
 
     fun setLiveLocationInterval(interval: LiveLocationInterval) {
@@ -90,6 +105,7 @@ class SettingsViewModel(
             themeModeCode = "system",
             dynamicColors = true,
             liveLocationInterval = LiveLocationInterval.ONE_MIN,
+            mediaQualityMode = MediaQualityMode.AUTO,
             privacySettings = PrivacySettings(),
             ecoEnergyMode = false,
             propagationMode = "auto",

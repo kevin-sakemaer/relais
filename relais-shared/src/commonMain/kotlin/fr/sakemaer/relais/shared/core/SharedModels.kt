@@ -176,6 +176,8 @@ data class SharedAppSettings(
     val themeModeCode: String = "system",
     val dynamicColors: Boolean = false,
     val defaultCallProfile: LxstCallProfile = LxstCallProfile.DEFAULT,
+    val mediaQualityMode: fr.sakemaer.relais.features.media.domain.MediaQualityMode =
+        fr.sakemaer.relais.features.media.domain.MediaQualityMode.AUTO,
     val propagationMode: String = "auto",
     val selectedPropagationNodeHex: String = "",
     val privacy: SharedPrivacySettings = SharedPrivacySettings(),

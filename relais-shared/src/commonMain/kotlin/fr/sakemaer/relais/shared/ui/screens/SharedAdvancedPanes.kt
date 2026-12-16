@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CloudSync
@@ -50,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.reticulum.interfaces.KnownReticulumTcpServers
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
@@ -60,6 +63,7 @@ import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
+import fr.sakemaer.relais.shared.ui.components.SharedLoraBlockedByHighQualityDialog
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.shell.SharedAdvancedSubRoute
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -72,6 +76,7 @@ fun SharedAdvancedWorkspace(
     interfaces: List<SharedInterfaceConfig>,
     announces: List<SharedAnnounce>,
     defaultProfile: LxstCallProfile,
+    mediaQualityMode: MediaQualityMode = MediaQualityMode.AUTO,
     nomadBookmarks: List<SharedNomadBookmark>,
     nomadMarkup: String,
     propagationMode: String = "auto",
@@ -79,6 +84,7 @@ fun SharedAdvancedWorkspace(
     onNavigateSub: (SharedAdvancedSubRoute) -> Unit,
     onCloseToSettings: () -> Unit,
     onToggleInterface: (String, Boolean) -> Unit,
+    onSwitchMediaQualityToAuto: () -> Unit = {},
     onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
     onDeleteInterface: (String) -> Unit,
     onSetPropagationConfig: (mode: String, manualHex: String) -> Unit,
@@ -98,6 +104,8 @@ fun SharedAdvancedWorkspace(
         )
         SharedAdvancedSubRoute.INTERFACES -> InterfacesPane(
             interfaces = interfaces,
+            mediaQualityMode = mediaQualityMode,
+            onSwitchMediaQualityToAuto = onSwitchMediaQualityToAuto,
             onBack = { onNavigateSub(SharedAdvancedSubRoute.HUB) },
             onToggleInterface = onToggleInterface,
             onSaveTcpInterface = onSaveTcpInterface,
@@ -179,12 +187,15 @@ fun SharedAdvancedWorkspace(
 @Composable
 private fun InterfacesPane(
     interfaces: List<SharedInterfaceConfig>,
+    mediaQualityMode: MediaQualityMode,
+    onSwitchMediaQualityToAuto: () -> Unit,
     onBack: () -> Unit,
     onToggleInterface: (String, Boolean) -> Unit,
     onSaveTcpInterface: (id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) -> Unit,
     onDeleteInterface: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var showLoraBlockedDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -209,8 +220,15 @@ private fun InterfacesPane(
                         Text("$endpoint · RX ${formatAttachmentSize(iface.rxBytes).ifEmpty { "0 B" }} / TX ${formatAttachmentSize(iface.txBytes).ifEmpty { "0 B" }}")
                     },
                     trailingContent = {
+                        val isLora = MediaQualityPolicy.isLoraInterfaceType(iface.type, iface.id)
+                        val loraBlocked = isLora && !MediaQualityPolicy.canEnableLoraInterface(mediaQualityMode) && !iface.enabled
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(checked = iface.enabled, onCheckedChange = { onToggleInterface(iface.id, it) }, modifier = Modifier.handCursor())
+                            if (loraBlocked) {
+                                IconButton(onClick = { showLoraBlockedDialog = true }, modifier = Modifier.handCursor()) {
+                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, tr("lora_media_help_cd"), tint = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            Switch(checked = iface.enabled, enabled = !loraBlocked, onCheckedChange = { onToggleInterface(iface.id, it) }, modifier = Modifier.handCursor(!loraBlocked))
                             if (iface.type == "TCP_CLIENT") {
                                 IconButton(onClick = { onDeleteInterface(iface.id) }, modifier = Modifier.handCursor()) { Icon(Icons.Default.Delete, tr("action_delete")) }
                             }
@@ -219,6 +237,13 @@ private fun InterfacesPane(
                 )
             }
         }
+    }
+
+    if (showLoraBlockedDialog) {
+        SharedLoraBlockedByHighQualityDialog(
+            onSwitchToAuto = onSwitchMediaQualityToAuto,
+            onDismiss = { showLoraBlockedDialog = false },
+        )
     }
 
     if (showAddDialog) {

@@ -119,13 +119,10 @@ class RelaisMainActivity : ComponentActivity() {
         uri ?: return@registerForActivityResult
         isPreparingMedia = true
         lifecycleScope.launch(Dispatchers.IO) {
-            val ok = RelaisMediaPickerHelper.sendArbitraryFileUri(
+            RelaisMediaPickerHelper.sendArbitraryFileUri(
                 this@RelaisMainActivity, uri, target.first, target.second, db, outboundGateway,
             )
-            withContext(Dispatchers.Main) {
-                isPreparingMedia = false
-                if (!ok) Toast.makeText(this@RelaisMainActivity, getString(R.string.media_file_too_large), Toast.LENGTH_SHORT).show()
-            }
+            withContext(Dispatchers.Main) { isPreparingMedia = false }
         }
     }
 
@@ -258,9 +255,14 @@ class RelaisMainActivity : ComponentActivity() {
     }
 
     private fun buildActivityBridge() = RelaisActivityBridge(
-        onPickPhotoOrVideo = { cid, isGrp ->
+        onPickPhotoOrVideo = { cid, isGrp, allowVideo ->
             pendingTargetConv = cid to isGrp
-            visualMediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            val mediaType = if (allowVideo) {
+                ActivityResultContracts.PickVisualMedia.ImageAndVideo
+            } else {
+                ActivityResultContracts.PickVisualMedia.ImageOnly
+            }
+            visualMediaLauncher.launch(PickVisualMediaRequest(mediaType))
         },
         onTakePhoto = { cid, isGrp ->
             val launchCam = {

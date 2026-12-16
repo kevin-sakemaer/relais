@@ -149,6 +149,31 @@ class RelaisProfileAndSettingsQueryRepository(
         RelaisNodeService.sendAction(appContext, RelaisNodeService.ACTION_REFRESH_LIVE_LOCATION)
     }
 
+    override suspend fun setMediaQualityMode(
+        mode: fr.sakemaer.relais.features.media.domain.MediaQualityMode,
+        disableLoraIfNeeded: Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val ifaces = networkDao.listInterfaces()
+        val hasEnabledLora = ifaces.any {
+            it.enabled && fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.isLoraInterfaceType(it.type, it.id)
+        }
+        var loraDisabled = false
+        if (fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.requiresDisablingLoraForMode(mode, hasEnabledLora)) {
+            if (!disableLoraIfNeeded) return@withContext false
+            ifaces.filter {
+                it.enabled && fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.isLoraInterfaceType(it.type, it.id)
+            }.forEach { iface ->
+                networkDao.upsertInterface(iface.copy(enabled = false))
+                loraDisabled = true
+            }
+        }
+        identityDao.setMediaQualityMode(mode)
+        if (loraDisabled) {
+            RelaisNodeService.sendAction(appContext, RelaisNodeService.ACTION_RELOAD_INTERFACES)
+        }
+        true
+    }
+
     override suspend fun setAllowUnknownMessages(allowed: Boolean) = withContext(Dispatchers.IO) {
         identityDao.setAllowUnknownMessages(allowed)
     }
@@ -171,6 +196,12 @@ class RelaisProfileAndSettingsQueryRepository(
     }
 
     override suspend fun upsertInterface(config: InterfaceConfigModel) = withContext(Dispatchers.IO) {
+        val isLora = fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.isLoraInterfaceType(config.type, config.id)
+        if (config.enabled && isLora &&
+            !fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.canEnableLoraInterface(identityDao.getMediaQualityMode())
+        ) {
+            return@withContext
+        }
         networkDao.upsertInterface(config.toDb())
         RelaisNodeService.sendAction(appContext, RelaisNodeService.ACTION_RELOAD_INTERFACES)
     }
@@ -255,6 +286,7 @@ class RelaisProfileAndSettingsQueryRepository(
             themeModeCode = identityDao.getThemeMode().code,
             dynamicColors = identityDao.isDynamicColorsEnabled(),
             liveLocationInterval = identityDao.getLiveLocationInterval(),
+            mediaQualityMode = identityDao.getMediaQualityMode(),
             privacySettings = identityDao.getPrivacySettings(),
             ecoEnergyMode = identityDao.isEcoEnergyMode(),
             propagationMode = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, "auto"),
