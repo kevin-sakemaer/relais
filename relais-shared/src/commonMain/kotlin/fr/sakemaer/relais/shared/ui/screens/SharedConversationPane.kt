@@ -2,34 +2,20 @@ package fr.sakemaer.relais.shared.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,23 +24,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.features.media.domain.MediaFallbackReason
+import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
-import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
-import fr.sakemaer.relais.features.messaging.domain.SentenceCapitalizationPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedTypingActivity
@@ -64,14 +40,10 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
-import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
-import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
-import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
-import fr.sakemaer.relais.shared.ui.components.SharedReplyVoiceBadge
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
 import fr.sakemaer.relais.shared.ui.components.SharedTypingIndicatorBubble
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.sharedReplyPreviewText
-import fr.sakemaer.relais.shared.ui.components.sharedReplyRichDisplay
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -121,9 +93,11 @@ fun SharedConversationPane(
     replyTarget: SharedMessage? = null,
     onReplyTargetChange: ((SharedMessage?) -> Unit)? = null,
     loraMediaFallbackReason: MediaFallbackReason = MediaFallbackReason.NONE,
+    pendingAttachment: SharedPendingAttachment? = null,
+    isPreparingMedia: Boolean = false,
+    onRemovePendingAttachment: () -> Unit = {},
 ) {
     var localDraft by remember(conversationId) { mutableStateOf("") }
-    var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
     var localReplyTarget by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     val currentDraft = draft ?: localDraft
     val setDraft: (String) -> Unit = onDraftChange ?: { localDraft = it }
@@ -184,99 +158,28 @@ fun SharedConversationPane(
             )
         },
         bottomBar = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                currentReplyTarget?.let { target ->
-                    val bannerDisplay = sharedReplyRichDisplay(
-                        kindCode = target.kind.name,
-                        body = target.body,
-                        attachmentName = target.attachmentName,
-                        attachmentMime = target.attachmentMime,
-                        attachmentSizeBytes = target.attachmentSizeBytes,
-                        mediaDurationMs = target.mediaDurationMs,
-                    )
-                    val bannerLeading: (@Composable () -> Unit)? = when (bannerDisplay.visualKind) {
-                        ReplyQuoteVisualKind.IMAGE -> {
-                            {
-                                val bmp = remember(target.attachmentPath) {
-                                    if (target.attachmentPath.isNotBlank()) imageLoader(target.attachmentPath) else null
-                                }
-                                SharedReplyMediaThumbnail(bitmap = bmp, isVideo = false)
-                            }
-                        }
-                        ReplyQuoteVisualKind.VIDEO -> {
-                            { SharedReplyMediaThumbnail(bitmap = null, isVideo = true) }
-                        }
-                        ReplyQuoteVisualKind.AUDIO -> { { SharedReplyVoiceBadge() } }
-                        ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
-                        else -> null
-                    }
-                    SharedReplyComposerBanner(
-                        replyPreview = bannerDisplay.title,
-                        supportingText = bannerDisplay.subtitle,
-                        leadingContent = bannerLeading,
-                        onCancel = { setReplyTarget(null) },
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    IconButton(onClick = onAttachFile, modifier = Modifier.handCursor()) {
-                        Icon(Icons.Default.AttachFile, contentDescription = tr("attach_file"))
-                    }
-                    if (loraMediaFallbackReason != MediaFallbackReason.NONE) {
-                        IconButton(onClick = { showLoraMediaHelp = true }, modifier = Modifier.handCursor()) {
-                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = tr("lora_media_help_cd"), tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    OutlinedTextField(
-                        value = currentDraft,
-                        onValueChange = { raw ->
-                            val cap = SentenceCapitalizationPolicy.applyInputChange(currentDraft, raw, suppressAutoCapAt)
-                            setDraft(cap.text)
-                            suppressAutoCapAt = cap.suppressIndex
-                            onTypingChanged(cap.text.isNotBlank())
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            autoCorrectEnabled = true,
-                        ),
-                        placeholder = { Text(tr("composer_hint")) },
-                        maxLines = 5,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onPreviewKeyEvent { evt ->
-                                if (evt.type == KeyEventType.KeyDown && evt.key == Key.Enter && !evt.isShiftPressed && currentDraft.isNotBlank()) {
-                                    onSendText(currentDraft.trim(), currentReplyTarget)
-                                    setDraft("")
-                                    suppressAutoCapAt = null
-                                    setReplyTarget(null)
-                                    onTypingChanged(false)
-                                    true
-                                } else false
-                            },
-                    )
-                    if (currentDraft.isNotBlank()) {
-                        FilledIconButton(
-                            onClick = {
-                                onSendText(currentDraft.trim(), currentReplyTarget)
-                                setDraft("")
-                                suppressAutoCapAt = null
-                                setReplyTarget(null)
-                                onTypingChanged(false)
-                            },
-                            modifier = Modifier.handCursor(),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("action_send"))
-                        }
-                    } else {
-                        FilledIconButton(onClick = onToggleVoiceRecord, modifier = Modifier.handCursor()) {
-                            Icon(if (isRecordingVoice) Icons.Default.Stop else Icons.Default.Mic, contentDescription = tr("bubble_voice_note"))
-                        }
-                    }
-                }
-            }
+            SharedConversationComposer(
+                draft = currentDraft,
+                replyTarget = currentReplyTarget,
+                pendingAttachment = pendingAttachment,
+                isPreparingMedia = isPreparingMedia,
+                isRecordingVoice = isRecordingVoice,
+                loraMediaFallbackReason = loraMediaFallbackReason,
+                imageLoader = imageLoader,
+                onDraftChange = setDraft,
+                onCancelReply = { setReplyTarget(null) },
+                onRemovePendingAttachment = onRemovePendingAttachment,
+                onAttachFile = onAttachFile,
+                onShowLoraHelp = { showLoraMediaHelp = true },
+                onTypingChanged = onTypingChanged,
+                onSend = {
+                    onSendText(PendingAttachmentPolicy.resolveCaptionToSend(currentDraft), currentReplyTarget)
+                    setDraft("")
+                    setReplyTarget(null)
+                    onTypingChanged(false)
+                },
+                onToggleVoiceRecord = onToggleVoiceRecord,
+            )
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {

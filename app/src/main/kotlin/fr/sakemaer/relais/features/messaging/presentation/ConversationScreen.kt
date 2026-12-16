@@ -42,6 +42,7 @@ import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
+import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
@@ -56,6 +57,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffec
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
@@ -109,6 +111,8 @@ fun ConversationScreen(
     onForwardMessage: (MessageModel) -> Unit = {},
     draft: String? = null,
     onDraftChange: ((String) -> Unit)? = null,
+    pendingAttachment: SharedPendingAttachment? = null,
+    onRemovePendingAttachment: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -234,11 +238,10 @@ fun ConversationScreen(
                 onCancelReply = { replyTarget = null },
                 onOpenAttachPicker = { showAttachSheet = true },
                 onSendText = {
-                    val txt = currentDraft.trim()
-                    if (txt.isNotEmpty()) {
+                    if (PendingAttachmentPolicy.canSendComposer(currentDraft, pendingAttachment != null)) {
                         val rt = replyTarget
                         onSendText(
-                            txt,
+                            PendingAttachmentPolicy.resolveCaptionToSend(currentDraft),
                             rt?.messageHash.orEmpty(),
                             rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty(),
                         )
@@ -249,6 +252,8 @@ fun ConversationScreen(
                 onStartVoiceRecord = onStartVoiceRecord,
                 onStopVoiceRecord = onStopVoiceRecord,
                 attachmentReader = attachmentReader,
+                pendingAttachment = pendingAttachment,
+                onRemovePendingAttachment = onRemovePendingAttachment,
             )
         },
     ) { innerPadding ->
@@ -334,48 +339,33 @@ fun ConversationScreen(
 
     if (showAttachSheet) {
         AttachmentPickerSheet(
-            onPickPhotoOrVideo = onPickPhotoOrVideo,
-            onTakePhoto = onTakePhoto,
-            onPickFile = onPickFile,
-            onShareLocation = onOpenLocationPicker,
-            onShareContact = onOpenShareContactPicker,
+            onPickPhotoOrVideo = onPickPhotoOrVideo, onTakePhoto = onTakePhoto, onPickFile = onPickFile,
+            onShareLocation = onOpenLocationPicker, onShareContact = onOpenShareContactPicker,
             onDismiss = { showAttachSheet = false },
-            loraFallbackReason = effectiveMediaProfile.fallbackReason,
-            onShowLoraHelp = { showLoraMediaHelp = true },
+            loraFallbackReason = effectiveMediaProfile.fallbackReason, onShowLoraHelp = { showLoraMediaHelp = true },
         )
     }
 
-    if (showLoraMediaHelp) {
-        SharedLoraMediaConstraintsDialog(effectiveMediaProfile.fallbackReason) { showLoraMediaHelp = false }
-    }
+    if (showLoraMediaHelp) SharedLoraMediaConstraintsDialog(effectiveMediaProfile.fallbackReason) { showLoraMediaHelp = false }
 
     selectedMessage?.let { msg ->
         MessageActionsSheet(
-            message = msg,
-            myDestHash = myDestHash,
-            reactions = reactionsByMessage[msg.messageHash].orEmpty(),
+            message = msg, myDestHash = myDestHash, reactions = reactionsByMessage[msg.messageHash].orEmpty(),
             onToggleReaction = { emoji, mine -> onToggleReaction(msg.messageHash, emoji, mine) },
-            onRetry = if (MessageUploadPolicy.canRetryFailedMessage(msg.outgoing, msg.deliveryStatus == MessageDeliveryStatus.FAILED)) {
-                { onRetryMessage(msg) }
-            } else null,
+            onRetry = if (MessageUploadPolicy.canRetryFailedMessage(msg.outgoing, msg.deliveryStatus == MessageDeliveryStatus.FAILED)) { { onRetryMessage(msg) } } else null,
             onReply = { replyTarget = msg },
             onForward = if (MessageForwardPolicy.canForward(msg.messageKind.name, msg.body, msg.attachmentPath, msg.metadataJson)) { { onForwardMessage(msg) } } else null,
             onCopy = { onCopyText(msg.body) },
             onSave = if (msg.attachmentPath.isNotBlank() && msg.messageKind != MessageContentKind.AUDIO) { { onSaveMediaToDevice(msg) } } else null,
-            onInfo = { infoMsg = msg },
-            onDelete = { pendingDeleteMsg = msg },
-            onDismiss = { selectedMessage = null },
+            onInfo = { infoMsg = msg }, onDelete = { pendingDeleteMsg = msg }, onDismiss = { selectedMessage = null },
         )
     }
 
     pendingDeleteMsg?.let { toDelete ->
         SharedDestructiveConfirmDialog(
-            title = stringResource(R.string.msg_delete_confirm_title),
-            body = stringResource(R.string.msg_delete_confirm_body),
-            confirmLabel = stringResource(R.string.action_delete),
-            cancelLabel = stringResource(R.string.action_cancel),
-            onConfirm = { pendingDeleteMsg = null; onDeleteMessage(toDelete) },
-            onDismiss = { pendingDeleteMsg = null },
+            title = stringResource(R.string.msg_delete_confirm_title), body = stringResource(R.string.msg_delete_confirm_body),
+            confirmLabel = stringResource(R.string.action_delete), cancelLabel = stringResource(R.string.action_cancel),
+            onConfirm = { pendingDeleteMsg = null; onDeleteMessage(toDelete) }, onDismiss = { pendingDeleteMsg = null },
         )
     }
 

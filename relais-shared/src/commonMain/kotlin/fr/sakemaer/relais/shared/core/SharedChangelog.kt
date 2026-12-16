@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.16",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Staged Attachment Captions & Pre-Send Image Preview",
+                fr = "Légendes sur les pièces jointes et aperçu avant envoi",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added an attachment staging bar with optional text captions for photos, videos, and files on Android and Desktop via standard LXMF messages (voice notes keep instant send).",
+                    fr = "Ajout d’un bandeau de pré-envoi avec légende texte optionnelle pour les photos, vidéos et fichiers sur Android et Bureau via des messages LXMF standard (les notes vocales restent en envoi direct).",
+                ),
+                SharedLocalizedText(
+                    en = "Added a top-right remove cross (×) directly on staged attachments while preserving any typed draft text, plus tap/click full-screen preview for staged photos and preserved reply quotes on send.",
+                    fr = "Ajout d’une croix de suppression (×) en haut à droite de la pièce jointe sans perdre le texte saisi, d’un aperçu plein écran des photos avant envoi et de la conservation du message cité lors de l’envoi.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.15",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -351,28 +369,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Eliminated the Desktop message list glitch when switching conversations by updating the active thread snapshot synchronously and anchoring the message list to the bottom from the first frame.",
                     fr = "Suppression du glitch d’affichage lors du changement de conversation sur Bureau grâce au chargement synchrone de la discussion active et à l’ancrage direct en bas du fil dès la première image.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.12",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Auto/Manual Propagation Mode Parity & Sync Failover",
-                fr = "Parité Auto/Manuel des relais de propagation & basculement automatique",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added Android-parity Automatic (closest announce) and Manual (32-hex node or list pick) Offline Relay selection on Desktop with a copy button and sync status.",
-                    fr = "Ajout sur ordinateur de la sélection Automatique (nœud le plus proche) et Manuelle (hash 32 caractères ou liste) des relais hors-ligne avec copie et statut de synchronisation, comme sur Android.",
-                ),
-                SharedLocalizedText(
-                    en = "Added automatic cooldown failover across Android and Desktop in Auto mode: after 2 consecutive sync failures on an unreachable relay, the client switches to the next healthy propagation node and retries sync immediately.",
-                    fr = "Ajout d’un basculement automatique en mode Auto sur Android et ordinateur : après 2 échecs de synchronisation consécutifs sur un relais injoignable, le client bascule vers le relais sain le plus proche et relance la synchronisation immédiatement.",
-                ),
-                SharedLocalizedText(
-                    en = "Pre-seeded relay public keys and refreshed sync immediately when changing Offline Relay settings.",
-                    fr = "Pré-chargement de la clé publique du relais et synchronisation immédiate lors d’un changement de relais hors-ligne.",
                 ),
             ),
         ),

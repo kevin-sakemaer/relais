@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.data.db.MessageKind
+import fr.sakemaer.relais.data.db.RelaisDatabase
 import fr.sakemaer.relais.data.db.RelaisVault
 import fr.sakemaer.relais.features.contacts.domain.usecase.AddOrUpdateContactUseCase
 import fr.sakemaer.relais.features.contacts.domain.usecase.ShareContactCardUseCase
@@ -39,6 +40,7 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.reticulum.media.OpusVoiceNoteCodec
 import fr.sakemaer.relais.service.RelaisNodeService
 import fr.sakemaer.relais.service.RelaisOutboundGateway
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +67,7 @@ fun RelaisConversationHost(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val vault: RelaisVault = koinInject()
+    val db: RelaisDatabase = koinInject()
     val attachmentReader: AttachmentContentReader = koinInject()
     val outboundGateway: RelaisOutboundGateway = koinInject()
     val locationProvider: AndroidLocationProvider = koinInject()
@@ -79,7 +82,13 @@ fun RelaisConversationHost(
 
     val rawState by viewModel.uiState.collectAsStateWithLifecycle()
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val pendingAttachments by PendingAndroidAttachmentStore.byConversation.collectAsStateWithLifecycle()
+    val preparingConvs by PendingAndroidAttachmentStore.preparingConversations.collectAsStateWithLifecycle()
     val cleanConvId = conversationId.trim()
+    val stagedAtt = pendingAttachments[cleanConvId.lowercase()]
+    LaunchedEffect(cleanConvId, stagedAtt) {
+        PendingAndroidAttachmentStore.consumePrefillDraft(cleanConvId)?.let { viewModel.updateDraft(conversationId, it) }
+    }
     val isStateCurrent = rawState.conversationId.equals(cleanConvId, ignoreCase = true) && rawState.isGroup == isGroup
     val uiState = if (isStateCurrent) {
         rawState
@@ -195,7 +204,7 @@ fun RelaisConversationHost(
         senderNames = senderNames,
         trustedDests = trustedDests,
         isSharingLiveLocation = uiState.activeLiveSession != null,
-        isPreparingMedia = isPreparingMedia,
+        isPreparingMedia = isPreparingMedia || cleanConvId.lowercase() in preparingConvs,
         isRecordingVoice = isRecordingVoice,
         peerSupportsReadReceipts = peerSupportsReadReceipts,
         isSelfNote = isSelfNote,
@@ -205,9 +214,12 @@ fun RelaisConversationHost(
         attachmentReader = attachmentReader,
         draft = uiState.draft,
         onDraftChange = { viewModel.updateDraft(conversationId, it) },
+        pendingAttachment = stagedAtt?.let { SharedPendingAttachment(it.display, it.previewBitmap) },
+        onRemovePendingAttachment = { PendingAndroidAttachmentStore.remove(conversationId) },
         onLocalTypingActivity = { act -> viewModel.notifyTypingActivity(conversationId, isGroup, act) },
         onSendText = { body, replyHash, replyQuote ->
-            viewModel.sendText(conversationId, isGroup, body, replyHash, replyQuote)
+            val sentStaged = PendingAndroidAttachmentStore.dispatchIfStaged(scope, context, conversationId, isGroup, body, replyHash, replyQuote, db, outboundGateway)
+            if (!sentStaged && body.isNotBlank()) viewModel.sendText(conversationId, isGroup, body, replyHash, replyQuote)
         },
         onToggleReaction = { targetHash, emoji, currentlyMine ->
             viewModel.toggleReaction(conversationId, isGroup, targetHash, emoji, currentlyMine)

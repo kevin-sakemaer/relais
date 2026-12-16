@@ -37,6 +37,7 @@ import fr.sakemaer.relais.service.RelaisNodeService
 import fr.sakemaer.relais.service.RelaisOutboundGateway
 import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.service.RelaisStartupReceiver
+import fr.sakemaer.relais.ui.PendingAndroidAttachmentStore
 import fr.sakemaer.relais.ui.RelaisActivityBridge
 import fr.sakemaer.relais.ui.RelaisMediaPickerHelper
 import fr.sakemaer.relais.ui.RelaisPermissionCoordinator
@@ -96,7 +97,7 @@ class RelaisMainActivity : ComponentActivity() {
     ) { uri ->
         val target = pendingTargetConv ?: return@registerForActivityResult
         uri ?: return@registerForActivityResult
-        processMediaUri(uri, target.first, target.second)
+        stageMediaUri(uri, target.first, target.second, isDocumentFile = false)
     }
 
     private val takePictureLauncher = registerForActivityResult(
@@ -109,7 +110,7 @@ class RelaisMainActivity : ComponentActivity() {
             file?.delete()
             return@registerForActivityResult
         }
-        processMediaUri(Uri.fromFile(file), target.first, target.second, deleteSourceFile = file)
+        stageMediaUri(Uri.fromFile(file), target.first, target.second, isDocumentFile = false, deleteSourceFile = file)
     }
 
     private val openFileLauncher = registerForActivityResult(
@@ -117,13 +118,7 @@ class RelaisMainActivity : ComponentActivity() {
     ) { uri ->
         val target = pendingTargetConv ?: return@registerForActivityResult
         uri ?: return@registerForActivityResult
-        isPreparingMedia = true
-        lifecycleScope.launch(Dispatchers.IO) {
-            RelaisMediaPickerHelper.sendArbitraryFileUri(
-                this@RelaisMainActivity, uri, target.first, target.second, db, outboundGateway,
-            )
-            withContext(Dispatchers.Main) { isPreparingMedia = false }
-        }
+        stageMediaUri(uri, target.first, target.second, isDocumentFile = true)
     }
 
     private val exportBackupLauncher = registerForActivityResult(
@@ -225,10 +220,11 @@ class RelaisMainActivity : ComponentActivity() {
                         onClearDeepLink = { pendingDeepLinkUri = null }, onClearOpenConvId = { pendingOpenConvId = null },
                         onConsumeSharedPayload = { cid, isGrp, payload ->
                             pendingSharedPayload = null
-                            if (!payload.text.isNullOrBlank()) {
+                            if (payload.streamUri != null) {
+                                stageMediaUri(payload.streamUri, cid, isGrp, isDocumentFile = false, prefillText = payload.text)
+                            } else if (!payload.text.isNullOrBlank()) {
                                 lifecycleScope.launch(Dispatchers.IO) { outboundGateway.sendTextMessage(cid, isGrp, payload.text) }
                             }
-                            payload.streamUri?.let { uri -> processMediaUri(uri, cid, isGrp) }
                         },
                         onDismissSharedPayload = { pendingSharedPayload = null },
                         onRequestCameraPermission = { permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.CAMERA)) },
@@ -314,12 +310,16 @@ class RelaisMainActivity : ComponentActivity() {
         },
     )
 
-    private fun processMediaUri(uri: Uri, cid: String, isGrp: Boolean, deleteSourceFile: File? = null) {
-        isPreparingMedia = true
+    private fun stageMediaUri(uri: Uri, cid: String, isGrp: Boolean, isDocumentFile: Boolean, deleteSourceFile: File? = null, prefillText: String? = null) {
+        PendingAndroidAttachmentStore.setPreparing(cid, true)
         lifecycleScope.launch(Dispatchers.IO) {
-            RelaisMediaPickerHelper.sendPickedMediaUri(this@RelaisMainActivity, uri, cid, isGrp, db, outboundGateway)
-            deleteSourceFile?.delete()
-            withContext(Dispatchers.Main) { isPreparingMedia = false }
+            try {
+                if (PendingAndroidAttachmentStore.stageFromUri(this@RelaisMainActivity, uri, cid, isGrp, isDocumentFile, db, deleteSourceFile) && !prefillText.isNullOrBlank()) {
+                    PendingAndroidAttachmentStore.queuePrefillDraft(cid, prefillText)
+                }
+            } finally {
+                PendingAndroidAttachmentStore.setPreparing(cid, false)
+            }
         }
     }
 

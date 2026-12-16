@@ -52,6 +52,8 @@ data class DesktopUiState(
     val uploadProgressByMessage: Map<String, Float?> = emptyMap(),
     val draftsByConversation: Map<String, String> = emptyMap(),
     val replyTargetsByConversation: Map<String, SharedMessage> = emptyMap(),
+    val pendingAttachmentsByConversation: Map<String, DesktopPendingAttachment> = emptyMap(),
+    val preparingMediaConversations: Set<String> = emptySet(),
     val toastMessage: String? = null,
 ) {
     fun withDraft(convId: String, text: String): DesktopUiState {
@@ -66,5 +68,18 @@ data class DesktopUiState(
         val next = replyTargetsByConversation.toMutableMap()
         if (target == null) next.remove(key) else next[key] = target
         return copy(replyTargetsByConversation = next)
+    }
+
+    fun withPendingAttachment(convId: String, attachment: DesktopPendingAttachment?): DesktopUiState {
+        val key = convId.lowercase()
+        val next = pendingAttachmentsByConversation.toMutableMap()
+        if (attachment == null) next.remove(key) else next[key] = attachment
+        return copy(pendingAttachmentsByConversation = next)
+    }
+
+    fun withPreparingMedia(convId: String, preparing: Boolean): DesktopUiState {
+        val key = convId.lowercase()
+        val next = if (preparing) preparingMediaConversations + key else preparingMediaConversations - key
+        return copy(preparingMediaConversations = next)
     }
 }

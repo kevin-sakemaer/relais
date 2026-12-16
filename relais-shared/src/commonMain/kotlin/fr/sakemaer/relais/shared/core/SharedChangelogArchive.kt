@@ -2,6 +2,28 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.12",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Auto/Manual Propagation Mode Parity & Sync Failover",
+            fr = "Parité Auto/Manuel des relais de propagation & basculement automatique",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added Android-parity Automatic (closest announce) and Manual (32-hex node or list pick) Offline Relay selection on Desktop with a copy button and sync status.",
+                fr = "Ajout sur ordinateur de la sélection Automatique (nœud le plus proche) et Manuelle (hash 32 caractères ou liste) des relais hors-ligne avec copie et statut de synchronisation, comme sur Android.",
+            ),
+            SharedLocalizedText(
+                en = "Added automatic cooldown failover across Android and Desktop in Auto mode: after 2 consecutive sync failures on an unreachable relay, the client switches to the next healthy propagation node and retries sync immediately.",
+                fr = "Ajout d’un basculement automatique en mode Auto sur Android et ordinateur : après 2 échecs de synchronisation consécutifs sur un relais injoignable, le client bascule vers le relais sain le plus proche et relance la synchronisation immédiatement.",
+            ),
+            SharedLocalizedText(
+                en = "Pre-seeded relay public keys and refreshed sync immediately when changing Offline Relay settings.",
+                fr = "Pré-chargement de la clé publique du relais et synchronisation immédiate lors d’un changement de relais hors-ligne.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.10",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -356,24 +378,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Fixed intermittent blank or slow Contact Details opening (instant initial display while decrypting telemetry in the background, and race-free screen selection during back transitions).",
                 fr = "Correction de l’écran vide ou lent à l’ouverture de la fiche contact (affichage instantané pendant le déchiffrement de la télémétrie et sélection sans conflit lors des transitions retour).",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.23",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Predictive Back & Fluid Hero Transitions",
-            fr = "Animations fluides, Heroes & retour prédictif",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Enabled native Android 15 Predictive Back gestures with live card shrinking over the previous screen, plus Material 3 depth transitions across screens and tabs.",
-                fr = "Activation du retour prédictif Android 15 avec rétrécissement fluide de la page sur l’écran précédent et transitions Material 3 entre les écrans et onglets.",
-            ),
-            SharedLocalizedText(
-                en = "Added Hero shared-element animations for conversation avatars and titles (list -> chat -> contact/group info) as well as photo thumbnails -> full-screen lightbox.",
-                fr = "Ajout des animations Hero sur les avatars et titres (liste -> discussion -> fiche contact/groupe) ainsi que sur l’ouverture plein écran des photos.",
             ),
         ),
     ),

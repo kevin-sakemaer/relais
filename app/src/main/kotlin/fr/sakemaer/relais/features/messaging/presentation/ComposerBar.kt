@@ -44,8 +44,14 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentReader
+import fr.sakemaer.relais.features.media.presentation.ForceLightSystemBarIconsEffect
+import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentKind
+import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
+import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachmentBanner
+import fr.sakemaer.relais.shared.ui.components.SharedPendingImagePreviewDialog
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
 import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
@@ -66,10 +72,14 @@ fun ComposerBar(
     onStartVoiceRecord: () -> Unit,
     onStopVoiceRecord: (cancelled: Boolean) -> Unit,
     attachmentReader: AttachmentContentReader? = null,
+    pendingAttachment: SharedPendingAttachment? = null,
+    onRemovePendingAttachment: () -> Unit = {},
 ) {
     var recordStartMs by remember { mutableLongStateOf(0L) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var dragCancelTriggered by remember { mutableStateOf(false) }
+    var showPendingImagePreview by remember(pendingAttachment) { mutableStateOf(false) }
+    val canSend = PendingAttachmentPolicy.canSendComposer(draft, pendingAttachment != null)
 
     LaunchedEffect(isRecordingVoice) {
         if (isRecordingVoice) {
@@ -126,6 +136,15 @@ fun ComposerBar(
                     onCancel = onCancelReply,
                 )
             }
+            pendingAttachment?.let { staged ->
+                SharedPendingAttachmentBanner(
+                    attachment = staged,
+                    onRemove = onRemovePendingAttachment,
+                    onPreviewImage = if (staged.display.kind == PendingAttachmentKind.IMAGE && staged.previewBitmap != null) {
+                        { showPendingImagePreview = true }
+                    } else null,
+                )
+            }
 
             Row(
                 modifier = Modifier
@@ -166,7 +185,7 @@ fun ComposerBar(
                     } else {
                         if (draft.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.composer_hint),
+                                text = stringResource(if (pendingAttachment != null) R.string.composer_caption_hint else R.string.composer_hint),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -188,7 +207,7 @@ fun ComposerBar(
                     }
                 }
 
-                if (draft.isNotBlank()) {
+                if (canSend) {
                     FilledIconButton(
                         onClick = onSendText,
                         modifier = Modifier.size(44.dp),
@@ -234,6 +253,17 @@ fun ComposerBar(
                     }
                 }
             }
+        }
+    }
+
+    if (showPendingImagePreview) {
+        pendingAttachment?.previewBitmap?.let { bmp ->
+            SharedPendingImagePreviewDialog(
+                bitmap = bmp,
+                fileName = pendingAttachment.display.fileName,
+                onDismiss = { showPendingImagePreview = false },
+                dialogEffect = { ForceLightSystemBarIconsEffect() },
+            )
         }
     }
 }

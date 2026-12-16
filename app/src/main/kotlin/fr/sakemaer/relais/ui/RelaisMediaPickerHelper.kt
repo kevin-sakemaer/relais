@@ -66,6 +66,9 @@ object RelaisMediaPickerHelper {
         isGroup: Boolean,
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
+        caption: String = "",
+        replyToHash: String = "",
+        replyQuote: String = "",
     ): Boolean {
         outboundGateway.ensurePeerLinkMetricsBeforeMedia(conversationId, isGroup)
         val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
@@ -93,7 +96,10 @@ object RelaisMediaPickerHelper {
                 attachmentName = prep.fileName,
                 attachmentSizeBytes = prep.sizeBytes,
                 mediaDurationMs = preview.durationMs.takeIf { it > 0L } ?: prep.durationMs,
+                caption = caption,
                 metadataJson = MediaPreviewMetadata.encode(preview.width, preview.height),
+                replyToHash = replyToHash,
+                replyQuote = replyQuote,
             )
             return true
         }
@@ -110,7 +116,10 @@ object RelaisMediaPickerHelper {
             attachmentName = prep.fileName,
             attachmentSizeBytes = prep.bytes.size.toLong(),
             mediaDurationMs = prep.durationMs,
+            caption = caption,
             metadataJson = MediaPreviewMetadata.encode(imgW, imgH),
+            replyToHash = replyToHash,
+            replyQuote = replyQuote,
         )
         return true
     }
@@ -122,6 +131,9 @@ object RelaisMediaPickerHelper {
         isGroup: Boolean,
         db: RelaisDatabase,
         outboundGateway: RelaisOutboundGateway,
+        caption: String = "",
+        replyToHash: String = "",
+        replyQuote: String = "",
     ): Boolean {
         outboundGateway.ensurePeerLinkMetricsBeforeMedia(conversationId, isGroup)
         val profile = resolveEffectiveMediaProfile(conversationId, isGroup, db)
@@ -150,7 +162,10 @@ object RelaisMediaPickerHelper {
                         imgPrep.fileName,
                         imgPrep.bytes.size.toLong(),
                         0L,
+                        caption = caption,
                         metadataJson = MediaPreviewMetadata.encode(w, h),
+                        replyToHash = replyToHash,
+                        replyQuote = replyQuote,
                     )
                     return true
                 }
@@ -185,7 +200,10 @@ object RelaisMediaPickerHelper {
             attachmentName = streamed.fileName,
             attachmentSizeBytes = streamed.sizeBytes,
             mediaDurationMs = streamed.durationMs,
+            caption = caption,
             metadataJson = if (kind == MessageKind.VIDEO) MediaPreviewMetadata.encode(streamed.width, streamed.height) else "",
+            replyToHash = replyToHash,
+            replyQuote = replyQuote,
         )
         return true
     }

@@ -312,9 +312,15 @@ class DesktopNodeEngine(
         }
     }
 
-    internal suspend fun sendPreparedAttachment(convId: String, isGroup: Boolean, att: DesktopMediaSendHelper.PreparedDesktopAttachment) {
+    internal suspend fun sendPreparedAttachment(
+        convId: String,
+        isGroup: Boolean,
+        att: DesktopMediaSendHelper.PreparedDesktopAttachment,
+        caption: String = "",
+        replyTo: SharedMessage? = null,
+    ) {
         val r = router ?: return; val t = transport ?: return
-        outbound.sendPreparedAttachment(r, t, convId, isGroup, att, onStateUpdated)
+        outbound.sendPreparedAttachment(r, t, convId, isGroup, att, onStateUpdated, caption, replyTo)
     }
 
     suspend fun sendTextOrMedia(
