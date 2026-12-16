@@ -21,6 +21,28 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.13",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Instant Link MTU/RTT Probing for First-Transfer 4K & Responder Metrics",
+                fr = "Sonde MTU/RTT immédiate dès le 1er média et métriques côté destinataire",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Added standard Reticulum link probing on conversation or Contact Details open and bounded pre-send checks before photos, videos, and files so Auto mode measures MTU and RTT before the very first media transfer instead of waiting for a prior link.",
+                    fr = "Ajout d’une sonde Reticulum standard à l’ouverture d’une conversation ou de la fiche contact et juste avant l’envoi de photos, vidéos ou fichiers afin que le mode Auto mesure MTU et RTT dès le tout premier média.",
+                ),
+                SharedLocalizedText(
+                    en = "Recorded inbound link MTU and RTT metrics on the responder side during incoming RnsLink handshakes and direct LXMF/resource deliveries across Android and Desktop.",
+                    fr = "Enregistrement des métriques MTU/RTT côté destinataire lors des liens entrants et réceptions LXMF/ressources directes sur Android et Bureau.",
+                ),
+                SharedLocalizedText(
+                    en = "Simplified the Active Media Quality card in Contact Details on Android and Desktop to show the resolved quality tier cleanly with a ? details dialog for route, MTU/RTT metrics, and LoRa limits.",
+                    fr = "Simplification de la carte Qualité média active dans Détails du contact sur Android et Bureau avec le palier actif et un bouton ? ouvrant une fenêtre de détails (route, MTU/RTT et limites LoRa).",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.12",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -359,28 +381,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added a Desktop single-instance file lock to prevent duplicate instances from competing over SQLite or LAN UDP sockets.",
                     fr = "Ajout d’un verrou d’instance unique sur Bureau pour éviter que deux processus concurrents n’entrent en conflit sur la base SQLite ou les ports UDP LAN.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.9",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Linux Wi-Fi LAN AutoInterface, Desktop RNS 1.6.2 Sync Parity & Route Upgrades",
-                fr = "AutoInterface Wi-Fi Linux, synchro Bureau RNS 1.6.2 et persistance des routes",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added Linux predictable Wi-Fi interface support (wlp*/wlo*/wlx*) to AutoInterface while ignoring virtual container/VM bridges (virbr*, docker*, veth*, br-*), and fixed IPv4 LAN fallback receiver liveness alongside a local rnsd daemon.",
-                    fr = "Prise en charge des interfaces Wi-Fi Linux (wlp*/wlo*/wlx*) dans AutoInterface en ignorant les ponts virtuels (virbr*, docker*, veth*, br-*), et maintien fiable du repli LAN IPv4 lorsque rnsd occupe le port IPv6.",
-                ),
-                SharedLocalizedText(
-                    en = "Brought Desktop to RNS 1.6.2 parity with persistent SQLite destination stamp caching, periodic re-announces, automatic propagation sync, backup propagation nodes, and immediate LAN peer discovery announces.",
-                    fr = "Alignement du client Bureau sur RNS 1.6.2 avec cache SQLite des tampons d’annonce, ré-annonces périodiques, synchronisation automatique du relais de propagation, relais de secours et annonces dès détection d’un pair local.",
-                ),
-                SharedLocalizedText(
-                    en = "Persisted shorter LAN/hub route upgrades directly into SQLite, prevented emitting invalid unstamped announces when stamps are required, and scaled multi-hop Direct Link timeouts smoothly.",
-                    fr = "Mise à jour persistante en base SQLite des meilleures routes locales ou Internet découvertes, blocage des annonces non estampillées lorsque RNS 1.6.2 l’exige et adaptation du délai de lien direct multi-sauts.",
                 ),
             ),
         ),

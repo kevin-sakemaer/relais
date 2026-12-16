@@ -54,7 +54,6 @@ import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedContactMediaQualityCard
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
-import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
@@ -89,7 +88,6 @@ fun ContactProfileScreen(
     var showSecurityCode by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
-    var showLoraMediaHelp by remember { mutableStateOf(false) }
     val emittedName = announcedNameOverride?.takeIf { it.isNotBlank() } ?: contact.announcedName
 
     Scaffold(
@@ -232,7 +230,6 @@ fun ContactProfileScreen(
             if (effectiveMediaProfile != null) {
                 SharedContactMediaQualityCard(
                     profile = effectiveMediaProfile,
-                    onClickLoraHelp = { showLoraMediaHelp = true },
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 )
             }
@@ -355,9 +352,5 @@ fun ContactProfileScreen(
             },
             onDismiss = { showDeleteConfirm = false },
         )
-    }
-
-    if (showLoraMediaHelp && effectiveMediaProfile != null) {
-        SharedLoraMediaConstraintsDialog(effectiveMediaProfile.fallbackReason) { showLoraMediaHelp = false }
     }
 }

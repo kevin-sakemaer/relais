@@ -1,5 +1,15 @@
 package fr.sakemaer.relais.desktop
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import fr.sakemaer.relais.desktop.data.DesktopDatabase
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.engine.DesktopMediaSendHelper
@@ -13,6 +23,9 @@ import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteClassifier
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessageKind
+import fr.sakemaer.relais.shared.ui.components.SharedContactMediaQualityCard
+import fr.sakemaer.relais.shared.ui.theme.RelaisSharedTheme
+import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -132,5 +145,34 @@ class DesktopMediaQualityAndLoraGuardTest {
         )
         val noFfmpeg = fr.sakemaer.relais.desktop.platform.DesktopVideoTranscoder.transcodeIfNeeded(clip, autoLan, tempDir) { false }
         assertTrue(noFfmpeg != null && !noFfmpeg.isTempFile)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun contactMediaQualityCardShowsShortTierAndOpensDetailsDialogOnHelpClick() {
+        val fastTcp = MediaQualityPolicy.resolveProfile(
+            mode = MediaQualityMode.AUTO,
+            peerRoute = PeerRouteClassifier.fromRoute("TCP_CLIENT", "tcp_0", 1),
+            onlineInterfaceTypes = listOf("TCP_CLIENT"),
+            lastLinkMtu = 16384,
+            lastLinkRttMs = 42L,
+        )
+        DesktopComposeUiTest(width = 720, height = 640, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SharedContactMediaQualityCard(profile = fastTcp)
+                    }
+                }
+            }
+            onNodeWithText("4K / Original").assertIsDisplayed()
+            onNodeWithText("Auto · Fast TCP link (1–2 hops)").assertDoesNotExist()
+            onNodeWithText("MTU 16384 B · RTT 42 ms").assertDoesNotExist()
+
+            onNodeWithContentDescription("Media quality details").performClick()
+            onNodeWithText("4K / Original (4096 px photos)").assertIsDisplayed()
+            onNodeWithText("Auto · Fast TCP link (1–2 hops)").assertIsDisplayed()
+            onNodeWithText("MTU 16384 B · RTT 42 ms").assertIsDisplayed()
+        }
     }
 }

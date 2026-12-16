@@ -69,7 +69,6 @@ import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedContactMediaQualityCard
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
-import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
@@ -95,7 +94,6 @@ fun SharedContactProfilePane(
 ) {
     var showRename by remember { mutableStateOf(false) }
     var showIntroduce by remember { mutableStateOf(false) }
-    var showLoraHelp by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -124,7 +122,7 @@ fun SharedContactProfilePane(
                 }
             }
             if (mediaProfile != null) {
-                SharedContactMediaQualityCard(profile = mediaProfile, onClickLoraHelp = { showLoraHelp = true })
+                SharedContactMediaQualityCard(profile = mediaProfile)
             }
 
             SharedActionRow(headlineContent = { Text(tr("calls_new_call")) }, leadingContent = { Icon(Icons.Default.Call, null) }, onClick = onStartCall)
@@ -186,10 +184,6 @@ fun SharedContactProfilePane(
             },
             confirmButton = { TextButton(onClick = { showIntroduce = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
-    }
-
-    if (showLoraHelp && mediaProfile != null) {
-        SharedLoraMediaConstraintsDialog(mediaProfile.fallbackReason) { showLoraHelp = false }
     }
 }
 
