@@ -4,6 +4,7 @@ import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -42,14 +43,20 @@ class DesktopVault(
         return plain
     }
 
-    fun saveAttachmentBytes(plainBytes: ByteArray): String {
+    fun saveAttachmentBytes(plainBytes: ByteArray): String =
+        saveAttachmentStream(ByteArrayInputStream(plainBytes))
+
+    fun saveAttachmentStream(input: InputStream): String {
         val file = File(dirs.vaultDir, "${UUID.randomUUID()}.bin")
         file.outputStream().use { out ->
-            RelaisCryptoPrimitives.encryptVaultStream(masterKey, ByteArrayInputStream(plainBytes), out)
+            RelaisCryptoPrimitives.encryptVaultStream(masterKey, input, out)
         }
         DesktopOsPaths.ensurePrivateFile(file, dirs.os)
         return file.name
     }
+
+    fun hasSufficientSpace(requiredBytes: Long, minHeadroomBytes: Long = 64L * 1024L * 1024L): Boolean =
+        dirs.vaultDir.usableSpace >= requiredBytes.coerceAtLeast(0L) + minHeadroomBytes
 
     fun readAttachmentBytes(vaultName: String): ByteArray? {
         if (vaultName.isBlank()) return null

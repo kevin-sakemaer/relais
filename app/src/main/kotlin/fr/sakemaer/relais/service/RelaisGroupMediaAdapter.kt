@@ -13,6 +13,7 @@ import fr.sakemaer.relais.features.media.domain.MediaQualityTier
 import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteClassifier
+import fr.sakemaer.relais.reticulum.crypto.StreamedBinary
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.media.ExifStripper
@@ -70,6 +71,7 @@ internal object RelaisGroupMediaAdapter {
         targetProfile: EffectiveMediaProfile,
         baseFields: Map<Int, Any?>,
         variantCache: MutableMap<MediaQualityTier, Map<Int, Any?>>,
+        tempFiles: MutableList<File> = ArrayList(),
     ): Map<Int, Any?> {
         if (msg.attachmentPath.isBlank()) return baseFields
         if (msg.messageKind != MessageKind.IMAGE && msg.messageKind != MessageKind.VIDEO) return baseFields
@@ -77,7 +79,7 @@ internal object RelaisGroupMediaAdapter {
 
         val adapted: Map<Int, Any?> = when (msg.messageKind) {
             MessageKind.IMAGE -> adaptImageFields(db, msg, targetProfile, baseFields)
-            MessageKind.VIDEO -> adaptVideoFields(appContext, db, msg, targetProfile, baseFields)
+            MessageKind.VIDEO -> adaptVideoFields(appContext, db, msg, targetProfile, baseFields, tempFiles)
             else -> baseFields
         }
         variantCache[targetProfile.tier] = adapted
@@ -114,20 +116,24 @@ internal object RelaisGroupMediaAdapter {
         msg: MessageRow,
         profile: EffectiveMediaProfile,
         baseFields: Map<Int, Any?>,
+        tempFiles: MutableList<File>,
     ): Map<Int, Any?> {
         if (appContext == null || profile.tier == MediaQualityTier.ULTRA_4K || !profile.videoEnabled) return baseFields
         val tmpSrc = File(appContext.cacheDir, "grp_src_${UUID.randomUUID()}.mp4")
         return try {
             if (!db.vault.attachments.exportDecryptedToTempFile(msg.attachmentPath, tmpSrc)) return baseFields
             val origLen = tmpSrc.length()
-            val tx = VideoTranscoder.transcodeFileToProfile(appContext, tmpSrc, msg.attachmentName.ifBlank { "video.mp4" }, profile)
+            val tx = VideoTranscoder.transcodeFileToProfileFile(appContext, tmpSrc, msg.attachmentName.ifBlank { "video.mp4" }, profile)
                 ?: return baseFields
-            if (tx.bytes.size.toLong() >= origLen) return baseFields
-            val copy = LinkedHashMap(baseFields).apply {
-                remove(LxmfConstants.FIELD_FILE_ATTACHMENTS)
-                putAll(LxmfAttachmentsCodec.encodeFields(files = listOf(LxmfAttachmentsCodec.FileAttachment(tx.fileName, tx.bytes))))
+            if (tx.sizeBytes >= origLen) {
+                runCatching { tx.file.delete() }
+                return baseFields
             }
-            copy
+            tempFiles.add(tx.file)
+            LinkedHashMap(baseFields).apply {
+                remove(LxmfConstants.FIELD_FILE_ATTACHMENTS)
+                putAll(LxmfAttachmentsCodec.encodeStreamedFileField(tx.fileName, StreamedBinary(tx.file, tx.sizeBytes)))
+            }
         } finally {
             tmpSrc.delete()
         }

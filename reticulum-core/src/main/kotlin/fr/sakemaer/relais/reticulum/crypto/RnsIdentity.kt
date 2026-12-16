@@ -50,6 +50,28 @@ class RnsIdentity private constructor(
 
     fun signParts(vararg parts: ByteArray): ByteArray = getOrCreateSigner().sign(*parts)
 
+    fun signFileSlice(
+        prefixParts: List<ByteArray>,
+        file: java.io.File,
+        sliceOffset: Long,
+        sliceLength: Long,
+        suffixParts: List<ByteArray> = emptyList(),
+    ): ByteArray {
+        val seed = ed25519Seed32 ?: error("Cannot sign without private key")
+        return Ed25519Streaming.signFileSlice(seed, prefixParts, file, sliceOffset, sliceLength, suffixParts)
+    }
+
+    fun verifyFileSlice(
+        signature64: ByteArray,
+        prefixParts: List<ByteArray>,
+        file: java.io.File,
+        sliceOffset: Long,
+        sliceLength: Long,
+        suffixParts: List<ByteArray> = emptyList(),
+    ): Boolean = Ed25519Streaming.verifyFileSlice(
+        ed25519Public32, signature64, prefixParts, file, sliceOffset, sliceLength, suffixParts,
+    )
+
     fun verify(data: ByteArray, signature64: ByteArray): Boolean {
         if (!Ed25519.isCanonicalS(signature64)) return false
         val pub = cachedJcaPubKey ?: if (Ed25519JcaAccelerator.isAvailable) {

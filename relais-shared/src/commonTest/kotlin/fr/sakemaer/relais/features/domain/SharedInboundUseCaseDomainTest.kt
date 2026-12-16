@@ -237,13 +237,18 @@ class SharedInboundUseCaseDomainTest {
         // Default-closed privacy drops unknown DM
         assertNull(useCase.execute(inboundMsg(0x22, "hi", msgHashFill = null, tsSec = 0.0)))
 
-        // Enable unknown messages -> creates pending request + masks attachments
+        // Enable unknown messages -> empty attachment without text is dropped silently (strict text-only unknown senders)
         storage.settings = PrivacySettings(allowUnknownMessages = true, typingIndicatorsEnabled = true)
         val reqAtt = LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment("png", byteArrayOf(1, 2, 3)))
-        val reqEv = useCase.execute(inboundMsg(0x22, "", msgHashFill = null, fields = reqAtt))
-        assertEquals("[Media]", reqEv?.preview)
+        assertNull(useCase.execute(inboundMsg(0x22, "", msgHashFill = null, fields = reqAtt)))
+        assertEquals(0, storage.pendingRequests.size)
+
+        // Stranger message with caption -> creates pending request with text only and strips attachment
+        val reqTextEv = useCase.execute(inboundMsg(0x22, "Hello", msgHashFill = 0x29, fields = reqAtt))
+        assertEquals("Hello", reqTextEv?.preview)
         assertEquals(1, storage.pendingRequests.size)
-        assertTrue(storage.storedMessages.last().maskMediaForRequest)
+        assertEquals("TEXT", storage.storedMessages.last().kind)
+        assertNull(storage.storedMessages.last().attachment)
 
         storage.trustMap[alice] = TrustVerdict.TRUSTED to "Alice"
         // Typing TEXT & STOP
@@ -450,5 +455,33 @@ class SharedInboundUseCaseDomainTest {
         defaultPort.recordInboundTyping("c", "s", TypingKind.TEXT, 1000L)
         defaultPort.clearInboundTyping("c", "s")
         assertNotNull(InboundAttachmentData("FILE", "bin", "f", "application/octet-stream", byteArrayOf(1), 5L))
+    }
+
+    @Test
+    fun inboundAttachmentClassifierCoversSpooledAttachments() {
+        val spooledImg = InboundAttachmentClassifier.buildAttachmentData(
+            LxmfAttachmentsCodec.DecodedAttachments(
+                image = LxmfAttachmentsCodec.ImageAttachment("png", ByteArray(0), "/tmp/img.bin", 4096L, byteArrayOf()),
+            ),
+        )
+        assertEquals("/tmp/img.bin", spooledImg?.spooledFilePath)
+        assertEquals(4096L, spooledImg?.byteSize)
+
+        val spooledAud = InboundAttachmentClassifier.buildAttachmentData(
+            LxmfAttachmentsCodec.DecodedAttachments(
+                audio = LxmfAttachmentsCodec.AudioAttachment(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, ByteArray(0), "/tmp/aud.bin", 2048L, "OggS".toByteArray()),
+            ),
+        )
+        assertEquals("ogg", spooledAud?.extension)
+        assertEquals("/tmp/aud.bin", spooledAud?.spooledFilePath)
+
+        val spooledVid = InboundAttachmentClassifier.buildAttachmentData(
+            LxmfAttachmentsCodec.DecodedAttachments(
+                files = listOf(LxmfAttachmentsCodec.FileAttachment("movie.mp4", ByteArray(0), "/tmp/vid.bin", 512_000_000L, byteArrayOf(0, 0, 0, 24))),
+            ),
+        )
+        assertEquals("VIDEO", spooledVid?.kind)
+        assertEquals(512_000_000L, spooledVid?.byteSize)
+        assertEquals("/tmp/vid.bin", spooledVid?.spooledFilePath)
     }
 }

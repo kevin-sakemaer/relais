@@ -15,6 +15,7 @@ import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.interfaces.TcpClientInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
+import fr.sakemaer.relais.reticulum.lxmf.LxmfStreamingCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
@@ -109,6 +110,7 @@ class DesktopNodeEngine(
         val r = LxmfRouter(t, id, row.displayName).apply {
             isKnownTransientId = { messagesDao.hasKnownTransientId(it) }
             onTransientIdDelivered = { messagesDao.recordKnownTransientId(it) }
+            DesktopStreamingOutboundHelper.configureRouter(this, vault, contactsDao)
             propagationSelector.configureAndSelect(this, t, scope)
             backupPropagationNodesProvider = { propagationSelector.resolveBackupNodes(this, t) }
             start()
@@ -168,12 +170,13 @@ class DesktopNodeEngine(
         inboundJob?.cancel()
         inboundJob = scope.launch {
             r.inboundMessages.collect { msg ->
-                inboundHandler.handleInboundLxmf(msg, r) { senderHex ->
-                    scope.launch {
-                        val destBytes = RelaisCryptoPrimitives.hexToBytes(senderHex)
-                        r.sendMessage(destBytes, content = "", fields = mapOf(LxmfConstants.FIELD_TELEMETRY to ByteArray(0)))
+                try {
+                    inboundHandler.handleInboundLxmf(msg, r) { senderHex ->
+                        scope.launch {
+                            r.sendMessage(RelaisCryptoPrimitives.hexToBytes(senderHex), content = "", fields = mapOf(LxmfConstants.FIELD_TELEMETRY to ByteArray(0)))
+                        }
                     }
-                }
+                } finally { LxmfStreamingCodec.cleanupSpooledFiles(msg.fields) }
             }
         }
         tickerJob?.cancel()
@@ -317,6 +320,11 @@ class DesktopNodeEngine(
             syncingProp.set(false)
             if (scope.isActive) onStateUpdated?.invoke()
         }
+    }
+
+    internal suspend fun sendPreparedAttachment(convId: String, isGroup: Boolean, att: DesktopMediaSendHelper.PreparedDesktopAttachment) {
+        val r = router ?: return; val t = transport ?: return
+        outbound.sendPreparedAttachment(r, t, convId, isGroup, att, onStateUpdated)
     }
 
     suspend fun sendTextOrMedia(

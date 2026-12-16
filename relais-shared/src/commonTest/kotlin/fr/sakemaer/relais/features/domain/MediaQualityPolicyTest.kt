@@ -70,7 +70,7 @@ class MediaQualityPolicyTest {
         assertEquals(MediaResolutionReason.AUTO_LAN_FAST, autoLanFast.resolutionReason)
         assertEquals(4096, autoLanFast.imageMaxDimPx)
         assertEquals(2160, autoLanFast.videoMaxHeight)
-        assertEquals(100L * 1024L * 1024L, autoLanFast.maxFileBytes)
+        assertEquals(1_073_741_824L, autoLanFast.maxFileBytes)
 
         val autoLan2Measured = MediaQualityPolicy.resolveProfile(
             mode = MediaQualityMode.AUTO, peerRoute = lan2,
@@ -104,7 +104,7 @@ class MediaQualityPolicyTest {
         )
         assertEquals(MediaQualityTier.HD_1080P, autoTcpCold.tier)
         assertEquals(MediaResolutionReason.AUTO_TCP_COLD_DEFAULT, autoTcpCold.resolutionReason)
-        assertEquals(48L * 1024L * 1024L, autoTcpCold.videoFastPathMaxBytes)
+        assertEquals(64L * 1024L * 1024L, autoTcpCold.videoFastPathMaxBytes)
 
         val autoTcpSlowMtu = MediaQualityPolicy.resolveProfile(
             mode = MediaQualityMode.AUTO, peerRoute = tcp2,

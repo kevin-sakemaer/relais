@@ -86,6 +86,7 @@ class RelaisOutboundDispatcher(
         preferDirectLink: Boolean,
         allowPropagatedFallback: Boolean,
         onProgress: ((Float) -> Unit)? = null,
+        useStreaming: Boolean = false,
         onHash: ((String) -> Unit)? = null,
     ): LxmfRouter.SendResult {
         val runDispatch: suspend () -> LxmfRouter.SendResult = {
@@ -96,15 +97,8 @@ class RelaisOutboundDispatcher(
                 requestPath = { transport.requestPath(destBytes) },
             )
             val hint = preseedTargetIdentity(targetHex, transport) ?: transport.pathTable.recallIdentity(destBytes)
-            router.sendMessage(
-                destinationHash16 = destBytes,
-                content = content,
-                fields = fields,
-                recipientIdentityHint = hint,
-                preferDirectLink = preferDirectLink,
-                allowPropagatedFallback = allowPropagatedFallback,
-                onMessageHashComputed = onHash,
-                onProgress = onProgress,
+            RelaisStreamingOutboundHelper.dispatchWire(
+                router, destBytes, content, fields, hint, preferDirectLink, allowPropagatedFallback, useStreaming, onProgress, onHash,
             )
         }
         return if (preferDirectLink) {
@@ -153,9 +147,10 @@ class RelaisOutboundDispatcher(
         if (transferRegistry.isCancelled(msg.messageHash)) { RelaisOutboundRecovery.markUploadCancelled(messagesDao, msg.messageHash); return }
         if (!inFlightMessages.add(msg.messageHash)) return
         val trackUpload = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+        var prepared: RelaisStreamingOutboundHelper.PreparedAndroidWire? = null
         try {
             if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
-            val fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+            prepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg)
             val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
             val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
             val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
@@ -198,9 +193,9 @@ class RelaisOutboundDispatcher(
                         continue
                     }
                     val targetFields = if (isGroupMsg) {
-                        RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, fields, variantCache)
-                    } else fields
-                    val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, targetFields, !allowProp, allowProp, progressCb) { wireHash ->
+                        RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, prepared.fields, variantCache, prepared.tempFiles)
+                    } else prepared.fields
+                    val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, targetFields, !allowProp, allowProp, progressCb, prepared.useStreaming) { wireHash ->
                         messagesDao.recordWireMessageHash(wireHash, msg.messageHash, targetHex)
                     }
                     Log.i("RelaisOutbound", "TX msg=${msg.messageHash.take(8)} target=${targetHex.take(8)} kind=${msg.messageKind} est=${estBytes}B allowProp=$allowProp -> ${res.outcome}")
@@ -243,6 +238,7 @@ class RelaisOutboundDispatcher(
             Log.e("RelaisOutbound", "TX error msg=${msg.messageHash.take(8)}: ${t.message}", t)
             messagesDao.updateDeliveryState(msg.messageHash, DeliveryState.FAILED)
         } finally {
+            prepared?.tempFiles?.forEach { runCatching { it.delete() } }
             if (trackUpload) RelaisRuntimeState.clearUploadProgress(msg.messageHash)
             inFlightMessages.remove(msg.messageHash)
         }
@@ -277,12 +273,13 @@ class RelaisOutboundDispatcher(
                 continue
             }
             val trackUpload = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+            var retryPrepared: RelaisStreamingOutboundHelper.PreparedAndroidWire? = null
             try {
                 if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
-                val baseFields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+                retryPrepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg)
                 val fields = if (msg.conversationType == ConversationType.GROUP) {
-                    RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, baseFields, HashMap())
-                } else baseFields
+                    RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, retryPrepared.fields, HashMap(), retryPrepared.tempFiles)
+                } else retryPrepared.fields
                 val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
                 val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
                 val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
@@ -290,7 +287,7 @@ class RelaisOutboundDispatcher(
                     { p -> if (!transferRegistry.isCancelled(msg.messageHash)) RelaisRuntimeState.setUploadProgress(msg.messageHash, p) }
                 } else null
                 val res = transferRegistry.runCancellable(msg.messageHash) {
-                    dispatchToTarget(router, transport, item.targetDestHash, destBytes, msg.body, fields, !allowProp, allowProp, progressCb) { wireHash ->
+                    dispatchToTarget(router, transport, item.targetDestHash, destBytes, msg.body, fields, !allowProp, allowProp, progressCb, retryPrepared.useStreaming) { wireHash ->
                         messagesDao.recordWireMessageHash(wireHash, msg.messageHash, item.targetDestHash)
                     }
                 }
@@ -320,6 +317,7 @@ class RelaisOutboundDispatcher(
                     messagesDao.enqueueOutbound(item.copy(attempts = item.attempts + 1, nextRetryMs = now + backoff))
                 }
             } finally {
+                retryPrepared?.tempFiles?.forEach { runCatching { it.delete() } }
                 if (trackUpload) RelaisRuntimeState.clearUploadProgress(msg.messageHash)
                 inFlightMessages.remove(item.messageHash)
             }

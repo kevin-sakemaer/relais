@@ -94,7 +94,7 @@ class DesktopSharedDomainParityTest {
         ) {}
         assertTrue(messagesDao.listMessages(unknownDestHex).isEmpty())
 
-        // With unknown messages enabled, pending request is created and media is masked
+        // With unknown messages enabled, attachment-only messages from strangers are dropped silently; captions store text-only
         controller.setPrivacy("allow_unknown_messages", true)
         handler.handleInboundLxmf(
             LxmfMessage(
@@ -108,9 +108,24 @@ class DesktopSharedDomainParityTest {
             ),
             router,
         ) {}
+        assertTrue(messagesDao.listMessages(unknownDestHex).isEmpty())
+
+        handler.handleInboundLxmf(
+            LxmfMessage(
+                myDestBytes,
+                unknownDestBytes,
+                1750000.5,
+                "",
+                "Bonjour",
+                fields = LxmfAttachmentsCodec.encodeFields(image = LxmfAttachmentsCodec.ImageAttachment("png", byteArrayOf(1, 2, 3))),
+                messageHash = ByteArray(32) { 0x09 },
+            ),
+            router,
+        ) {}
         val reqMsgs = messagesDao.listMessages(unknownDestHex)
         assertEquals(1, reqMsgs.size)
-        assertEquals("[Media]", reqMsgs[0].body)
+        assertEquals(SharedMessageKind.TEXT, reqMsgs[0].kind)
+        assertEquals("Bonjour", reqMsgs[0].body)
         assertEquals("", reqMsgs[0].attachmentPath)
 
         // Trusted peer: direct text, read receipt, reaction, contact card, typing, group leave

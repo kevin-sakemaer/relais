@@ -12,16 +12,32 @@ object InboundAttachmentClassifier {
         decoded.image != null -> {
             val img = decoded.image!!
             val ext = if (img.formatExt == "jpeg") "jpg" else img.formatExt
-            InboundAttachmentData("IMAGE", ext, "photo.$ext", LxmfAttachmentsCodec.normalizeImageMime(ext), img.bytes)
+            InboundAttachmentData(
+                kind = "IMAGE",
+                extension = ext,
+                fileName = "photo.$ext",
+                mimeType = LxmfAttachmentsCodec.normalizeImageMime(ext),
+                bytes = img.bytes,
+                spooledFilePath = img.spooledFilePath,
+                byteSize = img.byteSize,
+            )
         }
         decoded.audio != null -> {
             val aud = decoded.audio!!
-            val (ext, mime) = classifyInboundAudio(aud.mode, aud.bytes)
-            InboundAttachmentData("AUDIO", ext, "voice.$ext", mime, aud.bytes)
+            val (ext, mime) = classifyInboundAudio(aud.mode, aud.headerSniff)
+            InboundAttachmentData(
+                kind = "AUDIO",
+                extension = ext,
+                fileName = "voice.$ext",
+                mimeType = mime,
+                bytes = aud.bytes,
+                spooledFilePath = aud.spooledFilePath,
+                byteSize = aud.byteSize,
+            )
         }
         decoded.files.isNotEmpty() -> {
             val f = decoded.files.first()
-            val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(f.bytes)
+            val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(f.headerSniff)
             val isImage = LxmfAttachmentsCodec.isImageFileName(f.fileName)
             val ext = if (isImage || sniffExt == null) f.fileName.substringAfterLast('.', "bin").lowercase() else sniffExt
             val kind = when {
@@ -35,7 +51,15 @@ object InboundAttachmentClassifier {
             } else {
                 LxmfAttachmentsCodec.guessMimeForFileName(f.fileName)
             }
-            InboundAttachmentData(kind, ext, f.fileName, mime, f.bytes)
+            InboundAttachmentData(
+                kind = kind,
+                extension = ext,
+                fileName = f.fileName,
+                mimeType = mime,
+                bytes = f.bytes,
+                spooledFilePath = f.spooledFilePath,
+                byteSize = f.byteSize,
+            )
         }
         else -> null
     }

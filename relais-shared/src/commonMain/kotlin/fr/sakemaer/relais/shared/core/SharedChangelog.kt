@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.10",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "End-to-End 1 GiB Disk Streaming & Strict Text-Only Unknown Senders",
+                fr = "Streaming disque bout-en-bout jusqu’à 1 Gio & inconnus strictement texte",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Replaced full-payload heap buffering with end-to-end disk streaming across LXMF packing/unpacking, 2-pass constant-RAM Ed25519 signing/verification, multi-segment split RNS resources, encrypted vault I/O, and free-space guards — raising maximum 4K video and file attachment sizes to 1 GiB without out-of-memory errors.",
+                    fr = "Remplacement du chargement complet en RAM par du streaming disque bout-en-bout (codage/décodage LXMF, signature/vérification Ed25519 à mémoire constante, ressources RNS multi-segments, coffre chiffré et garde-fou espace libre), portant la limite vidéo 4K et fichier à 1 Gio.",
+                ),
+                SharedLocalizedText(
+                    en = "Enforced strict text-only policy for unknown senders: incoming images, audio, videos, and files from non-contacts are never accepted, untrusted split transfers are cancelled immediately after segment 1, and media-only messages without text are dropped without creating empty message requests.",
+                    fr = "Politique strictement texte pour les expéditeurs inconnus : aucun média ou fichier d’un non-contact n’est accepté, les transferts multi-segments non approuvés sont annulés dès le segment 1 et les envois sans texte sont ignorés sans créer de demande vide.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.9",
             date = "2026-12-16",
             title = SharedLocalizedText(
@@ -363,24 +381,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Upgraded reply quotes and composer reply banners on Android and Desktop to display rounded photo/video thumbnails, exact attached file names and sizes, and an inline Play/Pause control for listening to quoted voice notes directly from a reply bubble.",
                     fr = "Enrichissement des citations de réponse et bannières de composition sur Android et Bureau avec miniatures photo/vidéo arrondies, nom et taille du fichier cité, et bouton Lecture/Pause intégré pour écouter directement une note vocale citée.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.3.6",
-            date = "2026-12-13",
-            title = SharedLocalizedText(
-                en = "Unified Bubbles, Reply Jump Navigation & Android Swipe-to-Reply",
-                fr = "Bulles unifiées, saut vers message cité et swipe-to-reply",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Aligned Desktop message bubbles with Android's asymmetric tail shape, incoming surface tones, reaction pill styling, and circular Read status badge (always keeping Read dominant over delivery retries).",
-                    fr = "Alignement des bulles Bureau sur le style Android : forme asymétrique avec encoche, couleurs entrantes, pastilles de réactions et badge circulaire Lu prioritaire sur tout réessai.",
-                ),
-                SharedLocalizedText(
-                    en = "Added tap-to-jump navigation with brief message highlight when tapping any reply quote on both Android and Desktop, visible reply labels/emojis for photos, videos, voice notes, files, locations, and contact cards, plus Android swipe gestures (swipe right on incoming messages to reply, swipe left on your own messages to self-reply).",
-                    fr = "Ajout de la navigation par appui sur le message cité avec surbrillance temporaire sur Android et Bureau, d’aperçus visibles pour les réponses aux photos, vidéos, notes vocales, fichiers, positions et fiches contact, ainsi que du geste de réponse par glissement sur Android (droite pour répondre à un contact, gauche pour s’auto-répondre).",
                 ),
             ),
         ),

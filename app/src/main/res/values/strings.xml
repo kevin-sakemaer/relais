@@ -354,7 +354,7 @@
     <string name="adv_nomad_cached">Offline cache</string>
     <string name="adv_nomad_loading">Loading page…</string>
     <string name="call_no_key_toast">Public key missing for this contact. Scan their QR code or wait for a network announce.</string>
-    <string name="media_file_too_large">File exceeds maximum attachment limit (100 MiB)</string>
+    <string name="media_file_too_large">File exceeds maximum attachment limit (1 GiB)</string>
     <string name="backup_passphrase_hint">At least 4 characters</string>
     <string name="backup_restore_title">Restore encrypted backup</string>
     <string name="media_save_failed">Unable to save file</string>
@@ -491,11 +491,11 @@
     <string name="settings_media_quality">Media quality</string>
     <string name="settings_media_quality_sub">Current mode: %1$s</string>
     <string name="media_quality_auto">Auto (Recommended)</string>
-    <string name="media_quality_auto_sub">4K on local Wi-Fi or fast TCP (1–2 hops), 1080p default (BLE / 3+ hops), 720p on high latency, automatic LoRa fallback (max 100 MiB)</string>
+    <string name="media_quality_auto_sub">4K on local Wi-Fi or fast TCP (1–2 hops), 1080p default (BLE / 3+ hops), 720p on high latency, automatic LoRa fallback (up to 1 GiB)</string>
     <string name="media_quality_high">High quality / Original</string>
-    <string name="media_quality_high_sub">Always up to 4K photos (4096 px), 4K videos, and files up to 100 MiB (disables LoRa interfaces)</string>
+    <string name="media_quality_high_sub">Always up to 4K photos (4096 px), 4K videos, and files up to 1 GiB (disables LoRa interfaces)</string>
     <string name="media_quality_compact">Compact (720p)</string>
-    <string name="media_quality_compact_sub">Resize photos to 1600 px and videos to 720p (max 64 MiB video, 100 MiB files)</string>
+    <string name="media_quality_compact_sub">Resize photos to 1600 px and videos to 720p (max 256 MiB video, 1 GiB files)</string>
     <string name="media_quality_low_lora">Low bandwidth / LoRa</string>
     <string name="media_quality_low_lora_sub">No video, compact photos (640 px), 64 KiB max files; text, locations, voice notes, and contacts active</string>
     <string name="lora_blocked_by_high_quality_title">LoRa disabled in High quality mode</string>

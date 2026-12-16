@@ -142,25 +142,11 @@ object Ed25519 {
         val rMd = MessageDigest.getInstance("SHA-512")
         rMd.update(prefix)
         for (p in parts) rMd.update(p)
-        val rDigest = rMd.digest()
-        val r = leBytesToBigInt(rDigest).mod(L)
-        val rEncoded = encodePoint(scalarMult(BASE_POINT, r))
-
-        val kMd = MessageDigest.getInstance("SHA-512")
-        kMd.update(rEncoded)
-        kMd.update(pubKey)
-        for (p in parts) kMd.update(p)
-        val kDigest = kMd.digest()
-        val k = leBytesToBigInt(kDigest).mod(L)
-        val s = r.add(k.multiply(a)).mod(L)
-        val sEncoded = bigIntToLeBytes32(s)
-
-        RelaisCryptoPrimitives.wipeBytes(rDigest)
-        RelaisCryptoPrimitives.wipeBytes(kDigest)
-
-        return ByteArray(SIGNATURE_BYTES).apply {
-            System.arraycopy(rEncoded, 0, this, 0, 32)
-            System.arraycopy(sEncoded, 0, this, 32, 32)
+        return finishStreamSign(a, rMd.digest()) { rEncoded ->
+            val kMd = MessageDigest.getInstance("SHA-512")
+            kMd.update(rEncoded); kMd.update(pubKey)
+            for (p in parts) kMd.update(p)
+            kMd.digest()
         }
     }
 
@@ -172,18 +158,10 @@ object Ed25519 {
         Ed25519JcaAccelerator.createPublicKey(publicKey32)?.let { pub ->
             Ed25519JcaAccelerator.verify(pub, signature64, *parts)?.let { return it }
         }
-        val rBytes = signature64.copyOfRange(0, 32)
-        val s = leBytesToBigInt(signature64.copyOfRange(32, 64))
-
-        val aPoint = decodePoint(publicKey32) ?: return false
-        val rPoint = decodePoint(rBytes) ?: return false
-
         val kMd = MessageDigest.getInstance("SHA-512")
-        kMd.update(rBytes)
-        kMd.update(publicKey32)
+        kMd.update(signature64, 0, 32); kMd.update(publicKey32)
         for (p in parts) kMd.update(p)
-        val kDigest = kMd.digest()
-        return completeVerify(aPoint, rPoint, s, kDigest)
+        return finishStreamVerify(publicKey32, signature64, kMd.digest())
     }
 
     internal fun verifySliceParts(
@@ -200,20 +178,54 @@ object Ed25519 {
         Ed25519JcaAccelerator.createPublicKey(publicKey32)?.let { pub ->
             Ed25519JcaAccelerator.verifySliceParts(pub, signature64, prefix1, prefix2, sliceBuf, sliceOff, sliceLen, suffix)?.let { return it }
         }
-        val rBytes = signature64.copyOfRange(0, 32)
-        val s = leBytesToBigInt(signature64.copyOfRange(32, 64))
-
-        val aPoint = decodePoint(publicKey32) ?: return false
-        val rPoint = decodePoint(rBytes) ?: return false
-
         val kMd = MessageDigest.getInstance("SHA-512")
-        kMd.update(rBytes)
-        kMd.update(publicKey32)
-        kMd.update(prefix1)
-        kMd.update(prefix2)
-        kMd.update(sliceBuf, sliceOff, sliceLen)
-        kMd.update(suffix)
-        val kDigest = kMd.digest()
+        kMd.update(signature64, 0, 32); kMd.update(publicKey32)
+        kMd.update(prefix1); kMd.update(prefix2)
+        kMd.update(sliceBuf, sliceOff, sliceLen); kMd.update(suffix)
+        return finishStreamVerify(publicKey32, signature64, kMd.digest())
+    }
+
+    internal data class StreamingSeedMaterial(
+        val a: BigInteger,
+        val prefix32: ByteArray,
+        val pubKey32: ByteArray,
+    )
+
+    internal fun expandSeedForStreaming(seed32: ByteArray): StreamingSeedMaterial {
+        require(seed32.size == SEED_BYTES) { "Ed25519 seed must be 32 bytes" }
+        val h = sha512(seed32)
+        val aBytes = clampScalarBytes(h.copyOfRange(0, 32))
+        val a = leBytesToBigInt(aBytes)
+        val prefix = h.copyOfRange(32, 64)
+        val pubKey = encodePoint(scalarMult(BASE_POINT, a))
+        RelaisCryptoPrimitives.wipeBytes(h)
+        RelaisCryptoPrimitives.wipeBytes(aBytes)
+        return StreamingSeedMaterial(a, prefix, pubKey)
+    }
+
+    internal fun finishStreamSign(
+        a: BigInteger,
+        rDigest: ByteArray,
+        kDigestProvider: (rEncoded: ByteArray) -> ByteArray,
+    ): ByteArray {
+        val r = leBytesToBigInt(rDigest).mod(L)
+        val rEncoded = encodePoint(scalarMult(BASE_POINT, r))
+        val kDigest = kDigestProvider(rEncoded)
+        val k = leBytesToBigInt(kDigest).mod(L)
+        val sEncoded = bigIntToLeBytes32(r.add(k.multiply(a)).mod(L))
+        RelaisCryptoPrimitives.wipeBytes(rDigest)
+        RelaisCryptoPrimitives.wipeBytes(kDigest)
+        return ByteArray(SIGNATURE_BYTES).apply {
+            System.arraycopy(rEncoded, 0, this, 0, 32)
+            System.arraycopy(sEncoded, 0, this, 32, 32)
+        }
+    }
+
+    internal fun finishStreamVerify(publicKey32: ByteArray, signature64: ByteArray, kDigest: ByteArray): Boolean {
+        if (publicKey32.size != PUBLIC_KEY_BYTES || !isCanonicalS(signature64)) return false
+        val aPoint = decodePoint(publicKey32) ?: return false
+        val rPoint = decodePoint(signature64.copyOfRange(0, 32)) ?: return false
+        val s = leBytesToBigInt(signature64.copyOfRange(32, 64))
         return completeVerify(aPoint, rPoint, s, kDigest)
     }
 

@@ -31,10 +31,23 @@ data class PreparedMediaResult(
     val durationMs: Long = 0L,
 )
 
+data class PreparedStreamedMedia(
+    val vaultPath: String,
+    val fileName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val headerSniff: ByteArray,
+    val durationMs: Long = 0L,
+)
+
 object RelaisMediaHelper {
 
     const val MAX_MESH_MEDIA_BYTES = 8 * 1024 * 1024
     const val MAX_ARBITRARY_FILE_BYTES = LxmfAttachmentsCodec.MAX_FILE_ATTACHMENT_BYTES
+    private const val MIN_FREE_DISK_HEADROOM = 64L * 1024L * 1024L
+
+    fun hasSufficientSpace(dir: File, requiredBytes: Long, minHeadroomBytes: Long = MIN_FREE_DISK_HEADROOM): Boolean =
+        dir.usableSpace >= requiredBytes.coerceAtLeast(0L) + minHeadroomBytes
 
     fun readFileName(context: Context, uri: Uri, fallback: String): String {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -92,6 +105,67 @@ object RelaisMediaHelper {
             out.toByteArray()
         } ?: return null
         return PreparedMediaResult(bytes = raw, fileName = name, mimeType = mime)
+    }
+
+    fun prepareFileStreamToVault(
+        context: Context,
+        uri: Uri,
+        vault: RelaisVault,
+        maxBytes: Long = MAX_ARBITRARY_FILE_BYTES.toLong(),
+    ): PreparedStreamedMedia? {
+        val declaredSize = readFileSize(context, uri)
+        if (declaredSize != null && declaredSize > maxBytes) return null
+        if (!hasSufficientSpace(context.filesDir, declaredSize ?: 0L)) return null
+        val name = readFileName(context, uri, "file.bin")
+        val mime = context.contentResolver.getType(uri) ?: LxmfAttachmentsCodec.guessMimeForFileName(name)
+        val ext = name.substringAfterLast('.', "bin").lowercase()
+        val sniff = ByteArrayOutputStream(32)
+        var totalRead = 0L
+        var storedPath: String? = null
+        val ok = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { rawIn ->
+                val bounded = object : java.io.FilterInputStream(rawIn) {
+                    override fun read(): Int {
+                        val b = super.read()
+                        if (b >= 0) {
+                            totalRead++
+                            if (totalRead > maxBytes) throw java.io.IOException("Size exceeds limit")
+                            if (sniff.size() < 32) sniff.write(b)
+                        }
+                        return b
+                    }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        val n = super.read(b, off, len)
+                        if (n > 0) {
+                            totalRead += n
+                            if (totalRead > maxBytes) throw java.io.IOException("Size exceeds limit")
+                            val rem = 32 - sniff.size()
+                            if (rem > 0) sniff.write(b, off, minOf(n, rem))
+                        }
+                        return n
+                    }
+                }
+                storedPath = vault.attachments.storeStream(ext, bounded)
+            }
+            !storedPath.isNullOrBlank() && totalRead in 1L..maxBytes
+        }.getOrDefault(false)
+        if (!ok) {
+            storedPath?.let { path -> runCatching { vault.attachments.deleteFile(path) } }
+            return null
+        }
+        val durMs = if (mime.lowercase().startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(name)) {
+            runCatching {
+                val mmr = MediaMetadataRetriever()
+                try {
+                    mmr.setDataSource(context, uri)
+                    mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                } finally {
+                    runCatching { mmr.release() }
+                }
+            }.getOrDefault(0L)
+        } else 0L
+        return PreparedStreamedMedia(storedPath!!, name, mime, totalRead, sniff.toByteArray(), durMs)
     }
 
     fun extractVideoDurationAndThumb(file: File): Pair<Long, ByteArray?> {
