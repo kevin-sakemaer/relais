@@ -273,6 +273,7 @@ fun RelaisSplitShell(
                                 },
                                 onBack = { onNavStateChange(navState.copy(activeConversation = null)) },
                                 showBackButton = false,
+                                initialTitle = allSearchItems.firstOrNull { it.id.equals(openConv.id, true) }?.title ?: trustedContacts.firstOrNull { it.destHash.equals(openConv.id, true) }?.displayName,
                             )
                         }
                     }

@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,7 +83,6 @@ import kotlin.math.tan
 fun SharedTelemetryDialog(
     overview: SharedTelemetryOverview,
     tileLoader: suspend (zoom: Int, x: Int, y: Int) -> ImageBitmap?,
-    onRefreshTelemetry: () -> Unit,
     onOpenExternalMap: (lat: Double, lon: Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -122,7 +120,6 @@ fun SharedTelemetryDialog(
                         IconButton(onClick = onDismiss, modifier = Modifier.handCursor()) { Icon(Icons.Default.Close, tr("action_close")) }
                     },
                     actions = {
-                        IconButton(onClick = onRefreshTelemetry, modifier = Modifier.handCursor()) { Icon(Icons.Default.Refresh, tr("telemetry_refresh")) }
                         if (domainOverview.hasExtraMapTelemetry) {
                             IconButton(onClick = { showExtraSheet = !showExtraSheet }, modifier = Modifier.handCursor()) { Icon(Icons.Default.MoreVert, tr("telemetry_more_details")) }
                         }
@@ -165,7 +162,6 @@ fun SharedTelemetryDialog(
                     } else {
                         SharedTelemetryEmptyView(
                             contactName = overview.contactName,
-                            onRequestTelemetry = onRefreshTelemetry,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
                     }

@@ -17,7 +17,6 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
-import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.shared.core.SharedConstants
@@ -206,11 +205,8 @@ class DesktopAppController(
         }
     }
 
-    private fun visibleConversationFor(
-        nav: SharedNavState,
-        showCall: Boolean,
-        callState: LxstCallEngine.CallState = _state.value.runtime.callSnapshot.state,
-    ) = SharedLayoutPolicy.resolveVisibleConversation(currentWindowMode, nav, callState, showCall)
+    private fun visibleConversationFor(nav: SharedNavState, showCall: Boolean, callState: LxstCallEngine.CallState = _state.value.runtime.callSnapshot.state) =
+        SharedLayoutPolicy.resolveVisibleConversation(currentWindowMode, nav, callState, showCall)
 
     private fun markVisibleConversationRead(nav: SharedNavState, showCall: Boolean, callState: LxstCallEngine.CallState) {
         if (!windowFocused.get()) return
@@ -336,7 +332,6 @@ class DesktopAppController(
     fun announceNow() { scope.launch { engine.announceNow(); showToast("Announce sent") } }
     fun selectCallProfile(profile: LxstCallProfile) { identityDao.putSetting("default_call_profile", profile.id.toString()); engine.selectCallProfile(profile); refresh() }
     fun fetchNomad(nodeHash: String, path: String) { scope.launch { val out = engine.fetchNomadPage(nodeHash, path); _state.value = _state.value.copy(nomadMarkup = out) } }
-    fun requestTelemetry(destHash: String) { scope.launch { engine.router?.sendMessage(RelaisCryptoPrimitives.hexToBytes(destHash), fields = mapOf(LxmfConstants.FIELD_COMMANDS to LxmfTelemetryCodec.encodeTelemeterRequestCommand())) } }
     fun acceptRequest(dest: String) { contactsDao.setTrustState(dest, "TRUSTED"); refresh() }
     fun deleteRequest(dest: String) { messagesDao.deleteConversation(dest); contactsDao.deleteContact(dest); refresh() }
     fun blockContact(dest: String) { contactsDao.setTrustState(dest, "BLOCKED"); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
@@ -349,6 +344,12 @@ class DesktopAppController(
     fun togglePref(convId: String, col: String, value: Boolean) { messagesDao.setPref(convId, col, value); refresh() }
     fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.update { it.clearActiveConversation() }; refresh() }
     fun addContact(dest: String, name: String, idHash: String = "", pk: String = "") { contactsDao.upsertContact(dest, name, idHash, pk, "TRUSTED"); refresh() }
+    fun addSharedContactFromMetadata(metadataJson: String) {
+        val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(metadataJson) ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(metadataJson))?.groupValues?.get(1) ?: return
+        val name = (Regex(""""name":"([^"]*)"""").find(metadataJson) ?: Regex(""""displayName":"([^"]*)"""").find(metadataJson))?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
+        val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(metadataJson) ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(metadataJson))?.groupValues?.get(1).orEmpty()
+        addContact(hash, name, pk = pk)
+    }
     fun startCall(dest: String) = engine.startCall(dest)
     fun answerCall() = callCoordinator.answerCall(scope, engine.callEngine)
     fun hangupCall() = callCoordinator.hangupCall(scope, engine.callEngine)
@@ -362,9 +363,7 @@ class DesktopAppController(
     fun addMemberToGroup(gid: String, dest: String) { contactsDao.getContact(dest)?.let { contactsDao.addGroupMember(gid, dest, it.displayName, it.publicKeyHex) }; refresh() }
     fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
 
-    fun exportBackup(passphrase: String, file: File) {
-        scope.launch { runCatching { file.writeBytes(backupService.exportEncrypted(passphrase)); showToast("Backup exported") }.onFailure { showToast("Export failed") } }
-    }
+    fun exportBackup(passphrase: String, file: File) { scope.launch { runCatching { file.writeBytes(backupService.exportEncrypted(passphrase)); showToast("Backup exported") }.onFailure { showToast("Export failed") } } }
 
     fun importBackup(passphrase: String, file: File) {
         scope.launch {
@@ -374,25 +373,15 @@ class DesktopAppController(
         }
     }
 
-    fun saveVaultFileTo(msg: SharedMessage, destFile: File) {
-        scope.launch { exportHelper.saveTo(msg, destFile, ::showToast) }
-    }
-
-    fun openVaultFileExternally(msg: SharedMessage) {
-        scope.launch { exportHelper.openExternally(msg, ::showToast) }
-    }
-
+    fun saveVaultFileTo(msg: SharedMessage, destFile: File) { scope.launch { exportHelper.saveTo(msg, destFile, ::showToast) } }
+    fun openVaultFileExternally(msg: SharedMessage) { scope.launch { exportHelper.openExternally(msg, ::showToast) } }
     fun resolveSenderName(destHash: String): String =
         if (destHash.equals(_state.value.runtime.lxmfDestHex, true)) _state.value.runtime.displayName
         else contactsDao.getContact(destHash)?.displayName ?: destHash.take(8)
 
     fun shutdown() {
-        callCoordinator.shutdown()
-        engine.onStateUpdated = null
-        engine.inboundHandler.onDataChanged = null
-        val job = scope.coroutineContext[Job]
-        scope.cancel()
-        runBlocking { withTimeoutOrNull(1_500L) { job?.join() } }
-        synchronized(refreshLock) {}
+        callCoordinator.shutdown(); engine.onStateUpdated = null; engine.inboundHandler.onDataChanged = null
+        val job = scope.coroutineContext[Job]; scope.cancel()
+        runBlocking { withTimeoutOrNull(1_500L) { job?.join() } }; synchronized(refreshLock) {}
     }
 }

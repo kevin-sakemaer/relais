@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -65,7 +64,6 @@ fun ContactLocationMapDialog(
     contactName: String,
     overview: ContactTelemetryOverview,
     isLoading: Boolean = false,
-    onRefreshLocation: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val displayState = overview.resolveDisplayState(isTelemetryLoaded = !isLoading)
@@ -171,11 +169,6 @@ fun ContactLocationMapDialog(
                         }
                     },
                     actions = {
-                        if (onRefreshLocation != null) {
-                            IconButton(onClick = onRefreshLocation) {
-                                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.telemetry_refresh))
-                            }
-                        }
                         if (overview.hasLocation && overview.hasExtraMapTelemetry) {
                             IconButton(onClick = { showSensorsSheet = true }) {
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.telemetry_more_details))
@@ -231,7 +224,6 @@ fun ContactLocationMapDialog(
                 )
                 else -> ContactTelemetryEmptyView(
                     contactName = contactName,
-                    onRequestTelemetry = onRefreshLocation,
                     modifier = Modifier.padding(innerPadding),
                 )
             }

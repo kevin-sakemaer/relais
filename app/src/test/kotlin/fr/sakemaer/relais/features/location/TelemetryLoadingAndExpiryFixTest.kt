@@ -373,7 +373,6 @@ class TelemetryLoadingAndExpiryFixTest {
         override suspend fun setCallProfile(profileId: Int) {}
         override suspend fun fetchNomadPage(rawAddress: String, currentNodeHex: String, formValues: Map<String, String>): NomadPageResult =
             NomadPageResult(false, "", currentNodeHex, "", null)
-        override suspend fun requestPeerTelemetry(destHash: String) {}
         override suspend fun markMissedCallsRead() {}
         override suspend fun enableBleInterface() {}
     }

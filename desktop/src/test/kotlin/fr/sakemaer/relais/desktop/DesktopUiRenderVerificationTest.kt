@@ -191,7 +191,6 @@ class DesktopUiRenderVerificationTest {
                         ),
                     ),
                     tileLoader = { _, _, _ -> null },
-                    onRefreshTelemetry = {},
                     onOpenExternalMap = { _, _ -> },
                     onDismiss = {},
                 )

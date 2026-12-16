@@ -21,6 +21,24 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.4.8",
+            date = "2026-12-16",
+            title = SharedLocalizedText(
+                en = "Receive-Only Telemetry & Instant Conversation Header Names",
+                fr = "Télémétrie en réception seule & noms d’en-tête immédiats",
+            ),
+            items = listOf(
+                SharedLocalizedText(
+                    en = "Removed all active telemetry request actions and automatic telemetry polling from Android and Desktop so peer telemetry stays strictly passive receive-only.",
+                    fr = "Suppression de toute action manuelle ou automatique de requête de télémétrie sur Android et Bureau afin que la télémétrie reste strictement passive en réception seule.",
+                ),
+                SharedLocalizedText(
+                    en = "Fixed the brief hex address flash in conversation headers when opening chats on launch across Android and Desktop by resolving contact/group titles immediately via ConversationHeaderTitlePolicy.",
+                    fr = "Correction du flash d’adresse hexadécimale dans l’en-tête lors de l’ouverture d’une conversation au lancement sur Android et Bureau grâce à ConversationHeaderTitlePolicy.",
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.4.7",
             date = "2026-12-15",
             title = SharedLocalizedText(

@@ -13,12 +13,10 @@ import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -117,7 +115,6 @@ fun SharedTelemetrySensorsContent(
 @Composable
 fun SharedTelemetryEmptyView(
     contactName: String,
-    onRequestTelemetry: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -147,12 +144,6 @@ fun SharedTelemetryEmptyView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (onRequestTelemetry != null) {
-                Button(onClick = onRequestTelemetry, modifier = Modifier.handCursor()) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
-                    Text("  ${tr("telemetry_request_action")}")
-                }
-            }
         }
     }
 }

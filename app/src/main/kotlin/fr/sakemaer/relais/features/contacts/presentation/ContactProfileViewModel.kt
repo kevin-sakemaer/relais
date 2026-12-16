@@ -75,10 +75,6 @@ class ContactProfileViewModel(
         telemetryRefreshTrigger.value += 1L
     }
 
-    fun requestPeerTelemetry(destHash: String) {
-        viewModelScope.launch { profileRepo.requestPeerTelemetry(destHash) }
-    }
-
     fun rename(destHash: String, newName: String) {
         viewModelScope.launch(Dispatchers.IO) { renameContactUseCase.execute(destHash, newName) }
     }

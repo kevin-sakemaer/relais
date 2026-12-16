@@ -44,7 +44,6 @@ interface ProfileNetworkQueryPort {
     suspend fun setCallMode(modeId: Int)
     suspend fun setCallProfile(profileId: Int)
     suspend fun fetchNomadPage(rawAddress: String, currentNodeHex: String, formValues: Map<String, String>): NomadPageResult
-    suspend fun requestPeerTelemetry(destHash: String)
     suspend fun markMissedCallsRead()
     suspend fun enableBleInterface()
 }
