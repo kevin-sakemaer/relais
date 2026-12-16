@@ -90,6 +90,7 @@ fun RelaisOverlayHost(
     val liveLocationCoordinator: LiveLocationCoordinator = koinInject()
 
     val settingsSnapshot by settingsViewModel.settings.collectAsStateWithLifecycle()
+    val hasEnabledLora by settingsViewModel.hasEnabledLoraInterface.collectAsStateWithLifecycle()
     val blockedContacts by settingsViewModel.blockedContacts.collectAsStateWithLifecycle()
     val useTrailingClose = isSplitLayout || isSideInspectorPanel
 
@@ -264,6 +265,9 @@ fun RelaisOverlayHost(
                 dynamicColors = settingsSnapshot.dynamicColors,
                 liveLocationInterval = settingsSnapshot.liveLocationInterval,
                 onChangeLiveLocationInterval = { settingsViewModel.setLiveLocationInterval(it) },
+                mediaQualityMode = settingsSnapshot.mediaQualityMode,
+                hasEnabledLoraInterface = hasEnabledLora,
+                onChangeMediaQualityMode = { mode, disableLora -> settingsViewModel.setMediaQualityMode(mode, disableLora) },
                 trustedContacts = trustedContacts,
                 onSendApkToContact = { c -> settingsViewModel.sendInstalledApkToContact(c.destHash) },
                 onShareApkOther = { settingsViewModel.shareInstalledApk() },

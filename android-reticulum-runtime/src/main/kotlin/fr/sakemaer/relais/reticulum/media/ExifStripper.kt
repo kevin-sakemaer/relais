@@ -30,7 +30,7 @@ object ExifStripper {
         val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts) ?: return null
         val scaled = scaleDownIfNeeded(decoded, maxDimPx)
         val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(50, 95), out)
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(35, 96), out)
         if (scaled !== decoded) scaled.recycle()
         decoded.recycle()
         return StrippedImage("jpg", out.toByteArray())

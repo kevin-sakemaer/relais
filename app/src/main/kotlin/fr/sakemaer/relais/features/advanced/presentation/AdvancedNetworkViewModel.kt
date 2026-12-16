@@ -107,6 +107,13 @@ class AdvancedNetworkViewModel(
         viewModelScope.launch { profileRepo.setCallProfile(profileId) }
     }
 
+    fun setMediaQualityMode(
+        mode: fr.sakemaer.relais.features.media.domain.MediaQualityMode,
+        disableLoraIfNeeded: Boolean = false,
+    ) {
+        viewModelScope.launch { profileRepo.setMediaQualityMode(mode, disableLoraIfNeeded) }
+    }
+
     suspend fun addAnnounceAsContact(announce: AnnounceModel): Boolean = withContext(Dispatchers.IO) {
         addContactUseCase.executeDirect(
             announce.destHash,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.media.domain.MediaFallbackReason
 import fr.sakemaer.relais.features.messaging.domain.ReplyJumpPolicy
 import fr.sakemaer.relais.features.messaging.domain.ReplyQuoteVisualKind
 import fr.sakemaer.relais.features.messaging.domain.SentenceCapitalizationPolicy
@@ -61,6 +63,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffec
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
+import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedReplyComposerBanner
 import fr.sakemaer.relais.shared.ui.components.SharedReplyFileIcon
 import fr.sakemaer.relais.shared.ui.components.SharedReplyMediaThumbnail
@@ -116,6 +119,7 @@ fun SharedConversationPane(
     onDraftChange: ((String) -> Unit)? = null,
     replyTarget: SharedMessage? = null,
     onReplyTargetChange: ((SharedMessage?) -> Unit)? = null,
+    loraMediaFallbackReason: MediaFallbackReason = MediaFallbackReason.NONE,
 ) {
     var localDraft by remember(conversationId) { mutableStateOf("") }
     var suppressAutoCapAt by remember(conversationId) { mutableStateOf<Int?>(null) }
@@ -126,6 +130,7 @@ fun SharedConversationPane(
     val setReplyTarget: (SharedMessage?) -> Unit = onReplyTargetChange ?: { localReplyTarget = it }
     var infoMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
     var deleteConfirmMessage by remember(conversationId) { mutableStateOf<SharedMessage?>(null) }
+    var showLoraMediaHelp by remember(conversationId) { mutableStateOf(false) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
@@ -218,6 +223,11 @@ fun SharedConversationPane(
                 ) {
                     IconButton(onClick = onAttachFile, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.AttachFile, contentDescription = tr("attach_file"))
+                    }
+                    if (loraMediaFallbackReason != MediaFallbackReason.NONE) {
+                        IconButton(onClick = { showLoraMediaHelp = true }, modifier = Modifier.handCursor()) {
+                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = tr("lora_media_help_cd"), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     OutlinedTextField(
                         value = currentDraft,
@@ -376,5 +386,9 @@ fun SharedConversationPane(
             },
             onDismiss = { deleteConfirmMessage = null },
         )
+    }
+
+    if (showLoraMediaHelp) {
+        SharedLoraMediaConstraintsDialog(loraMediaFallbackReason) { showLoraMediaHelp = false }
     }
 }

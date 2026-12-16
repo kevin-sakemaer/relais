@@ -9,6 +9,9 @@ import fr.sakemaer.relais.features.location.domain.model.ContactLocationTrack
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.repository.MessagingQueryPort
 import fr.sakemaer.relais.features.settings.domain.repository.ProfileNetworkQueryPort
 import fr.sakemaer.relais.ui.navigation.RefCountedSelection
@@ -38,6 +41,7 @@ data class ContactProfileUiState(
     val sharedMediaCount: Int = 0,
     val latestAnnouncedName: String? = null,
     val liveLocationInterval: LiveLocationInterval = LiveLocationInterval.ONE_MIN,
+    val effectiveMediaProfile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
 )
 
 class ContactProfileViewModel(
@@ -90,6 +94,7 @@ private data class ProfileMeta(
     val liveSession: LiveLocationSession? = null,
     val mediaCount: Int = 0,
     val announcedName: String? = null,
+    val mediaQualityMode: MediaQualityMode = MediaQualityMode.AUTO,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,24 +110,35 @@ internal fun buildContactProfileUiStateFlow(
         val contactFlow = profileRepo.observeContact(dest)
         val metaFlow = combine(
             profileRepo.observeContactsByTrust(ContactTrustLevel.TRUSTED).onStart { emit(emptyList()) },
-            profileRepo.observeSettings().map { it.liveLocationInterval }.onStart { emit(LiveLocationInterval.ONE_MIN) },
+            profileRepo.observeSettings().onStart { emit(fr.sakemaer.relais.features.settings.domain.model.AppSettingsSnapshot("", "", "", "", true, "system", false, LiveLocationInterval.ONE_MIN, MediaQualityMode.AUTO, fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings(), false, "auto", "", 0, 0)) },
             profileRepo.observeActiveLiveLocationSessions().onStart { emit(emptyList()) },
             messagingRepo.observeSharedMediaCount(dest).onStart { emit(0) },
             profileRepo.observeLatestAnnouncedName(dest).onStart { emit(null) },
-        ) { trusted, interval, liveSessions, mediaCount, announced ->
+        ) { trusted, settingsSnap, liveSessions, mediaCount, announced ->
             ProfileMeta(
                 trustedContacts = trusted,
-                liveLocationInterval = interval,
+                liveLocationInterval = settingsSnap.liveLocationInterval,
                 liveSession = liveSessions.firstOrNull { it.conversationId.equals(dest, ignoreCase = true) },
                 mediaCount = mediaCount,
                 announcedName = announced,
+                mediaQualityMode = settingsSnap.mediaQualityMode,
             )
         }.onStart { emit(ProfileMeta()) }
+        val mediaEnvFlow = combine(
+            profileRepo.observeInterfaceStatuses().map { s -> s.filter { it.online }.map { it.type } }.onStart { emit(emptyList()) },
+            messagingRepo.observePeerRoute(dest).onStart { emit(null) },
+            messagingRepo.observePeerLinkMtuAndRtt(dest).onStart { emit(null) },
+        ) { onlineTypes, route, metric -> Triple(onlineTypes, route, metric) }
         val telemetryFlow: Flow<ContactTelemetryOverview?> = telemetryRefreshTrigger
             .flatMapLatest { profileRepo.observeContactTelemetry(dest) }
             .map<ContactTelemetryOverview, ContactTelemetryOverview?> { it }
             .onStart { emit(null) }
-        combine(contactFlow, metaFlow, telemetryFlow) { contact, meta, telemetry ->
+        combine(contactFlow, metaFlow, telemetryFlow, mediaEnvFlow) { contact, meta, telemetry, mediaEnv ->
+            val (onlineTypes, route, metric) = mediaEnv
+            val mediaProfile = MediaQualityPolicy.resolveProfile(
+                mode = meta.mediaQualityMode, peerRoute = route, onlineInterfaceTypes = onlineTypes,
+                lastLinkMtu = metric?.first, lastLinkRttMs = metric?.second,
+            )
             ContactProfileUiState(
                 targetDestHash = dest,
                 contact = contact,
@@ -135,6 +151,7 @@ internal fun buildContactProfileUiStateFlow(
                 sharedMediaCount = meta.mediaCount,
                 latestAnnouncedName = meta.announcedName,
                 liveLocationInterval = meta.liveLocationInterval,
+                effectiveMediaProfile = mediaProfile,
             )
         }.onStart {
             emit(ContactProfileUiState(targetDestHash = dest))

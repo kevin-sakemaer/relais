@@ -5,6 +5,8 @@ import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
+import fr.sakemaer.relais.features.media.domain.MediaQualityTier
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
 import fr.sakemaer.relais.features.messaging.domain.usecase.OutboundDeliveryPolicy
@@ -40,6 +42,7 @@ internal class DesktopOutboundDispatcher(
     private val messagesDao: DesktopMessagesDao,
     private val vault: DesktopVault,
     private val propagationSelector: DesktopPropagationSelector = DesktopPropagationSelector(identityDao),
+    private val routeTracker: DesktopRouteTracker = DesktopRouteTracker(),
 ) {
     private val peerSendMutexes = ConcurrentHashMap<String, Mutex>()
     private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
@@ -189,14 +192,23 @@ internal class DesktopOutboundDispatcher(
         val serializeSmall = !hasAttachment || msg.attachmentSizeBytes <= SMALL_SERIALIZE_LIMIT_BYTES
         var anyDelivered = false
         var anyPropagated = false
+        val variantCache = HashMap<MediaQualityTier, LinkedHashMap<Int, Any?>>()
         withTrackedUpload(msg.messageHash, hasAttachment, onStateUpdated) { progressCb ->
             for (target in targets) {
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(target) }.getOrNull() ?: continue
+                val targetProfile = DesktopGroupMediaAdapter.resolveTargetProfile(target, identityDao, transport, routeTracker)
+                if (msg.isGroup && MediaQualityPolicy.shouldDeferTargetOnLora(msg.kind.name, msg.attachmentSizeBytes, targetProfile)) {
+                    messagesDao.enqueueOutbound(UUID.randomUUID().toString(), msg.messageHash, target, msg.conversationId)
+                    continue
+                }
+                val targetFields = if (msg.isGroup) {
+                    DesktopGroupMediaAdapter.buildAdaptedFieldsForTarget(msg, targetProfile, fields, vault, variantCache)
+                } else fields
                 val res = withPeerLockIfSmall(target, serializeSmall) {
                     router.sendMessage(
                         destinationHash16 = destBytes,
                         content = msg.body,
-                        fields = fields,
+                        fields = targetFields,
                         recipientIdentityHint = resolveRecipientIdentity(target, transport),
                         preferDirectLink = !allowProp || hasAttachment,
                         allowPropagatedFallback = allowProp,
@@ -256,11 +268,19 @@ internal class DesktopOutboundDispatcher(
                     messagesDao.removeQueueEntry(entry.queueId)
                     continue
                 }
+                val targetProfile = DesktopGroupMediaAdapter.resolveTargetProfile(entry.targetDestHash, identityDao, transport, routeTracker)
+                if (MediaQualityPolicy.shouldDeferTargetOnLora(m.kind.name, m.attachmentSizeBytes, targetProfile)) {
+                    messagesDao.bumpQueueRetry(entry.queueId, entry.attempts)
+                    continue
+                }
                 val hasAtt = m.attachmentPath.isNotBlank()
                 val propLimitKb = propagationSelector.activePropagationLimitKb(router, transport)
                 val plan = OutboundDeliveryPolicy.choosePlan(estimatePayloadBytes(m), propLimitKb)
                 val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
-                val (fields, _) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, m, router.deliveryDestHex)
+                val (baseFields, _) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, m, router.deliveryDestHex)
+                val fields = if (m.isGroup) {
+                    DesktopGroupMediaAdapter.buildAdaptedFieldsForTarget(m, targetProfile, baseFields, vault, HashMap())
+                } else baseFields
                 val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(entry.targetDestHash) }.getOrNull() ?: continue
                 withTrackedUpload(m.messageHash, hasAtt, onStateUpdated) { progressCb ->
                     val res = withPeerLockIfSmall(entry.targetDestHash, !hasAtt || m.attachmentSizeBytes <= SMALL_SERIALIZE_LIMIT_BYTES) {

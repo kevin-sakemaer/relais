@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
 import fr.sakemaer.relais.reticulum.lxmf.LxmaUriCodec
 import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.core.SharedGroup
@@ -66,7 +67,9 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
+import fr.sakemaer.relais.shared.ui.components.SharedContactMediaQualityCard
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
+import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedOverlayTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.SharedSectionDivider
@@ -87,9 +90,11 @@ fun SharedContactProfilePane(
     onBlockContact: () -> Unit,
     onDeleteContact: () -> Unit,
     onClose: () -> Unit,
+    mediaProfile: EffectiveMediaProfile? = null,
 ) {
     var showRename by remember { mutableStateOf(false) }
     var showIntroduce by remember { mutableStateOf(false) }
+    var showLoraHelp by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -116,6 +121,9 @@ fun SharedContactProfilePane(
                     }
                     IconButton(onClick = onCopyHash, modifier = Modifier.handCursor()) { Icon(Icons.Default.ContentCopy, contentDescription = tr("action_copy")) }
                 }
+            }
+            if (mediaProfile != null) {
+                SharedContactMediaQualityCard(profile = mediaProfile, onClickLoraHelp = { showLoraHelp = true })
             }
 
             SharedActionRow(headlineContent = { Text(tr("calls_new_call")) }, leadingContent = { Icon(Icons.Default.Call, null) }, onClick = onStartCall)
@@ -174,6 +182,10 @@ fun SharedContactProfilePane(
             },
             confirmButton = { TextButton(onClick = { showIntroduce = false }, modifier = Modifier.handCursor()) { Text(tr("action_cancel")) } },
         )
+    }
+
+    if (showLoraHelp && mediaProfile != null) {
+        SharedLoraMediaConstraintsDialog(mediaProfile.fallbackReason) { showLoraHelp = false }
     }
 }
 

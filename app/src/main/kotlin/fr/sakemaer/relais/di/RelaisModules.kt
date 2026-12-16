@@ -93,7 +93,7 @@ val relaisMessagingAndServiceModule = module {
     single<InboundStoragePort> { RelaisInboundStorageAdapter(get(), get(), get(), get(), get()) }
     factory { ProcessInboundLxmfUseCase(get(), get()) }
     single { RelaisDriversManager(androidContext(), get()) }
-    single { RelaisOutboundDispatcher(get(), get(), get(), get()) }
+    single { RelaisOutboundDispatcher(get(), get(), get(), get(), androidContext()) }
     single {
         RelaisNodeEngineCoordinator(
             appContext = androidContext(),

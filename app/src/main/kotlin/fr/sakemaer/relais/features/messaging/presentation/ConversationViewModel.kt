@@ -8,6 +8,9 @@ import fr.sakemaer.relais.features.groups.domain.model.GroupMemberModel
 import fr.sakemaer.relais.features.groups.domain.model.GroupModel
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationInterval
 import fr.sakemaer.relais.features.location.domain.model.LiveLocationSession
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
@@ -48,6 +51,7 @@ data class ConversationUiState(
     val activeTypers: List<PeerTypingState> = emptyList(),
     val typingIndicatorsEnabled: Boolean = true,
     val draft: String = "",
+    val effectiveMediaProfile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -110,6 +114,7 @@ class ConversationViewModel(
                     group = group,
                     members = members,
                     interval = settings.liveLocationInterval,
+                    mediaQualityMode = settings.mediaQualityMode,
                     typingIndicatorsEnabled = settings.privacySettings.typingIndicatorsEnabled,
                 )
             }
@@ -137,24 +142,51 @@ class ConversationViewModel(
                     .distinctUntilChanged()
             }
             val draftFlow = draftsByConversation.map { it[convKey].orEmpty() }.distinctUntilChanged()
-            combine(staticFlow, dynamicFlow, typingFlow, draftFlow) { meta, dyn, typers, draft ->
+            val isSelfNote = !isGroup && SelfNoteConversation.isSelfNote(convId)
+            val groupRoutesFlow = if (isGroup) {
+                messagingRepo.observeGroupMembers(convId, activeOnly = true)
+                    .flatMapLatest { members ->
+                        val others = members.map { it.memberDestHash.trim().lowercase() }.distinct()
+                        if (others.isEmpty()) flowOf(emptyList())
+                        else combine(others.map { d ->
+                            combine(messagingRepo.observePeerRoute(d), messagingRepo.observePeerLinkMtuAndRtt(d)) { r, m -> r to m }
+                        }) { arr -> arr.toList() }
+                    }
+            } else {
+                flowOf(emptyList())
+            }
+            val mediaEnvFlow = combine(
+                profileRepo.observeInterfaceStatuses()
+                    .map { statuses -> statuses.filter { it.online }.map { it.type } }
+                    .distinctUntilChanged(),
+                if (!isGroup && !isSelfNote) messagingRepo.observePeerLinkMtuAndRtt(convId) else flowOf(null),
+                groupRoutesFlow,
+            ) { onlineTypes, linkMetric, groupEnvs -> Triple(onlineTypes, linkMetric, groupEnvs) }
+            combine(staticFlow, dynamicFlow, typingFlow, draftFlow, mediaEnvFlow) { meta, dyn, typers, draft, mediaEnv ->
+                val (onlineTypes, linkMetric, groupEnvs) = mediaEnv
+                val resolvedProfile = if (isGroup) {
+                    val memberProfiles = groupEnvs.map { (route, metric) ->
+                        MediaQualityPolicy.resolveProfile(
+                            mode = meta.mediaQualityMode, peerRoute = route,
+                            onlineInterfaceTypes = onlineTypes, lastLinkMtu = metric?.first, lastLinkRttMs = metric?.second,
+                        )
+                    }
+                    MediaQualityPolicy.resolveHighestGroupProfile(meta.mediaQualityMode, memberProfiles, onlineTypes)
+                } else {
+                    MediaQualityPolicy.resolveProfile(
+                        mode = meta.mediaQualityMode, peerRoute = dyn.peerRoute,
+                        onlineInterfaceTypes = onlineTypes, lastLinkMtu = linkMetric?.first,
+                        lastLinkRttMs = linkMetric?.second, isSelfNote = isSelfNote,
+                    )
+                }
                 ConversationUiState(
-                    conversationId = convId,
-                    isGroup = isGroup,
-                    myDestHash = meta.myDestHash,
-                    trustedContacts = meta.trusted,
-                    directContact = meta.contact,
-                    group = meta.group,
-                    groupMembers = meta.members,
-                    messages = dyn.messages,
-                    reactionsByMessage = dyn.reactions,
-                    uploadProgressByMessage = dyn.uploadProgress,
-                    activeLiveSession = dyn.liveSession,
-                    liveLocationInterval = meta.interval,
-                    peerRoute = dyn.peerRoute,
-                    activeTypers = typers,
-                    typingIndicatorsEnabled = meta.typingIndicatorsEnabled,
-                    draft = draft,
+                    conversationId = convId, isGroup = isGroup, myDestHash = meta.myDestHash,
+                    trustedContacts = meta.trusted, directContact = meta.contact, group = meta.group,
+                    groupMembers = meta.members, messages = dyn.messages, reactionsByMessage = dyn.reactions,
+                    uploadProgressByMessage = dyn.uploadProgress, activeLiveSession = dyn.liveSession,
+                    liveLocationInterval = meta.interval, peerRoute = dyn.peerRoute,
+                    activeTypers = typers, typingIndicatorsEnabled = meta.typingIndicatorsEnabled,
+                    draft = draft, effectiveMediaProfile = resolvedProfile,
                 )
             }.onStart {
                 emit(ConversationUiState(conversationId = convId, isGroup = isGroup))
@@ -239,6 +271,7 @@ class ConversationViewModel(
         val group: GroupModel?,
         val members: List<GroupMemberModel>,
         val interval: LiveLocationInterval,
+        val mediaQualityMode: MediaQualityMode,
         val typingIndicatorsEnabled: Boolean,
     )
 

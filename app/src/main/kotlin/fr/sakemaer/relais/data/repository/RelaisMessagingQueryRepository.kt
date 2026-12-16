@@ -89,6 +89,13 @@ class RelaisMessagingQueryRepository(
             .distinctUntilChanged()
     }
 
+    override fun observePeerLinkMtuAndRtt(destHash: String): Flow<Pair<Int, Long>?> {
+        val key = destHash.trim().lowercase()
+        return RelaisRuntimeState.peerLinkMetrics
+            .map { metrics -> metrics[key]?.let { it.negotiatedMtu to it.rttMs } }
+            .distinctUntilChanged()
+    }
+
     override fun requestPeerRouteIfMissing(destHash: String) {
         outboundGateway.requestPeerRouteIfMissing(destHash)
     }

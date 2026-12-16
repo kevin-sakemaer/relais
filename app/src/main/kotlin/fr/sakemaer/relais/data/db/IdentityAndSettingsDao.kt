@@ -154,6 +154,14 @@ class IdentityAndSettingsDao(private val db: RelaisDatabase) {
     fun setLiveLocationInterval(interval: LiveLocationInterval) =
         putSetting(KEY_LIVE_LOCATION_INTERVAL_SEC, interval.seconds.toString())
 
+    fun getMediaQualityMode(): fr.sakemaer.relais.features.media.domain.MediaQualityMode =
+        fr.sakemaer.relais.features.media.domain.MediaQualityMode.fromCode(
+            getSetting(fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.SETTING_KEY),
+        )
+
+    fun setMediaQualityMode(mode: fr.sakemaer.relais.features.media.domain.MediaQualityMode) =
+        putSetting(fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.SETTING_KEY, mode.code)
+
     companion object {
         const val KEY_ALLOW_UNKNOWN_MESSAGES = "privacy_allow_unknown_messages"
         const val KEY_ALLOW_UNKNOWN_CALLS = "privacy_allow_unknown_calls"

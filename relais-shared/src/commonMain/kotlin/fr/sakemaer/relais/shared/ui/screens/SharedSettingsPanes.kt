@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,14 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
 import fr.sakemaer.relais.shared.core.SharedAppSettings
 import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedContact
 import fr.sakemaer.relais.shared.core.SharedOpenSourceNotices
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedFilterChip
+import fr.sakemaer.relais.shared.ui.components.SharedHighQualityBlockedByLoraDialog
+import fr.sakemaer.relais.shared.ui.components.SharedMediaQualityPickerDialog
 import fr.sakemaer.relais.shared.ui.components.SharedRelaisAvatar
 import fr.sakemaer.relais.shared.ui.components.handCursor
+import fr.sakemaer.relais.shared.ui.components.mediaQualityLabelKey
+import fr.sakemaer.relais.shared.ui.components.mediaQualitySubKey
 import fr.sakemaer.relais.shared.ui.shell.SharedSettingsSubRoute
 import fr.sakemaer.relais.shared.ui.theme.SharedThemeMode
 import fr.sakemaer.relais.shared.ui.theme.tr
@@ -55,6 +61,7 @@ import fr.sakemaer.relais.shared.ui.theme.tr
 fun SharedSettingsWorkspace(
     subRoute: SharedSettingsSubRoute,
     settings: SharedAppSettings,
+    hasEnabledLoraInterface: Boolean = false,
     lxmfDestHex: String,
     blockedContacts: List<SharedContact>,
     onNavigateSub: (SharedSettingsSubRoute) -> Unit,
@@ -62,6 +69,7 @@ fun SharedSettingsWorkspace(
     onCopyAddress: (String) -> Unit,
     onOpenMyQr: () -> Unit,
     onChangeTheme: (SharedThemeMode) -> Unit,
+    onSelectMediaQuality: (MediaQualityMode, Boolean) -> Unit = { _, _ -> },
     onToggleUnknownMessages: (Boolean) -> Unit,
     onToggleUnknownCalls: (Boolean) -> Unit,
     onToggleTyping: (Boolean) -> Unit,
@@ -74,11 +82,13 @@ fun SharedSettingsWorkspace(
         SharedSettingsSubRoute.BACKGROUND,
         SharedSettingsSubRoute.MAIN -> SettingsMainPane(
             settings = settings,
+            hasEnabledLoraInterface = hasEnabledLoraInterface,
             lxmfDestHex = lxmfDestHex,
             onSaveDisplayName = onSaveDisplayName,
             onCopyAddress = onCopyAddress,
             onOpenMyQr = onOpenMyQr,
             onChangeTheme = onChangeTheme,
+            onSelectMediaQuality = onSelectMediaQuality,
             onOpenPrivacy = { onNavigateSub(SharedSettingsSubRoute.PRIVACY) },
             onOpenBackup = { onNavigateSub(SharedSettingsSubRoute.BACKUP) },
             onOpenAdvanced = onOpenAdvanced,
@@ -113,11 +123,13 @@ fun SharedSettingsWorkspace(
 @Composable
 private fun SettingsMainPane(
     settings: SharedAppSettings,
+    hasEnabledLoraInterface: Boolean,
     lxmfDestHex: String,
     onSaveDisplayName: (String) -> Unit,
     onCopyAddress: (String) -> Unit,
     onOpenMyQr: () -> Unit,
     onChangeTheme: (SharedThemeMode) -> Unit,
+    onSelectMediaQuality: (MediaQualityMode, Boolean) -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAdvanced: () -> Unit,
@@ -125,6 +137,8 @@ private fun SettingsMainPane(
     onOpenChangelog: () -> Unit,
 ) {
     var nameDraft by remember(settings.displayName) { mutableStateOf(settings.displayName) }
+    var showMediaQualityDialog by remember { mutableStateOf(false) }
+    var showHighQualityLoraConfirm by remember { mutableStateOf(false) }
     val currentTheme = SharedThemeMode.fromCode(settings.themeModeCode)
 
     Scaffold(topBar = { TopAppBar(title = { Text(tr("settings_title")) }) }) { innerPadding ->
@@ -173,11 +187,52 @@ private fun SettingsMainPane(
                 }
             }
             HorizontalDivider()
+            SharedActionRow(
+                headlineContent = { Text(tr("settings_media_quality")) },
+                supportingContent = {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr("settings_media_quality_sub", tr(mediaQualityLabelKey(settings.mediaQualityMode))))
+                        Text(
+                            text = tr(mediaQualitySubKey(settings.mediaQualityMode)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                leadingContent = { Icon(Icons.Default.Tune, null) },
+                onClick = { showMediaQualityDialog = true },
+            )
             SharedActionRow(headlineContent = { Text(tr("settings_privacy")) }, leadingContent = { Icon(Icons.Default.Security, null) }, onClick = onOpenPrivacy)
             SharedActionRow(headlineContent = { Text(tr("settings_backup")) }, leadingContent = { Icon(Icons.Default.Save, null) }, onClick = onOpenBackup)
             SharedActionRow(headlineContent = { Text(tr("settings_advanced")) }, leadingContent = { Icon(Icons.Default.Build, null) }, onClick = onOpenAdvanced)
             SharedActionRow(headlineContent = { Text(tr("settings_licenses")) }, leadingContent = { Icon(Icons.Default.Info, null) }, onClick = onOpenLicenses)
             SharedActionRow(headlineContent = { Text(tr("settings_changelog")) }, supportingContent = { Text("v${SharedConstants.APP_VERSION}") }, leadingContent = { Icon(Icons.Default.History, null) }, onClick = onOpenChangelog)
         }
+    }
+    if (showMediaQualityDialog) {
+        SharedMediaQualityPickerDialog(
+            currentMode = settings.mediaQualityMode,
+            onSelect = { mode ->
+                showMediaQualityDialog = false
+                if (mode == MediaQualityMode.HIGH_ORIGINAL && hasEnabledLoraInterface) {
+                    showHighQualityLoraConfirm = true
+                } else {
+                    onSelectMediaQuality(mode, false)
+                }
+            },
+            onDismiss = { showMediaQualityDialog = false },
+        )
+    }
+    if (showHighQualityLoraConfirm) {
+        SharedHighQualityBlockedByLoraDialog(
+            onDisableLoraAndSwitch = {
+                showHighQualityLoraConfirm = false
+                onSelectMediaQuality(MediaQualityMode.HIGH_ORIGINAL, true)
+            },
+            onKeepAuto = {
+                showHighQualityLoraConfirm = false
+                onSelectMediaQuality(MediaQualityMode.AUTO, false)
+            },
+        )
     }
 }

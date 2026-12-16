@@ -2,6 +2,20 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.3.5",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Visual Breathing Room in Action Lists & Bottom Sheets",
+            fr = "Espacement amélioré dans les listes d’actions",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Introduced SharedSectionDivider with 8 dp vertical padding and increased vertical row spacing on Android and shared screens so the first action row in Settings, Contact Details, Group Info, Bottom Sheets (chat/message actions, APK share), and pickers no longer sits flush against the divider line.",
+                fr = "Ajout de SharedSectionDivider avec marge verticale de 8 dp et ajustement de l’espacement des lignes sous Android et les écrans partagés afin que le premier élément des listes (Paramètres, Détails du contact, Infos du groupe, menus contextuels et sélecteurs) ne soit plus collé au trait de séparation.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.4",
         date = "2026-12-13",
         title = SharedLocalizedText(

@@ -103,7 +103,11 @@ class DesktopAppController(
         val activeNav = curState.navState
         markVisibleConversationRead(activeNav, curState.showCallInDetail, callSnap.state)
         val allConvs = messagesDao.listConversations()
-        val snap = loadActiveConversationSnapshot(activeNav.activeConversation, messagesDao, contactsDao, engine, ::resolveSenderName)
+        val activeConv = activeNav.activeConversation
+        val snap = loadActiveConversationSnapshot(activeConv, messagesDao, contactsDao, engine, ::resolveSenderName)
+        val activeProfile = activeConv?.let {
+            DesktopMediaSendHelper.resolveEffectiveProfile(it.id, it.isGroup, snap.peerRoute, ifaces, identityDao, engine.transport, contactsDao, engine::resolvePeerRoute)
+        } ?: fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.resolveProfile(settings.mediaQualityMode, null, emptyList())
         val runtimeSnap = buildDesktopRuntimeSnapshot(local, ifaces, callSnap, contactsDao, messagesDao, engine, inboundSeq, isCallMuted)
         val enrichedChats = allConvs.filter { !it.isArchived }.map { c ->
             c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id, c.isGroup) { resolveSenderName(it) })
@@ -129,6 +133,7 @@ class DesktopAppController(
                 activeGroupMembers = if (convChanged) latest.activeGroupMembers else snap.groupMembers,
                 activeTypingSummary = if (convChanged) latest.activeTypingSummary else snap.typingSummary,
                 activePeerRoute = if (convChanged) latest.activePeerRoute else snap.peerRoute,
+                activeMediaProfile = if (convChanged) latest.activeMediaProfile else activeProfile,
                 interfaces = ifaces,
                 announces = identityDao.listAnnounces(),
                 nomadBookmarks = identityDao.listNomadBookmarks(),
@@ -227,18 +232,21 @@ class DesktopAppController(
         scope.launch { engine.sendTextOrMedia(convId, isGroup, text, SharedMessageKind.TEXT, replyTo = replyTo) }
     }
 
+    fun resolveContactMediaProfile(destHash: String) = DesktopMediaSendHelper.resolveEffectiveProfile(
+        destHash, false, engine.resolvePeerRoute(destHash), engine.onlineInterfaceSummaries(), identityDao, engine.transport,
+    )
+
     fun sendFile(convId: String, isGroup: Boolean, file: File) {
         scope.launch {
-            val raw = runCatching { file.readBytes() }.getOrNull() ?: return@launch
-            val isImg = LxmfAttachmentsCodec.isImageFileName(file.name)
-            val isVid = LxmfAttachmentsCodec.isVideoFileName(file.name)
-            val bytes = if (isImg) media.stripExifIfImage(raw, file.name) else raw
-            val kind = when {
-                isImg -> SharedMessageKind.IMAGE
-                isVid -> SharedMessageKind.VIDEO
-                else -> SharedMessageKind.FILE
+            val route = if (!isGroup) engine.resolvePeerRoute(convId) else null
+            val profile = DesktopMediaSendHelper.resolveEffectiveProfile(
+                convId, isGroup, route, engine.onlineInterfaceSummaries(), identityDao, engine.transport, contactsDao, engine::resolvePeerRoute,
+            )
+            when (val res = DesktopMediaSendHelper.prepareFileToSend(file, profile, media, vault.dirs.exportCacheDir)) {
+                is DesktopMediaSendHelper.PrepareOutcome.Blocked -> showToast(res.errorToast)
+                is DesktopMediaSendHelper.PrepareOutcome.Ready -> engine.sendTextOrMedia(convId, isGroup, "", res.attachment.kind, res.attachment.bytes, res.attachment.fileName, res.attachment.mimeType)
+                null -> Unit
             }
-            engine.sendTextOrMedia(convId, isGroup, "", kind, bytes, file.name, LxmfAttachmentsCodec.guessMimeForFileName(file.name))
         }
     }
 
@@ -321,7 +329,15 @@ class DesktopAppController(
     fun saveDisplayName(name: String) { identityDao.updateDisplayNameAndOnboarding(name, true); engine.router?.setDisplayName(name); refresh() }
     fun setTheme(mode: SharedThemeMode) { identityDao.putSetting("theme_mode", mode.code); refresh() }
     fun setPrivacy(key: String, enabled: Boolean) { identityDao.putSetting(key, if (enabled) "1" else "0"); refresh() }
-    fun toggleInterface(id: String, enabled: Boolean) { identityDao.setInterfaceEnabled(id, enabled); scope.launch { engine.reloadInterfaces(); refresh() } }
+    fun setMediaQualityMode(mode: fr.sakemaer.relais.features.media.domain.MediaQualityMode, disableLoraIfNeeded: Boolean = false): Boolean {
+        val (applied, loraDisabled) = DesktopMediaSendHelper.applyMediaQualityMode(identityDao, mode, disableLoraIfNeeded)
+        if (!applied) return false
+        if (loraDisabled) scope.launch { engine.reloadInterfaces(); refresh() } else refresh(); return true
+    }
+    fun toggleInterface(id: String, enabled: Boolean) {
+        if (!DesktopMediaSendHelper.canEnableInterface(identityDao, id, enabled)) return
+        identityDao.setInterfaceEnabled(id, enabled); scope.launch { engine.reloadInterfaces(); refresh() }
+    }
     fun saveTcpInterface(id: String?, name: String, host: String, port: Int, ifacNet: String, ifacPass: String) {
         identityDao.upsertTcpInterface(id ?: "tcp_${UUID.randomUUID().toString().take(8)}", name, host, port, ifacNet, ifacPass)
         scope.launch { engine.reloadInterfaces(); refresh() }
@@ -345,9 +361,7 @@ class DesktopAppController(
     fun deleteConv(convId: String) { messagesDao.deleteConversation(convId); _state.update { it.clearActiveConversation() }; refresh() }
     fun addContact(dest: String, name: String, idHash: String = "", pk: String = "") { contactsDao.upsertContact(dest, name, idHash, pk, "TRUSTED"); refresh() }
     fun addSharedContactFromMetadata(metadataJson: String) {
-        val hash = (Regex(""""dest":"([0-9a-fA-F]{32})"""").find(metadataJson) ?: Regex(""""destHash":"([0-9a-fA-F]{32})"""").find(metadataJson))?.groupValues?.get(1) ?: return
-        val name = (Regex(""""name":"([^"]*)"""").find(metadataJson) ?: Regex(""""displayName":"([^"]*)"""").find(metadataJson))?.groupValues?.get(1)?.ifBlank { null } ?: hash.take(8)
-        val pk = (Regex(""""pk":"([0-9a-fA-F]*)"""").find(metadataJson) ?: Regex(""""publicKeyHex":"([0-9a-fA-F]*)"""").find(metadataJson))?.groupValues?.get(1).orEmpty()
+        val (hash, name, pk) = DesktopMediaSendHelper.parseSharedContactMetadata(metadataJson) ?: return
         addContact(hash, name, pk = pk)
     }
     fun startCall(dest: String) = engine.startCall(dest)
@@ -362,14 +376,12 @@ class DesktopAppController(
     fun renameGroup(gid: String, name: String) { contactsDao.upsertGroup(gid, name, "ACTIVE"); refresh() }
     fun addMemberToGroup(gid: String, dest: String) { contactsDao.getContact(dest)?.let { contactsDao.addGroupMember(gid, dest, it.displayName, it.publicKeyHex) }; refresh() }
     fun leaveGroup(gid: String) { contactsDao.leaveOrDeleteGroup(gid); _state.update { it.clearActiveConversation(clearOverlay = true) }; refresh() }
-
     fun exportBackup(passphrase: String, file: File) { scope.launch { runCatching { file.writeBytes(backupService.exportEncrypted(passphrase)); showToast("Backup exported") }.onFailure { showToast("Export failed") } } }
-
     fun importBackup(passphrase: String, file: File) {
         scope.launch {
-            val ok = runCatching { backupService.importEncrypted(file.readBytes(), passphrase) }.getOrDefault(false)
-            if (ok) { engine.startIfReady(); startObservingCalls(); showToast("Backup imported"); refresh() }
-            else showToast("Wrong passphrase or corrupt backup")
+            if (runCatching { backupService.importEncrypted(file.readBytes(), passphrase) }.getOrDefault(false)) {
+                engine.startIfReady(); startObservingCalls(); showToast("Backup imported"); refresh()
+            } else showToast("Wrong passphrase or corrupt backup")
         }
     }
 

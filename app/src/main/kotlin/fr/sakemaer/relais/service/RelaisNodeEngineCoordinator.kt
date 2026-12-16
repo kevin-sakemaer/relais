@@ -107,6 +107,7 @@ class RelaisNodeEngineCoordinator(
             localTransportIdHash = id.identityHash,
         ).apply {
             onLog = { msg -> Log.i("RelaisRns", msg) }
+            linkMetrics.onRecorded = { hex, metric -> RelaisRuntimeState.setPeerLinkMetric(hex, metric) }
         }
         propagationSelector.attachPeerRouteTracking(t)
         val router = LxmfRouter(t, id, row.displayName).apply {
@@ -389,6 +390,7 @@ class RelaisNodeEngineCoordinator(
         localIdentity = null
         lastNotifiedReady = null
         RelaisRuntimeState.clearAllPeerRoutes()
+        RelaisRuntimeState.clearAllPeerLinkMetrics()
         RelaisRuntimeState.update { it.copy(running = false) }
     }
 

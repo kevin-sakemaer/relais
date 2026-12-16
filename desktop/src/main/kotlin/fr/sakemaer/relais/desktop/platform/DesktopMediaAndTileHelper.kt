@@ -9,6 +9,7 @@ import com.google.zxing.common.HybridBinarizer
 import fr.sakemaer.relais.reticulum.qr.QrMatrixCodec
 import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import org.jetbrains.skia.Image
+import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -18,7 +19,10 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import javax.imageio.IIOImage
 import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageOutputStream
 
 class DesktopMediaAndTileHelper(
     private val dirs: DesktopAppDirs,
@@ -96,15 +100,60 @@ class DesktopMediaAndTileHelper(
         }
     }
 
-    fun stripExifIfImage(rawBytes: ByteArray, fileName: String): ByteArray {
-        val ext = fileName.substringAfterLast('.', "").lowercase()
-        if (ext !in setOf("jpg", "jpeg", "png")) return rawBytes
-        return runCatching {
-            val img = ImageIO.read(ByteArrayInputStream(rawBytes)) ?: return rawBytes
-            val out = ByteArrayOutputStream()
-            val fmt = if (ext == "png") "png" else "jpg"
-            if (ImageIO.write(img, fmt, out)) out.toByteArray() else rawBytes
-        }.getOrDefault(rawBytes)
+    fun stripExifIfImage(rawBytes: ByteArray, fileName: String): ByteArray =
+        prepareImageBytes(rawBytes, fileName, maxDimPx = Int.MAX_VALUE, jpegQuality = 90).first
+
+    fun prepareImageBytes(
+        rawBytes: ByteArray,
+        fileName: String,
+        maxDimPx: Int,
+        jpegQuality: Int,
+    ): Pair<ByteArray, String> {
+        val cleanExt = fileName.substringAfterLast('.', "jpg").lowercase()
+        val decoded = runCatching { ImageIO.read(ByteArrayInputStream(rawBytes)) }.getOrNull()
+            ?: return rawBytes to fileName
+        val w = decoded.width
+        val h = decoded.height
+        val maxSide = maxOf(w, h)
+        val scale = if (maxDimPx in 1 until maxSide) maxDimPx.toDouble() / maxSide.toDouble() else 1.0
+        val outW = (w * scale).toInt().coerceAtLeast(1)
+        val outH = (h * scale).toInt().coerceAtLeast(1)
+        val rgb = BufferedImage(outW, outH, BufferedImage.TYPE_INT_RGB)
+        val g = rgb.createGraphics()
+        try {
+            g.color = java.awt.Color.WHITE
+            g.fillRect(0, 0, outW, outH)
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            g.drawImage(decoded, 0, 0, outW, outH, null)
+        } finally {
+            g.dispose()
+        }
+        val out = ByteArrayOutputStream()
+        val writers = ImageIO.getImageWritersByFormatName("jpeg")
+        if (!writers.hasNext()) {
+            if (ImageIO.write(rgb, if (cleanExt == "png") "png" else "jpg", out)) {
+                return out.toByteArray() to fileName
+            }
+            return rawBytes to fileName
+        }
+        val writer = writers.next()
+        try {
+            val param = writer.defaultWriteParam.apply {
+                if (canWriteCompressed()) {
+                    compressionMode = ImageWriteParam.MODE_EXPLICIT
+                    compressionQuality = (jpegQuality.coerceIn(35, 96) / 100f)
+                }
+            }
+            MemoryCacheImageOutputStream(out).use { mcios ->
+                writer.output = mcios
+                writer.write(null, IIOImage(rgb, null, null), param)
+            }
+        } finally {
+            writer.dispose()
+        }
+        val base = fileName.substringBeforeLast('.').ifBlank { "photo" }
+        return out.toByteArray() to "$base.jpg"
     }
 
     fun renderQrPngBytes(payload: String, sizePx: Int = 512): ByteArray? {

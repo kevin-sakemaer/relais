@@ -11,18 +11,23 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
 
 /**
- * Compresses user-selected videos into H.264/AAC MP4 (up to 64 MiB, 1080p for <= 30s) via Media3 Transformer.
+ * Compresses user-selected videos into H.264/AAC MP4 according to [EffectiveMediaProfile] via Media3 Transformer.
  */
 object VideoTranscoder {
 
@@ -38,17 +43,19 @@ object VideoTranscoder {
     suspend fun transcodeToCompactMp4(
         context: Context,
         inputUri: Uri,
+        profile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
     ): PreparedMediaResult? {
+        if (!profile.videoEnabled) return null
         val appContext = context.applicationContext
         val origName = RelaisMediaHelper.readFileName(appContext, inputUri, "video.mp4")
             .substringBeforeLast('.') + ".mp4"
 
-        // If already MP4 and <= FAST_PATH_MAX_BYTES (16 MiB), fast-path without re-encoding
+        val fastPathCap = profile.videoFastPathMaxBytes.coerceAtMost(profile.videoMaxBytes)
         val directSize = querySize(appContext, inputUri)
         val mime = appContext.contentResolver.getType(inputUri).orEmpty()
-        if (directSize in 1..FAST_PATH_MAX_BYTES && mime.equals("video/mp4", ignoreCase = true)) {
+        if (fastPathCap > 0L && directSize in 1..fastPathCap && mime.equals("video/mp4", ignoreCase = true)) {
             val raw = appContext.contentResolver.openInputStream(inputUri)?.use { it.readBytes() }
-            if (raw != null && raw.size <= FAST_PATH_MAX_BYTES) {
+            if (raw != null && raw.size.toLong() <= fastPathCap) {
                 val tmp = File(appContext.cacheDir, "tmp_${UUID.randomUUID()}.mp4").apply { writeBytes(raw) }
                 val (dur, _) = RelaisMediaHelper.extractVideoDurationAndThumb(tmp)
                 tmp.delete()
@@ -57,17 +64,63 @@ object VideoTranscoder {
         }
 
         val outFile = File(appContext.cacheDir, "tx_${UUID.randomUUID()}.mp4")
-        val durationMs = queryDurationMs(appContext, inputUri).coerceAtLeast(3_000L)
-        val initialHeight = chooseTargetHeight(durationMs)
+        val (durationMs, sourceHeight) = queryVideoMetadata(appContext, inputUri)
+        return transcodeSourceToFile(
+            appContext = appContext,
+            inputUri = inputUri,
+            origName = origName,
+            durationMs = durationMs,
+            sourceHeight = sourceHeight,
+            outFile = outFile,
+            profile = profile,
+        )
+    }
 
-        var ok = runTranscode(appContext, inputUri, outFile, initialHeight)
-        val tooBig = outFile.isFile && outFile.length() > MAX_VIDEO_MEDIA_BYTES
+    suspend fun transcodeFileToProfile(
+        context: Context,
+        inputFile: File,
+        origName: String,
+        profile: EffectiveMediaProfile,
+    ): PreparedMediaResult? {
+        if (!profile.videoEnabled || !inputFile.isFile) return null
+        val appContext = context.applicationContext
+        val inputUri = Uri.fromFile(inputFile)
+        val outFile = File(appContext.cacheDir, "tx_grp_${UUID.randomUUID()}.mp4")
+        val (durationMs, sourceHeight) = queryVideoMetadata(appContext, inputUri)
+        return transcodeSourceToFile(
+            appContext = appContext,
+            inputUri = inputUri,
+            origName = origName.substringBeforeLast('.') + ".mp4",
+            durationMs = durationMs,
+            sourceHeight = sourceHeight,
+            outFile = outFile,
+            profile = profile,
+        )
+    }
+
+    private suspend fun transcodeSourceToFile(
+        appContext: Context,
+        inputUri: Uri,
+        origName: String,
+        durationMs: Long,
+        sourceHeight: Int,
+        outFile: File,
+        profile: EffectiveMediaProfile,
+    ): PreparedMediaResult? {
+        val initialHeight = MediaQualityPolicy.resolveVideoTargetHeight(
+            profile = profile,
+            sourceHeightPx = sourceHeight,
+            durationMs = durationMs.coerceAtLeast(3_000L),
+        ).coerceAtLeast(240)
+
+        var ok = runTranscode(appContext, inputUri, outFile, initialHeight, profile.videoBitrateBps)
+        val tooBig = outFile.isFile && outFile.length() > profile.videoMaxBytes
         if ((!ok || tooBig) && initialHeight > 480) {
             outFile.delete()
-            ok = runTranscode(appContext, inputUri, outFile, 480)
+            ok = runTranscode(appContext, inputUri, outFile, 480, minOf(profile.videoBitrateBps, 1_500_000))
         }
 
-        if (!ok || !outFile.isFile || outFile.length() !in 1L..MAX_VIDEO_MEDIA_BYTES) {
+        if (!ok || !outFile.isFile || outFile.length() !in 1L..profile.videoMaxBytes) {
             outFile.delete()
             return null
         }
@@ -87,10 +140,18 @@ object VideoTranscoder {
         inputUri: Uri,
         outFile: File,
         maxHeight: Int,
+        targetBitrateBps: Int,
     ): Boolean = suspendCancellableCoroutine { cont ->
         val mainHandler = Handler(Looper.getMainLooper())
         mainHandler.post {
+            val encoderFactory = DefaultEncoderFactory.Builder(appContext)
+                .setRequestedVideoEncoderSettings(
+                    VideoEncoderSettings.Builder().setBitrate(targetBitrateBps).build(),
+                )
+                .setEnableFallback(true)
+                .build()
             val transformer = Transformer.Builder(appContext)
+                .setEncoderFactory(encoderFactory)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
                 .addListener(
@@ -138,13 +199,18 @@ object VideoTranscoder {
         return -1L
     }
 
-    private fun queryDurationMs(context: Context, uri: Uri): Long {
+    private fun queryVideoMetadata(context: Context, uri: Uri): Pair<Long, Int> {
         val mmr = MediaMetadataRetriever()
         return try {
             mmr.setDataSource(context, uri)
-            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val w = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val h = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val visualHeight = if (rot == 90 || rot == 270) w else h
+            dur to visualHeight
         } catch (_: Exception) {
-            0L
+            0L to 0
         } finally {
             runCatching { mmr.release() }
         }

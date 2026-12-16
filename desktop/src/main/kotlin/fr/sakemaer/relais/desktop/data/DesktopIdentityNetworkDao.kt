@@ -2,6 +2,8 @@ package fr.sakemaer.relais.desktop.data
 
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.usecase.PropagationNodeSelectionPolicy
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
@@ -122,6 +124,7 @@ class DesktopIdentityNetworkDao(
             displayName = row?.displayName.orEmpty(),
             themeModeCode = theme,
             defaultCallProfile = profile,
+            mediaQualityMode = MediaQualityMode.fromCode(getSetting(MediaQualityPolicy.SETTING_KEY)),
             propagationMode = PropagationNodeSelectionPolicy.normalizeMode(getSetting("propagation_mode")),
             selectedPropagationNodeHex = getSetting("selected_propagation_node").orEmpty(),
             privacy = SharedPrivacySettings(
@@ -152,6 +155,16 @@ class DesktopIdentityNetworkDao(
     fun setInterfaceEnabled(id: String, enabled: Boolean) = db.withDb { conn ->
         conn.prepareStatement("UPDATE interfaces SET enabled = ? WHERE id = ?").use { ps ->
             ps.setInt(1, if (enabled) 1 else 0); ps.setString(2, id); ps.executeUpdate()
+        }
+    }
+
+    fun setMediaQualityMode(mode: MediaQualityMode) = putSetting(MediaQualityPolicy.SETTING_KEY, mode.code)
+
+    fun disableAllLoraInterfaces() {
+        for (iface in getInterfaces()) {
+            if (iface.enabled && MediaQualityPolicy.isLoraInterfaceType(iface.type, iface.id)) {
+                setInterfaceEnabled(iface.id, false)
+            }
         }
     }
 

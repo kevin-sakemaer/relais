@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.service
 
+import android.content.Context
 import android.util.Log
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
@@ -42,6 +43,7 @@ class RelaisOutboundDispatcher(
     private val contactsDao: ContactsAndGroupsDao,
     private val messagesDao: MessagesAndQueueDao,
     private val networkDao: NetworkAndCallsDao,
+    private val appContext: Context? = null,
 ) {
     private val inFlightMessages = ConcurrentHashMap.newKeySet<String>()
     private val peerSendMutexes = ConcurrentHashMap<String, Mutex>()
@@ -174,10 +176,31 @@ class RelaisOutboundDispatcher(
                 { p -> if (!transferRegistry.isCancelled(msg.messageHash)) RelaisRuntimeState.setUploadProgress(msg.messageHash, p) }
             } else null
 
+            val variantCache = HashMap<fr.sakemaer.relais.features.media.domain.MediaQualityTier, Map<Int, Any?>>()
+            val isGroupMsg = msg.conversationType == ConversationType.GROUP
             transferRegistry.runCancellable(msg.messageHash) {
                 for (targetHex in targets) {
                     val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(targetHex) }.getOrNull() ?: continue
-                    val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, fields, !allowProp, allowProp, progressCb) { wireHash ->
+                    val targetProfile = RelaisGroupMediaAdapter.resolveProfileForTarget(db, targetHex)
+                    if (isGroupMsg && fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.shouldDeferTargetOnLora(
+                            msg.messageKind.name, msg.attachmentSizeBytes, targetProfile,
+                        )
+                    ) {
+                        anyQueued = true
+                        val nowMs = System.currentTimeMillis()
+                        messagesDao.enqueueOutbound(
+                            PendingOutboundRow(
+                                queueId = "${msg.messageHash}:$targetHex", messageHash = msg.messageHash, targetDestHash = targetHex,
+                                groupId = msg.conversationId, reason = "LORA_MEDIA_DEFERRED", attempts = 1,
+                                nextRetryMs = nowMs + NodeMaintenancePolicy.outboundRetryBackoffMs(0), createdAtMs = nowMs,
+                            ),
+                        )
+                        continue
+                    }
+                    val targetFields = if (isGroupMsg) {
+                        RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, fields, variantCache)
+                    } else fields
+                    val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, targetFields, !allowProp, allowProp, progressCb) { wireHash ->
                         messagesDao.recordWireMessageHash(wireHash, msg.messageHash, targetHex)
                     }
                     Log.i("RelaisOutbound", "TX msg=${msg.messageHash.take(8)} target=${targetHex.take(8)} kind=${msg.messageKind} est=${estBytes}B allowProp=$allowProp -> ${res.outcome}")
@@ -189,22 +212,15 @@ class RelaisOutboundDispatcher(
                         LxmfRouter.DeliveryOutcome.FAILED_REJECTED -> {
                             val alreadyReadByPeer = msg.conversationType == ConversationType.DIRECT &&
                                 (messagesDao.getMessage(msg.messageHash)?.peerReadAtMs ?: 0L) > 0L
-                            if (alreadyReadByPeer) {
-                                anyDelivered = true
-                            } else {
+                            if (alreadyReadByPeer) anyDelivered = true else {
                                 anyQueued = true
-                                messagesDao.enqueueOutbound(
-                                    PendingOutboundRow(
-                                        queueId = "${msg.messageHash}:$targetHex",
-                                        messageHash = msg.messageHash,
-                                        targetDestHash = targetHex,
-                                        groupId = if (msg.conversationType == ConversationType.GROUP) msg.conversationId else "",
-                                        reason = if (allowProp) "NO_PATH" else "EXCEEDS_PROPAGATION_LIMIT",
-                                        attempts = 1,
-                                        nextRetryMs = System.currentTimeMillis() + NodeMaintenancePolicy.outboundRetryBackoffMs(0),
-                                        createdAtMs = System.currentTimeMillis(),
-                                    ),
-                                )
+                                val nowMs = System.currentTimeMillis()
+                                messagesDao.enqueueOutbound(PendingOutboundRow(
+                                    queueId = "${msg.messageHash}:$targetHex", messageHash = msg.messageHash, targetDestHash = targetHex,
+                                    groupId = if (msg.conversationType == ConversationType.GROUP) msg.conversationId else "",
+                                    reason = if (allowProp) "NO_PATH" else "EXCEEDS_PROPAGATION_LIMIT", attempts = 1,
+                                    nextRetryMs = nowMs + NodeMaintenancePolicy.outboundRetryBackoffMs(0), createdAtMs = nowMs,
+                                ))
                             }
                         }
                     }
@@ -254,10 +270,19 @@ class RelaisOutboundDispatcher(
                 continue
             }
             if (!inFlightMessages.add(item.messageHash)) continue
+            val targetProfile = RelaisGroupMediaAdapter.resolveProfileForTarget(db, item.targetDestHash)
+            if (fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.shouldDeferTargetOnLora(msg.messageKind.name, msg.attachmentSizeBytes, targetProfile)) {
+                inFlightMessages.remove(item.messageHash)
+                messagesDao.enqueueOutbound(item.copy(nextRetryMs = now + NodeMaintenancePolicy.outboundRetryBackoffMs(item.attempts)))
+                continue
+            }
             val trackUpload = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
             try {
                 if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
-                val fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+                val baseFields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg)
+                val fields = if (msg.conversationType == ConversationType.GROUP) {
+                    RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, baseFields, HashMap())
+                } else baseFields
                 val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
                 val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
                 val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
@@ -322,21 +347,12 @@ class RelaisOutboundDispatcher(
     }
 
     suspend fun sendGroupControlEnvelope(
-        router: LxmfRouter,
-        transport: RnsTransport,
-        envelope: LxmfGroupCodec.GroupEnvelope,
-        targetDests: List<String>,
+        router: LxmfRouter, transport: RnsTransport, envelope: LxmfGroupCodec.GroupEnvelope, targetDests: List<String>,
     ) {
         val fields = LxmfGroupCodec.encodeFields(envelope)
         for (tHex in targetDests) {
             val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(tHex) }.getOrNull() ?: continue
-            router.sendMessage(
-                destinationHash16 = destBytes,
-                content = "",
-                fields = fields,
-                recipientIdentityHint = preseedTargetIdentity(tHex, transport),
-                allowPropagatedFallback = true,
-            )
+            router.sendMessage(destBytes, content = "", fields = fields, recipientIdentityHint = preseedTargetIdentity(tHex, transport), allowPropagatedFallback = true)
         }
     }
 

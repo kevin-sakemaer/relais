@@ -61,6 +61,8 @@ fun RelaisAdvancedOverlayHost(
         AdvancedSubRoute.INTERFACES -> AdvancedInterfacesScreen(
             interfaces = interfaces,
             runtimeStatuses = interfaceStatuses,
+            mediaQualityMode = settings.mediaQualityMode,
+            onSwitchMediaQualityToAuto = { viewModel.setMediaQualityMode(fr.sakemaer.relais.features.media.domain.MediaQualityMode.AUTO) },
             onUpsertInterface = { viewModel.upsertInterface(it) },
             onDeleteInterface = { viewModel.deleteInterface(it) },
             onRequestBlePermissions = onRequestBlePermissions,

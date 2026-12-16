@@ -102,11 +102,9 @@ class DesktopNodeEngine(
             localTransportIdHash = id.identityHash,
         ).apply {
             pathTable.onPathUpdated = { destHex, entry ->
-                if (entry != null) {
-                    runCatching { identityDao.updateAnnounceRoute(destHex, entry.hops, entry.interfaceId, entry.timestampMs) }
-                    runCatching { onStateUpdated?.invoke() }
-                }
+                if (entry != null) { runCatching { identityDao.updateAnnounceRoute(destHex, entry.hops, entry.interfaceId, entry.timestampMs) }; runCatching { onStateUpdated?.invoke() } }
             }
+            linkMetrics.onRecorded = { _, _ -> runCatching { onStateUpdated?.invoke() } }
         }
         val r = LxmfRouter(t, id, row.displayName).apply {
             isKnownTransientId = { messagesDao.hasKnownTransientId(it) }
@@ -361,21 +359,13 @@ class DesktopNodeEngine(
         onStateUpdated?.invoke()
     }
 
-    fun answerCall() {
-        val eng = callEngine ?: return
-        scope.launch { eng.answerIncomingCall() }
-    }
-
+    fun answerCall() { val eng = callEngine ?: return; scope.launch { eng.answerIncomingCall() } }
     fun hangupCall() { audio.stopCallAudio(); scope.launch { callEngine?.hangup() } }
     fun togglePttMode() { val e = callEngine ?: return; val next = if (e.snapshot.value.activeMode == LxstCallMode.HALF_DUPLEX) LxstCallMode.FULL_DUPLEX else LxstCallMode.HALF_DUPLEX; scope.launch { e.switchMode(next) } }
     fun setPttTalking(talking: Boolean) { callEngine?.setPttTalking(talking) }
     fun selectCallProfile(profile: LxstCallProfile) { scope.launch { callEngine?.switchProfile(profile) } }
 
-    suspend fun fetchNomadPage(nodeHash: String, path: String): String {
-        val t = transport ?: return "Node offline"
-        val res = NomadNetClient(t).fetchPage(nodeHash, path)
-        return if (res.ok) res.markup else "Error: ${res.error}"
-    }
+    suspend fun fetchNomadPage(nodeHash: String, path: String): String { val t = transport ?: return "Node offline"; val res = NomadNetClient(t).fetchPage(nodeHash, path); return if (res.ok) res.markup else "Error: ${res.error}" }
 
     fun onlineInterfaceSummaries(): List<SharedInterfaceConfig> {
         val byId = activeInterfaces.associateBy { it.id }

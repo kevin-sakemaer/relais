@@ -185,6 +185,7 @@ fun ContactProfileLocationOverlay(
         },
         onBack = { onNavigateOverlay(RelaisOverlayDestination.None) },
         useTrailingCloseButton = isSideInspectorPanel,
+        effectiveMediaProfile = if (isStateCurrent) uiState.effectiveMediaProfile else null,
     )
 
     if (showContactLocationMap) {

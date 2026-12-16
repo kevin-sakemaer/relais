@@ -46,8 +46,8 @@ class SharedModulesTest {
 
     @Test
     fun versionChangelogAndOpenSourceNoticesShareSingleSourceOfTruth() {
-        assertEquals("0.4.8", RelaisBuildVersion.VERSION_NAME)
-        assertEquals(57, RelaisBuildVersion.VERSION_CODE)
+        assertEquals("0.4.9", RelaisBuildVersion.VERSION_NAME)
+        assertEquals(58, RelaisBuildVersion.VERSION_CODE)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedConstants.APP_VERSION)
         assertEquals(RelaisBuildVersion.VERSION_NAME, SharedChangelog.latestVersion)
         assertTrue(SharedChangelog.releases.size >= 30, "Expected full changelog history (>= 30 entries), got ${SharedChangelog.releases.size}")

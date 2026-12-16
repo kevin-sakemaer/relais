@@ -1,6 +1,9 @@
 package fr.sakemaer.relais.desktop.engine
 
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
+import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaQualityMode
+import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.shared.core.SharedAnnounce
 import fr.sakemaer.relais.shared.core.SharedAppSettings
@@ -36,6 +39,7 @@ data class DesktopUiState(
     val activeGroupMembers: List<SharedGroupMember> = emptyList(),
     val activeTypingSummary: SharedTypingSummary? = null,
     val activePeerRoute: PeerRouteInfo? = null,
+    val activeMediaProfile: EffectiveMediaProfile = MediaQualityPolicy.resolveProfile(MediaQualityMode.AUTO, null, emptyList()),
     val interfaces: List<SharedInterfaceConfig> = emptyList(),
     val announces: List<SharedAnnounce> = emptyList(),
     val nomadBookmarks: List<SharedNomadBookmark> = emptyList(),

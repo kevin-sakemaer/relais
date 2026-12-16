@@ -348,6 +348,7 @@ private fun DesktopSplitShell(
                                 onDraftChange = { controller.updateDraft(conv.id, it) },
                                 replyTarget = state.replyTargetsByConversation[convKey],
                                 onReplyTargetChange = { controller.setReplyTarget(conv.id, it) },
+                                loraMediaFallbackReason = if (snapshotMatches) state.activeMediaProfile.fallbackReason else fr.sakemaer.relais.features.media.domain.MediaFallbackReason.NONE,
                             )
                         }
                     }

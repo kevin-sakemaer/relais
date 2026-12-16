@@ -4,7 +4,7 @@ package fr.sakemaer.relais.ui
  * Activity-scoped launcher & system permission bridge passed into Compose UI screens.
  */
 data class RelaisActivityBridge(
-    val onPickPhotoOrVideo: (conversationId: String, isGroup: Boolean) -> Unit,
+    val onPickPhotoOrVideo: (conversationId: String, isGroup: Boolean, allowVideo: Boolean) -> Unit,
     val onTakePhoto: (conversationId: String, isGroup: Boolean) -> Unit,
     val onPickFile: (conversationId: String, isGroup: Boolean) -> Unit,
     val onRequestRecordAudioPermission: (onGranted: () -> Unit) -> Unit,

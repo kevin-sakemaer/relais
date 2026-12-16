@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.service
 
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
+import fr.sakemaer.relais.reticulum.rns.PeerLinkMetricsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,6 +78,9 @@ object RelaisRuntimeState {
     private val _peerRoutes = MutableStateFlow<Map<String, PeerRouteSnapshot>>(emptyMap())
     val peerRoutes: StateFlow<Map<String, PeerRouteSnapshot>> = _peerRoutes.asStateFlow()
 
+    private val _peerLinkMetrics = MutableStateFlow<Map<String, PeerLinkMetricsStore.Metric>>(emptyMap())
+    val peerLinkMetrics: StateFlow<Map<String, PeerLinkMetricsStore.Metric>> = _peerLinkMetrics.asStateFlow()
+
     @Volatile
     var activeCallEngine: LxstCallEngine? = null
 
@@ -136,5 +140,17 @@ object RelaisRuntimeState {
 
     fun clearAllPeerRoutes() {
         _peerRoutes.value = emptyMap()
+    }
+
+    fun setPeerLinkMetric(destHashHex: String, metric: PeerLinkMetricsStore.Metric) {
+        val key = destHashHex.trim().lowercase()
+        if (key.isEmpty()) return
+        _peerLinkMetrics.update { prev ->
+            if (prev[key] == metric) prev else prev + (key to metric)
+        }
+    }
+
+    fun clearAllPeerLinkMetrics() {
+        _peerLinkMetrics.value = emptyMap()
     }
 }
