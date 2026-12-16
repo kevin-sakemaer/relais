@@ -8,14 +8,18 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /**
  * Receiver-side assembler for incoming [RnsResourceSender] / official RNS `Resource` transfers.
  * Supports encrypted, bzip2-compressed, deferred-HMU, metadata-carrying, and split multi-segment transfers,
- * with packet-loss retry watchdog recovery.
+ * with packet-loss retry watchdog recovery and optional disk-backed multi-segment spooling.
  */
 class RnsResourceReceiver(
     private val link: RnsLink,
+    private val spoolDir: File? = null,
+    private val onCompletedFile: (suspend (resourceHash: ByteArray, file: File) -> Unit)? = null,
+    private val onSplitFirstSegmentCheck: ((firstSegmentBytes: ByteArray) -> Boolean)? = null,
     private val onCompleted: suspend (resourceHash: ByteArray, data: ByteArray) -> Unit,
 ) {
     @Volatile
@@ -41,13 +45,15 @@ class RnsResourceReceiver(
     private var lastActivityMs: Long = 0L
     private var watchdogJob: Job? = null
 
-    private val segmentBuffers = LinkedHashMap<String, Array<ByteArray?>>()
-    private val segmentByteTotals = LinkedHashMap<String, Int>()
+    private val memoryCollector = RnsResourceFileStream.InMemorySplitCollector(onLog)
+    private val fileAssembler = spoolDir?.let { RnsResourceFileStream.SplitFileAssembler(it, onLog = onLog) }
+    private val rejectedOrigKeys = HashSet<String>()
 
     fun cancel() {
         watchdogJob?.cancel()
         watchdogJob = null
         currentHash = null
+        fileAssembler?.cleanupAll()
     }
 
     suspend fun handlePacket(context: Int, payload: ByteArray) {
@@ -72,8 +78,14 @@ class RnsResourceReceiver(
         if (numParts <= 0 || numParts > MAX_PARTS_PER_SEGMENT) return
 
         var reqToSend: ByteArray? = null
+        var cancelHash: ByteArray? = null
         var needWatchdog = false
         stateMutex.withLock {
+            val origKey = RelaisCryptoPrimitives.toHexLower(orig)
+            if (segTotal > 1 && origKey in rejectedOrigKeys) {
+                cancelHash = hash
+                return@withLock
+            }
             val active = currentHash
             if (active != null && active.contentEquals(hash)) {
                 lastActivityMs = System.currentTimeMillis()
@@ -124,6 +136,10 @@ class RnsResourceReceiver(
             reqToSend = buildNextRequestLocked()
             needWatchdog = watchdogJob?.isActive != true
         }
+        cancelHash?.let {
+            runCatching { link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_RCL, it) }
+            return
+        }
         if (needWatchdog) startWatchdog()
         reqToSend?.let { link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_REQ, it) }
     }
@@ -171,7 +187,9 @@ class RnsResourceReceiver(
     private suspend fun handleResourcePart(payload: ByteArray) {
         var reqToSend: ByteArray? = null
         var proofToSend: ByteArray? = null
+        var cancelToSend: ByteArray? = null
         var completedDelivery: Pair<ByteArray, ByteArray>? = null
+        var completedFileDelivery: Pair<ByteArray, File>? = null
 
         stateMutex.withLock {
             val rnd = currentRandomHash ?: return
@@ -201,12 +219,33 @@ class RnsResourceReceiver(
                 if (unpacked == null) {
                     clearActiveTransferLocked()
                 } else {
-                    proofToSend = unpacked.proofPacketData
                     val orig = originalHash ?: resHash
+                    val origKey = RelaisCryptoPrimitives.toHexLower(orig)
                     val segIdx = segmentIndex
                     val segTotal = totalSegments
                     clearActiveTransferLocked()
-                    completedDelivery = collectCompletedTransferLocked(orig, segIdx, segTotal, unpacked.payloadBytes)
+                    if (segTotal > 1 && segIdx == 1 && onSplitFirstSegmentCheck?.invoke(unpacked.payloadBytes) == false) {
+                        rejectedOrigKeys.add(origKey)
+                        fileAssembler?.abort(origKey)
+                        cancelToSend = resHash
+                    } else if (segTotal > 1 && fileAssembler != null && onCompletedFile != null) {
+                        when (val appended = fileAssembler.appendSegment(orig, segIdx, segTotal, unpacked.payloadBytes)) {
+                            RnsResourceFileStream.SplitFileAssembler.AppendResult.Aborted -> {
+                                rejectedOrigKeys.add(origKey)
+                                cancelToSend = resHash
+                            }
+                            RnsResourceFileStream.SplitFileAssembler.AppendResult.Pending -> {
+                                proofToSend = unpacked.proofPacketData
+                            }
+                            is RnsResourceFileStream.SplitFileAssembler.AppendResult.Completed -> {
+                                proofToSend = unpacked.proofPacketData
+                                completedFileDelivery = appended.origHash to appended.file
+                            }
+                        }
+                    } else {
+                        proofToSend = unpacked.proofPacketData
+                        completedDelivery = memoryCollector.collect(orig, segIdx, segTotal, unpacked.payloadBytes)
+                    }
                 }
             } else if (outstandingParts == 0 && !waitingForHmu && consecutiveHeight < totalParts) {
                 currentWindow = RnsResourceConstants.computeNextWindow(currentWindow, link.rttSeconds, hadTimeout = false)
@@ -215,7 +254,11 @@ class RnsResourceReceiver(
         }
 
         if (reqToSend != null) link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_REQ, reqToSend!!)
+        if (cancelToSend != null) runCatching { link.sendEncrypted(RnsConstants.CONTEXT_RESOURCE_RCL, cancelToSend!!) }
         if (proofToSend != null) link.sendProof(RnsConstants.CONTEXT_RESOURCE_PRF, proofToSend!!)
+        if (completedFileDelivery != null && onCompletedFile != null) {
+            onCompletedFile.invoke(completedFileDelivery!!.first, completedFileDelivery!!.second)
+        }
         if (completedDelivery != null) onCompleted(completedDelivery!!.first, completedDelivery!!.second)
     }
 
@@ -230,42 +273,6 @@ class RnsResourceReceiver(
             if (expected != null && expected.contentEquals(mapHash) && receivedParts[i] == null) return i
         }
         return null
-    }
-
-    private fun collectCompletedTransferLocked(
-        origHash: ByteArray,
-        segIdx: Int,
-        segTotal: Int,
-        segmentData: ByteArray,
-    ): Pair<ByteArray, ByteArray>? {
-        if (segTotal <= 1) return origHash to segmentData
-        if (segIdx !in 1..segTotal) return null
-        val origKey = RelaisCryptoPrimitives.toHexLower(origHash)
-        val slots = segmentBuffers.getOrPut(origKey) { arrayOfNulls(segTotal) }
-        val slotIdx = segIdx - 1
-        if (slotIdx !in slots.indices) return null
-        val replacedLen = slots[slotIdx]?.size ?: 0
-        val prevTotal = (segmentByteTotals[origKey] ?: 0) - replacedLen
-        if (prevTotal + segmentData.size > RnsResourceConstants.MAX_SPLIT_TOTAL_BYTES) {
-            segmentBuffers.remove(origKey)
-            segmentByteTotals.remove(origKey)
-            onLog?.invoke("Split resource exceeded max size orig=${shortHex(origHash)}")
-            return null
-        }
-        slots[slotIdx] = segmentData
-        segmentByteTotals[origKey] = prevTotal + segmentData.size
-        if (slots.any { it == null }) return null
-        segmentBuffers.remove(origKey)
-        val combinedLen = segmentByteTotals.remove(origKey) ?: slots.sumOf { it?.size ?: 0 }
-        val combined = ByteArray(combinedLen)
-        var pos = 0
-        for (i in slots.indices) {
-            val chunk = slots[i] ?: continue
-            System.arraycopy(chunk, 0, combined, pos, chunk.size)
-            pos += chunk.size
-            slots[i] = null
-        }
-        return origHash to combined
     }
 
     private suspend fun handleInitiatorCancel(payload: ByteArray) {

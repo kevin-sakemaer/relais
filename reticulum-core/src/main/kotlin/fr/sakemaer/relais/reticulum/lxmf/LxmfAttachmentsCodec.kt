@@ -1,5 +1,7 @@
 package fr.sakemaer.relais.reticulum.lxmf
 
+import fr.sakemaer.relais.reticulum.crypto.StreamedBinary
+
 /**
  * Sideband / LXMF interoperable media & attachment field codec:
  * - `FIELD_FILE_ATTACHMENTS (0x05)`: list of `[fileName, bytes]`
@@ -9,7 +11,7 @@ package fr.sakemaer.relais.reticulum.lxmf
 object LxmfAttachmentsCodec {
 
     const val MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
-    const val MAX_FILE_ATTACHMENT_BYTES = 100 * 1024 * 1024
+    const val MAX_FILE_ATTACHMENT_BYTES = 1_073_741_824
     const val AUDIO_MODE_OPUS = 0x10
     const val AUDIO_MODE_PCM_FALLBACK = 0x11
     const val AUDIO_MODE_CUSTOM = 0xFF
@@ -84,16 +86,25 @@ object LxmfAttachmentsCodec {
     data class ImageAttachment(
         val formatExt: String,
         val bytes: ByteArray,
+        val spooledFilePath: String? = null,
+        val byteSize: Long = bytes.size.toLong(),
+        val headerSniff: ByteArray = bytes,
     )
 
     data class AudioAttachment(
         val mode: Int,
         val bytes: ByteArray,
+        val spooledFilePath: String? = null,
+        val byteSize: Long = bytes.size.toLong(),
+        val headerSniff: ByteArray = bytes,
     )
 
     data class FileAttachment(
         val fileName: String,
         val bytes: ByteArray,
+        val spooledFilePath: String? = null,
+        val byteSize: Long = bytes.size.toLong(),
+        val headerSniff: ByteArray = bytes,
     )
 
     data class DecodedAttachments(
@@ -101,6 +112,16 @@ object LxmfAttachmentsCodec {
         val audio: AudioAttachment? = null,
         val files: List<FileAttachment> = emptyList(),
     )
+
+    fun encodeStreamedFileField(
+        fileName: String,
+        binary: StreamedBinary,
+    ): Map<Int, Any?> {
+        require(binary.length in 1L..MAX_FILE_ATTACHMENT_BYTES.toLong()) {
+            "Streamed file $fileName exceeds $MAX_FILE_ATTACHMENT_BYTES bytes (${binary.length})"
+        }
+        return mapOf(LxmfConstants.FIELD_FILE_ATTACHMENTS to listOf(listOf(fileName.ifBlank { "file.bin" }, binary)))
+    }
 
     fun encodeFields(
         image: ImageAttachment? = null,
@@ -135,21 +156,31 @@ object LxmfAttachmentsCodec {
                 .replace(Regex("[^a-z0-9]"), "")
                 .take(8)
                 .ifBlank { "jpg" }
-            val bytes = pair.getOrNull(1) as? ByteArray ?: return@let null
-            if (bytes.size in 1..MAX_ATTACHMENT_BYTES) ImageAttachment(rawExt, bytes) else null
+            when (val payload = pair.getOrNull(1)) {
+                is ByteArray -> if (payload.size in 1..MAX_ATTACHMENT_BYTES) ImageAttachment(rawExt, payload) else null
+                is StreamedBinary -> if (payload.length in 1L..MAX_ATTACHMENT_BYTES.toLong()) {
+                    ImageAttachment(rawExt, ByteArray(0), payload.file.absolutePath, payload.length, payload.headerBytes)
+                } else null
+                else -> null
+            }
         }
 
         val aud = (fields[LxmfConstants.FIELD_AUDIO] as? List<*>)?.let { pair ->
             val mode = (pair.getOrNull(0) as? Number)?.toInt() ?: AUDIO_MODE_OPUS
-            val bytes = pair.getOrNull(1) as? ByteArray ?: return@let null
-            if (bytes.size in 1..MAX_ATTACHMENT_BYTES) AudioAttachment(mode, bytes) else null
+            when (val payload = pair.getOrNull(1)) {
+                is ByteArray -> if (payload.size in 1..MAX_ATTACHMENT_BYTES) AudioAttachment(mode, payload) else null
+                is StreamedBinary -> if (payload.length in 1L..MAX_ATTACHMENT_BYTES.toLong()) {
+                    AudioAttachment(mode, ByteArray(0), payload.file.absolutePath, payload.length, payload.headerBytes)
+                } else null
+                else -> null
+            }
         }
 
         val rawFileList = fields[LxmfConstants.FIELD_FILE_ATTACHMENTS] as? List<*>
         val entryList: List<*> = if (rawFileList != null &&
             rawFileList.size == 2 &&
             (rawFileList[0] is String || rawFileList[0] is ByteArray) &&
-            rawFileList[1] is ByteArray
+            (rawFileList[1] is ByteArray || rawFileList[1] is StreamedBinary)
         ) {
             listOf(rawFileList)
         } else {
@@ -158,8 +189,13 @@ object LxmfAttachmentsCodec {
         val fileList = entryList.mapNotNull { entry ->
             val pair = entry as? List<*> ?: return@mapNotNull null
             val name = sanitizeFileName(decodeText(pair.getOrNull(0)))
-            val bytes = pair.getOrNull(1) as? ByteArray ?: return@mapNotNull null
-            if (bytes.size in 1..MAX_FILE_ATTACHMENT_BYTES) FileAttachment(name, bytes) else null
+            when (val payload = pair.getOrNull(1)) {
+                is ByteArray -> if (payload.size in 1..MAX_FILE_ATTACHMENT_BYTES) FileAttachment(name, payload) else null
+                is StreamedBinary -> if (payload.length in 1L..MAX_FILE_ATTACHMENT_BYTES.toLong()) {
+                    FileAttachment(name, ByteArray(0), payload.file.absolutePath, payload.length, payload.headerBytes)
+                } else null
+                else -> null
+            }
         }
 
         return DecodedAttachments(image = img, audio = aud, files = fileList)

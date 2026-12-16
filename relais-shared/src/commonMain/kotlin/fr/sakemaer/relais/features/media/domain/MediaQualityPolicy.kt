@@ -74,9 +74,9 @@ data class EffectiveMediaProfile(
 object MediaQualityPolicy {
     const val SETTING_KEY = "media_quality_mode"
     const val LORA_MAX_FILE_BYTES = 64L * 1024L
-    const val STANDARD_MAX_FILE_BYTES = 100L * 1024L * 1024L
-    const val HIGH_VIDEO_MAX_BYTES = 100L * 1024L * 1024L
-    const val COMPACT_VIDEO_MAX_BYTES = 64L * 1024L * 1024L
+    const val STANDARD_MAX_FILE_BYTES = 1_073_741_824L
+    const val HIGH_VIDEO_MAX_BYTES = 1_073_741_824L
+    const val COMPACT_VIDEO_MAX_BYTES = 256L * 1024L * 1024L
     const val FAST_LINK_RTT_MS_MAX = 500L
     const val HIGH_LATENCY_RTT_MS_THRESHOLD = 800L
     const val SLOW_LINK_MTU_THRESHOLD = 500
@@ -180,7 +180,7 @@ object MediaQualityPolicy {
             requestedMode, MediaQualityMode.HIGH_ORIGINAL, tier,
             imageMaxDimPx = 4096, imageJpegQuality = 92, videoEnabled = true,
             videoMaxHeight = 2160, videoBitrateBps = 10_000_000,
-            videoFastPathMaxBytes = 64L * 1024L * 1024L, videoMaxBytes = HIGH_VIDEO_MAX_BYTES,
+            videoFastPathMaxBytes = 256L * 1024L * 1024L, videoMaxBytes = HIGH_VIDEO_MAX_BYTES,
             maxFileBytes = STANDARD_MAX_FILE_BYTES, fallbackReason = fallbackReason,
             resolutionReason = reason, observedRoute = route, observedMtu = mtu, observedRttMs = rttMs,
         )
@@ -188,7 +188,7 @@ object MediaQualityPolicy {
             requestedMode, MediaQualityMode.AUTO, tier,
             imageMaxDimPx = 2560, imageJpegQuality = 90, videoEnabled = true,
             videoMaxHeight = 1080, videoBitrateBps = 6_000_000,
-            videoFastPathMaxBytes = 48L * 1024L * 1024L, videoMaxBytes = HIGH_VIDEO_MAX_BYTES,
+            videoFastPathMaxBytes = 64L * 1024L * 1024L, videoMaxBytes = HIGH_VIDEO_MAX_BYTES,
             maxFileBytes = STANDARD_MAX_FILE_BYTES, fallbackReason = fallbackReason,
             resolutionReason = reason, observedRoute = route, observedMtu = mtu, observedRttMs = rttMs,
         )
@@ -196,7 +196,7 @@ object MediaQualityPolicy {
             requestedMode, MediaQualityMode.COMPACT_720P, tier,
             imageMaxDimPx = 1600, imageJpegQuality = 82, videoEnabled = true,
             videoMaxHeight = 720, videoBitrateBps = 2_500_000,
-            videoFastPathMaxBytes = 12L * 1024L * 1024L, videoMaxBytes = COMPACT_VIDEO_MAX_BYTES,
+            videoFastPathMaxBytes = 16L * 1024L * 1024L, videoMaxBytes = COMPACT_VIDEO_MAX_BYTES,
             maxFileBytes = STANDARD_MAX_FILE_BYTES, fallbackReason = fallbackReason,
             resolutionReason = reason, observedRoute = route, observedMtu = mtu, observedRttMs = rttMs,
         )

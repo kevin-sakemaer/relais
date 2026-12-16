@@ -21,7 +21,10 @@ internal object DesktopMediaSendHelper {
 
     data class PreparedDesktopAttachment(
         val kind: SharedMessageKind,
-        val bytes: ByteArray,
+        val bytes: ByteArray? = null,
+        val sourceFile: File? = null,
+        val isTempFile: Boolean = false,
+        val sizeBytes: Long = bytes?.size?.toLong() ?: sourceFile?.length() ?: 0L,
         val fileName: String,
         val mimeType: String,
     )
@@ -87,43 +90,56 @@ internal object DesktopMediaSendHelper {
             }
             return PrepareOutcome.Blocked(msg)
         }
+        val spaceDir = if (tempDir.exists()) tempDir else tempDir.parentFile ?: File(".")
         if (isVid) {
+            if (spaceDir.usableSpace < fileSize + 64L * 1024L * 1024L) {
+                return PrepareOutcome.Blocked("Insufficient free disk space")
+            }
             val tx = DesktopVideoTranscoder.transcodeIfNeeded(file, profile, tempDir)
                 ?: return PrepareOutcome.Blocked("Video exceeds max allowed size (${profile.videoMaxBytes / (1024L * 1024L)} MiB)")
-            return try {
-                val bytes = runCatching { tx.file.readBytes() }.getOrNull() ?: return null
-                val outName = if (tx.isTempFile) file.name.substringBeforeLast('.') + ".mp4" else file.name
-                PrepareOutcome.Ready(
-                    PreparedDesktopAttachment(
-                        kind = SharedMessageKind.VIDEO,
-                        bytes = bytes,
-                        fileName = outName,
-                        mimeType = LxmfAttachmentsCodec.guessMimeForFileName(outName),
-                    ),
-                )
-            } finally {
+            val outName = if (tx.isTempFile) file.name.substringBeforeLast('.') + ".mp4" else file.name
+            val outLen = tx.file.length()
+            if (spaceDir.usableSpace < outLen + 64L * 1024L * 1024L) {
                 if (tx.isTempFile) runCatching { tx.file.delete() }
+                return PrepareOutcome.Blocked("Insufficient free disk space")
             }
+            return PrepareOutcome.Ready(
+                PreparedDesktopAttachment(
+                    kind = SharedMessageKind.VIDEO,
+                    sourceFile = tx.file,
+                    isTempFile = tx.isTempFile,
+                    sizeBytes = outLen,
+                    fileName = outName,
+                    mimeType = LxmfAttachmentsCodec.guessMimeForFileName(outName),
+                ),
+            )
         }
-        val raw = runCatching { file.readBytes() }.getOrNull() ?: return null
         if (isImg) {
+            if (fileSize > 64L * 1024L * 1024L) {
+                return PrepareOutcome.Blocked("Image exceeds maximum allowed source size")
+            }
+            val raw = runCatching { file.readBytes() }.getOrNull() ?: return null
             val (bytes, name) = media.prepareImageBytes(raw, file.name, profile.imageMaxDimPx, profile.imageJpegQuality)
             return PrepareOutcome.Ready(
                 PreparedDesktopAttachment(
                     kind = SharedMessageKind.IMAGE,
                     bytes = bytes,
+                    sizeBytes = bytes.size.toLong(),
                     fileName = name,
                     mimeType = LxmfAttachmentsCodec.guessMimeForFileName(name),
                 ),
             )
         }
-        if (raw.size.toLong() > profile.maxFileBytes) {
-            return PrepareOutcome.Blocked("File exceeds maximum allowed size")
+        if (fileSize <= 0L || !file.isFile) return null
+        if (spaceDir.usableSpace < fileSize + 64L * 1024L * 1024L) {
+            return PrepareOutcome.Blocked("Insufficient free disk space")
         }
         return PrepareOutcome.Ready(
             PreparedDesktopAttachment(
                 kind = SharedMessageKind.FILE,
-                bytes = raw,
+                sourceFile = file,
+                isTempFile = false,
+                sizeBytes = fileSize,
                 fileName = file.name,
                 mimeType = LxmfAttachmentsCodec.guessMimeForFileName(file.name),
             ),

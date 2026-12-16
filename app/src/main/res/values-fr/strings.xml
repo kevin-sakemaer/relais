@@ -354,7 +354,7 @@
     <string name="adv_nomad_cached">Cache hors-ligne</string>
     <string name="adv_nomad_loading">Chargement…</string>
     <string name="call_no_key_toast">Clé publique manquante pour ce contact. Scannez son QR ou attendez une annonce réseau.</string>
-    <string name="media_file_too_large">Le fichier dépasse la limite maximale (100 Mio)</string>
+    <string name="media_file_too_large">Le fichier dépasse la limite maximale (1 Gio)</string>
     <string name="backup_passphrase_hint">Au moins 4 caractères</string>
     <string name="backup_restore_title">Restaurer une sauvegarde chiffrée</string>
     <string name="media_save_failed">Impossible d\'enregistrer le fichier</string>
@@ -491,11 +491,11 @@
     <string name="settings_media_quality">Qualité des médias</string>
     <string name="settings_media_quality_sub">Mode actuel : %1$s</string>
     <string name="media_quality_auto">Automatique (Recommandé)</string>
-    <string name="media_quality_auto_sub">4K en Wi-Fi local ou TCP rapide (1–2 sauts), 1080p par défaut (BLE / 3+ sauts), 720p si forte latence, repli LoRa auto (max 100 Mio)</string>
+    <string name="media_quality_auto_sub">4K en Wi-Fi local ou TCP rapide (1–2 sauts), 1080p par défaut (BLE / 3+ sauts), 720p si forte latence, repli LoRa auto (jusqu’à 1 Gio)</string>
     <string name="media_quality_high">Haute qualité / Original</string>
-    <string name="media_quality_high_sub">Toujours jusqu’en 4K : photos 4096 px, vidéos 4K et fichiers jusqu’à 100 Mio (désactive les interfaces LoRa)</string>
+    <string name="media_quality_high_sub">Toujours jusqu’en 4K : photos 4096 px, vidéos 4K et fichiers jusqu’à 1 Gio (désactive les interfaces LoRa)</string>
     <string name="media_quality_compact">Compact (720p)</string>
-    <string name="media_quality_compact_sub">Réduit les photos en 1600 px et les vidéos en 720p (vidéo max 64 Mio, fichiers max 100 Mio)</string>
+    <string name="media_quality_compact_sub">Réduit les photos en 1600 px et les vidéos en 720p (vidéo max 256 Mio, fichiers max 1 Gio)</string>
     <string name="media_quality_low_lora">Bas débit / LoRa</string>
     <string name="media_quality_low_lora_sub">Vidéo désactivée, photos compactes (640 px), fichiers max 64 Kio ; texte, position, vocaux et fiches contact actifs</string>
     <string name="lora_blocked_by_high_quality_title">LoRa désactivé en Haute qualité</string>

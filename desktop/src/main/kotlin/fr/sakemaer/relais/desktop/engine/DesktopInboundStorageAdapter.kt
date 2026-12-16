@@ -18,6 +18,8 @@ import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.sanitizeLocalFileName
+import java.io.File
+import java.io.FileInputStream
 import java.util.concurrent.ConcurrentHashMap
 
 class DesktopInboundStorageAdapter(
@@ -135,7 +137,19 @@ class DesktopInboundStorageAdapter(
 
     override fun storeInboundMessage(msg: InboundMessageToPersist) {
         val att = msg.attachment
-        val attPath = if (att != null && att.bytes.isNotEmpty()) vault.saveAttachmentBytes(att.bytes) else ""
+        val attPath = when {
+            msg.maskMediaForRequest || att == null -> ""
+            att.spooledFilePath != null -> {
+                val spoolFile = File(att.spooledFilePath)
+                try {
+                    if (spoolFile.isFile) FileInputStream(spoolFile).use { vault.saveAttachmentStream(it) } else ""
+                } finally {
+                    runCatching { spoolFile.delete() }
+                }
+            }
+            att.bytes.isNotEmpty() -> vault.saveAttachmentBytes(att.bytes)
+            else -> ""
+        }
         val kind = runCatching { SharedMessageKind.valueOf(msg.kind) }.getOrDefault(SharedMessageKind.TEXT)
         messagesDao.upsertMessage(
             SharedMessage(
@@ -150,7 +164,7 @@ class DesktopInboundStorageAdapter(
                 attachmentPath = attPath,
                 attachmentMime = att?.mimeType.orEmpty(),
                 attachmentName = att?.fileName?.let { sanitizeLocalFileName(it) }.orEmpty(),
-                attachmentSizeBytes = att?.bytes?.size?.toLong() ?: 0L,
+                attachmentSizeBytes = att?.byteSize ?: 0L,
                 mediaDurationMs = att?.durationMs ?: 0L,
                 metadataJson = msg.metadataJson,
                 replyToHash = if (msg.replyToHash.isNotBlank()) messagesDao.resolveLocalMessageHash(msg.replyToHash) else "",

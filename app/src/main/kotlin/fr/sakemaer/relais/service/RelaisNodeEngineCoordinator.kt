@@ -7,6 +7,7 @@ import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
+import fr.sakemaer.relais.reticulum.lxmf.LxmfStreamingCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
@@ -112,6 +113,7 @@ class RelaisNodeEngineCoordinator(
         propagationSelector.attachPeerRouteTracking(t)
         val router = LxmfRouter(t, id, row.displayName).apply {
             onLog = { msg -> Log.i("RelaisLxmf", msg) }
+            RelaisStreamingOutboundHelper.configureRouter(this, appContext, contactsDao)
             propagationSelector.configure(this, t, nScope)
             backupPropagationNodesProvider = { propagationSelector.resolveBackupNodes(this, t) }
         }
@@ -154,24 +156,22 @@ class RelaisNodeEngineCoordinator(
         inboundJob?.cancel()
         inboundJob = nScope.launch {
             router.inboundMessages.collect { msg ->
-                runCatching {
-                    if (LxmfTelemetryCodec.isTelemeterRequest(msg.fields)) {
-                        liveLocationCoordinator.sendImmediateFixIfSharing(msg.sourceHex.lowercase())
-                    }
-                    val hasTelField = msg.fields.containsKey(LxmfConstants.FIELD_TELEMETRY) ||
-                        msg.fields.containsKey(LxmfConstants.FIELD_TELEMETRY_STREAM)
-                    if (hasTelField) {
-                        val decoded = LxmfTelemetryCodec.decodeTelemetryFromFields(msg.fields)
-                        Log.i(TAG, "Inbound LXMF telemetry from ${msg.sourceHex.take(8)} decoded=${decoded.size}")
-                    }
-                    processInboundLxmf.execute(msg)?.let { notif ->
-                        RelaisRuntimeState.recordInboundMessagePulse()
-                        val muted = prefsDao.isMuted(notif.conversationId)
-                        if (NotificationVisibilityPolicy.shouldShowMessageNotification(foregroundTracker.isAppInForeground, muted, foregroundTracker.visibleConversationId, notif.conversationId)) {
-                            notificationPresenter.postMessageNotification(notif.title, notif.conversationId, notif.preview)
+                try {
+                    runCatching {
+                        if (LxmfTelemetryCodec.isTelemeterRequest(msg.fields)) liveLocationCoordinator.sendImmediateFixIfSharing(msg.sourceHex.lowercase())
+                        if (msg.fields.containsKey(LxmfConstants.FIELD_TELEMETRY) || msg.fields.containsKey(LxmfConstants.FIELD_TELEMETRY_STREAM)) {
+                            val decoded = LxmfTelemetryCodec.decodeTelemetryFromFields(msg.fields)
+                            Log.i(TAG, "Inbound LXMF telemetry from ${msg.sourceHex.take(8)} decoded=${decoded.size}")
                         }
-                    }
-                }.onFailure { Log.e(TAG, "Inbound LXMF error", it) }
+                        processInboundLxmf.execute(msg)?.let { notif ->
+                            RelaisRuntimeState.recordInboundMessagePulse()
+                            val muted = prefsDao.isMuted(notif.conversationId)
+                            if (NotificationVisibilityPolicy.shouldShowMessageNotification(foregroundTracker.isAppInForeground, muted, foregroundTracker.visibleConversationId, notif.conversationId)) {
+                                notificationPresenter.postMessageNotification(notif.title, notif.conversationId, notif.preview)
+                            }
+                        }
+                    }.onFailure { Log.e(TAG, "Inbound LXMF error", it) }
+                } finally { LxmfStreamingCodec.cleanupSpooledFiles(msg.fields) }
             }
         }
 

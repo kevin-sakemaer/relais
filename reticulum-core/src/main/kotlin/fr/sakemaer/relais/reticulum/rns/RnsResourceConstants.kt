@@ -35,7 +35,7 @@ object RnsResourceConstants {
     }
 
     const val MAX_SEGMENT_BYTES = 1 * 1024 * 1024 - 1
-    const val MAX_SPLIT_TOTAL_BYTES = 128 * 1024 * 1024
+    const val MAX_SPLIT_TOTAL_BYTES = 1_073_741_824 + 32 * 1024 * 1024
 
     const val HASHMAP_IS_NOT_EXHAUSTED = 0x00
     const val HASHMAP_IS_EXHAUSTED = 0xFF

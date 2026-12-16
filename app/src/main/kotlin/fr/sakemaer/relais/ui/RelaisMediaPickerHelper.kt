@@ -72,18 +72,32 @@ object RelaisMediaPickerHelper {
             toastOnMain(context, R.string.attach_video_blocked_toast)
             return false
         }
-        val prep = if (isVideo) {
-            VideoTranscoder.transcodeToCompactMp4(context, uri, profile)
-        } else {
-            RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality)
-        } ?: return false
-
-        val ext = prep.fileName.substringAfterLast('.', if (isVideo) "mp4" else "jpg")
+        if (isVideo) {
+            val prep = VideoTranscoder.transcodeToCompactMp4File(context, uri, profile) ?: return false
+            val storedPath = try {
+                java.io.FileInputStream(prep.file).use { db.vault.attachments.storeStream("mp4", it) }
+            } finally {
+                prep.file.delete()
+            } ?: return false
+            outboundGateway.sendMediaMessage(
+                conversationId = conversationId,
+                isGroup = isGroup,
+                kind = MessageKind.VIDEO,
+                attachmentPath = storedPath,
+                attachmentMime = prep.mimeType,
+                attachmentName = prep.fileName,
+                attachmentSizeBytes = prep.sizeBytes,
+                mediaDurationMs = prep.durationMs,
+            )
+            return true
+        }
+        val prep = RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality) ?: return false
+        val ext = prep.fileName.substringAfterLast('.', "jpg")
         val storedPath = db.vault.attachments.storeBytes(ext, prep.bytes) ?: return false
         outboundGateway.sendMediaMessage(
             conversationId = conversationId,
             isGroup = isGroup,
-            kind = if (isVideo) MessageKind.VIDEO else MessageKind.IMAGE,
+            kind = MessageKind.IMAGE,
             attachmentPath = storedPath,
             attachmentMime = prep.mimeType,
             attachmentName = prep.fileName,
@@ -110,66 +124,49 @@ object RelaisMediaPickerHelper {
             return false
         }
         val isLikelyImage = mimeHint.startsWith("image/") || LxmfAttachmentsCodec.isImageFileName(nameHint)
-        val rawCap = if (isLikelyImage) RelaisMediaHelper.MAX_ARBITRARY_FILE_BYTES.toLong() else profile.maxFileBytes
-        val prep = RelaisMediaHelper.prepareArbitraryFile(context, uri, rawCap) ?: run {
+        if (isLikelyImage) {
+            val declared = RelaisMediaHelper.readFileSize(context, uri)
+            if (declared == null || declared <= 64L * 1024L * 1024L) {
+                val imgPrep = RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality)
+                if (imgPrep != null) {
+                    val ext = imgPrep.fileName.substringAfterLast('.', "jpg").lowercase()
+                    val stored = db.vault.attachments.storeBytes(ext, imgPrep.bytes) ?: return false
+                    outboundGateway.sendMediaMessage(
+                        conversationId, isGroup, MessageKind.IMAGE, stored, imgPrep.mimeType, imgPrep.fileName, imgPrep.bytes.size.toLong(), 0L,
+                    )
+                    return true
+                }
+            }
+        }
+        val streamed = RelaisMediaHelper.prepareFileStreamToVault(context, uri, db.vault, profile.maxFileBytes) ?: run {
             toastOnMain(
                 context,
                 if (profile.isLoraConstrained) R.string.attach_file_too_large_lora_toast else R.string.media_file_too_large,
             )
             return false
         }
-        val mimeLower = prep.mimeType.trim().lowercase()
-        val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(prep.bytes)
-        val isImage = mimeLower.startsWith("image/") ||
-            LxmfAttachmentsCodec.isImageFileName(prep.fileName) ||
-            sniffExt != null
-        val isVideo = !isImage && (mimeLower.startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(prep.fileName))
+        val sniffExt = MessageAttachmentPolicy.sniffImageFormatExt(streamed.headerSniff)
+        val isImage = sniffExt != null && streamed.sizeBytes <= 64L * 1024L * 1024L
+        val isVideo = !isImage && (streamed.mimeType.lowercase().startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(streamed.fileName))
         if (isVideo && !profile.videoEnabled) {
+            db.vault.attachments.deleteFile(streamed.vaultPath)
             toastOnMain(context, R.string.attach_video_blocked_toast)
             return false
         }
-        val finalPrep = if (isImage) {
-            RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality) ?: prep
-        } else {
-            if (prep.bytes.size.toLong() > profile.maxFileBytes) {
-                toastOnMain(
-                    context,
-                    if (profile.isLoraConstrained) R.string.attach_file_too_large_lora_toast else R.string.media_file_too_large,
-                )
-                return false
-            }
-            prep
-        }
-        val fallbackExt = when {
-            isImage -> sniffExt ?: "jpg"
-            isVideo -> "mp4"
-            else -> "bin"
-        }
-        val ext = finalPrep.fileName.substringAfterLast('.', fallbackExt).lowercase()
-        val storedPath = db.vault.attachments.storeBytes(ext, finalPrep.bytes) ?: return false
         val kind = when {
             isImage -> MessageKind.IMAGE
             isVideo -> MessageKind.VIDEO
             else -> MessageKind.FILE
         }
-        val durationMs = if (isVideo) {
-            val tmp = java.io.File.createTempFile("relais_pick_vid_", ".$ext", context.cacheDir)
-            try {
-                tmp.writeBytes(finalPrep.bytes)
-                RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
-            } finally {
-                tmp.delete()
-            }
-        } else 0L
         outboundGateway.sendMediaMessage(
             conversationId = conversationId,
             isGroup = isGroup,
             kind = kind,
-            attachmentPath = storedPath,
-            attachmentMime = finalPrep.mimeType,
-            attachmentName = finalPrep.fileName,
-            attachmentSizeBytes = finalPrep.bytes.size.toLong(),
-            mediaDurationMs = durationMs,
+            attachmentPath = streamed.vaultPath,
+            attachmentMime = streamed.mimeType,
+            attachmentName = streamed.fileName,
+            attachmentSizeBytes = streamed.sizeBytes,
+            mediaDurationMs = streamed.durationMs,
         )
         return true
     }

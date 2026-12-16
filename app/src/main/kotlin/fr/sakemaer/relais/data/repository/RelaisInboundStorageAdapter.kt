@@ -183,23 +183,40 @@ class RelaisInboundStorageAdapter(
         var durMs = 0L
         val attachment = msg.attachment
         if (!msg.maskMediaForRequest && attachment != null) {
-            attPath = db.vault.attachments.storeBytes(attachment.extension, attachment.bytes).orEmpty()
-            attMime = attachment.mimeType
-            attName = attachment.fileName
-            attSize = attachment.bytes.size.toLong()
-            durMs = attachment.durationMs
-            if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(attachment.bytes)) {
-                durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, attachment.bytes)
-            } else if (durMs <= 0L && msg.kind == "VIDEO" && attPath.isNotBlank()) {
-                val tmp = java.io.File.createTempFile("relais_in_vid_", ".${attachment.extension.ifBlank { "mp4" }}")
+            val spooledPath = attachment.spooledFilePath
+            if (spooledPath != null) {
+                val spoolFile = java.io.File(spooledPath)
                 try {
-                    if (db.vault.attachments.exportDecryptedToTempFile(attPath, tmp)) {
-                        durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
+                    if (spoolFile.isFile) {
+                        if (msg.kind == "VIDEO") {
+                            durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(spoolFile).first
+                        }
+                        attPath = java.io.FileInputStream(spoolFile).use { db.vault.attachments.storeStream(attachment.extension, it) }.orEmpty()
+                        attSize = attachment.byteSize
                     }
                 } finally {
-                    tmp.delete()
+                    runCatching { spoolFile.delete() }
+                }
+            } else {
+                attPath = db.vault.attachments.storeBytes(attachment.extension, attachment.bytes).orEmpty()
+                attSize = attachment.bytes.size.toLong()
+                durMs = attachment.durationMs
+                if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(attachment.bytes)) {
+                    durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, attachment.bytes)
+                } else if (durMs <= 0L && msg.kind == "VIDEO" && attPath.isNotBlank()) {
+                    val tmp = java.io.File.createTempFile("relais_in_vid_", ".${attachment.extension.ifBlank { "mp4" }}")
+                    try {
+                        if (db.vault.attachments.exportDecryptedToTempFile(attPath, tmp)) {
+                            durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
+                        }
+                    } finally {
+                        tmp.delete()
+                    }
                 }
             }
+            attMime = attachment.mimeType
+            attName = attachment.fileName
+            if (durMs <= 0L) durMs = attachment.durationMs
         }
         messagesDao.upsertMessage(
             MessageRow(

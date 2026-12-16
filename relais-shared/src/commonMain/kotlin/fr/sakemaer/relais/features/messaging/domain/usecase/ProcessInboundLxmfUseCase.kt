@@ -102,13 +102,11 @@ class ProcessInboundLxmfUseCase(
         }
 
         val senderName = knownName?.takeIf { it.isNotBlank() } ?: srcHex.take(8)
-        if (decision == InboundMessageDecision.CREATE_REQUEST_INBOX) {
-            storage.createPendingRequestContact(srcHex, senderName)
-        }
-        if (effectiveCaps != 0) {
+        if (effectiveCaps != 0 && decision == InboundMessageDecision.ACCEPT_INBOX) {
             storage.markPeerCapabilities(srcHex, effectiveCaps)
         }
         val maskMedia = decision != InboundMessageDecision.ACCEPT_INBOX
+        val createPendingRequest = decision == InboundMessageDecision.CREATE_REQUEST_INBOX
 
         return processConversationPayload(
             msg = msg,
@@ -120,6 +118,7 @@ class ProcessInboundLxmfUseCase(
             tsMs = tsMs,
             msgId = msgId,
             maskMedia = maskMedia,
+            createPendingRequest = createPendingRequest,
         )
     }
 
@@ -199,10 +198,11 @@ class ProcessInboundLxmfUseCase(
         tsMs: Long,
         msgId: String,
         maskMedia: Boolean,
+        createPendingRequest: Boolean = false,
     ): InboundNotificationEvent? {
         val decodedReaction = LxmfInteractionCodec.decodeReaction(msg.fields)
         val decodedReply = LxmfInteractionCodec.decodeReply(msg.fields)
-        val decodedAtt = LxmfAttachmentsCodec.decodeFields(msg.fields)
+        val decodedAtt = if (maskMedia) LxmfAttachmentsCodec.DecodedAttachments() else LxmfAttachmentsCodec.decodeFields(msg.fields)
         val decodedCard = LxmfContactCardCodec.decode(msg.fields, msg.content)
         val ownTelemetry = LxmfTelemetryCodec.decodeFullTelemetryFromFields(msg.fields)
             .filter { it.peerHash == null || it.peerHash!!.contentEquals(msg.sourceHash) }
@@ -230,6 +230,7 @@ class ProcessInboundLxmfUseCase(
             decodedCard.publicKeyHex?.let { storage.rememberContactPublicKeyIfVerified(decodedCard.destHashHex, it) }
             val meta = """{"dest":"${decodedCard.destHashHex}","name":"${InboundTelemetrySerializer.escapeJson(decodedCard.displayName)}","pk":"${decodedCard.publicKeyHex.orEmpty()}","note":"${InboundTelemetrySerializer.escapeJson(decodedCard.introNote)}"}"""
             val bodyText = decodedCard.introNote.ifBlank { decodedCard.displayName }
+            if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
             storage.clearInboundTyping(conversationId, senderDestHash)
             val storedNew = storage.storeInboundMessageIfNew(
                 InboundMessageToPersist(
@@ -277,6 +278,7 @@ class ProcessInboundLxmfUseCase(
                 if (primary.location != null) {
                     val primaryFixTsMs = InboundTelemetrySerializer.resolveFixTsMs(primary, tsMs)
                     val primaryMeta = InboundTelemetrySerializer.buildMetaJson(primary, isLive = isLegacyLiveLiteral)
+                    if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
                     storage.clearInboundTyping(conversationId, senderDestHash)
                     val storedNew = storage.storeInboundMessageIfNew(
                         InboundMessageToPersist(
@@ -301,7 +303,7 @@ class ProcessInboundLxmfUseCase(
             }
         }
 
-        val attData: InboundAttachmentData? = if (!maskMedia) InboundAttachmentClassifier.buildAttachmentData(decodedAtt) else null
+        val attData: InboundAttachmentData? = InboundAttachmentClassifier.buildAttachmentData(decodedAtt)
         val kind = when (attData?.kind) {
             "IMAGE" -> "IMAGE"
             "VIDEO" -> "VIDEO"
@@ -309,11 +311,10 @@ class ProcessInboundLxmfUseCase(
             "FILE" -> "FILE"
             else -> "TEXT"
         }
-        val effectiveBody = msg.content.trim().ifBlank {
-            if (maskMedia && hasAttachments) "[Media]" else ""
-        }
+        val effectiveBody = msg.content.trim()
         if (effectiveBody.isBlank() && attData == null) return null
 
+        if (createPendingRequest) storage.createPendingRequestContact(senderDestHash, senderName)
         storage.clearInboundTyping(conversationId, senderDestHash)
         val storedNew = storage.storeInboundMessageIfNew(
             InboundMessageToPersist(

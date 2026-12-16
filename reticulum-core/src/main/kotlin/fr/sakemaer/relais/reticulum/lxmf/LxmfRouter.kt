@@ -7,7 +7,6 @@ import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import fr.sakemaer.relais.reticulum.rns.RnsPacket
-import fr.sakemaer.relais.reticulum.rns.RnsResourceReceiver
 import fr.sakemaer.relais.reticulum.rns.RnsResourceSender
 import fr.sakemaer.relais.reticulum.rns.RnsStamps
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -57,6 +57,8 @@ class LxmfRouter(
     @Volatile var onPropagationDeliveryResult: ((destHash: ByteArray, success: Boolean) -> Unit)? = null
     @Volatile var isKnownTransientId: ((String) -> Boolean)? = null
     @Volatile var onTransientIdDelivered: ((String) -> Unit)? = null
+    @Volatile var spoolDir: File? = null
+    @Volatile var allowAttachmentsFromSender: ((sourceHashHex: String) -> Boolean)? = null
     @Volatile private var lastLocalPathReplyMs: Long = 0L
     private val lastPeerActivityMs = ConcurrentHashMap<String, Long>()
     private val deliveredLock = Any()
@@ -281,17 +283,7 @@ class LxmfRouter(
         }
 
         // 3. Propagated fallback via configured Propagation Node (+ up to 2 backup nodes)
-        val candidatePnDests = ArrayList<ByteArray>(3)
-        propagationNodeDestHash
-            ?.takeIf { it.size == RnsConstants.TRUNCATED_HASH_BYTES }
-            ?.let { candidatePnDests.add(it) }
-        for (backup in backupPropagationNodesProvider?.invoke().orEmpty()) {
-            if (backup.size != RnsConstants.TRUNCATED_HASH_BYTES) continue
-            if (candidatePnDests.none { it.contentEquals(backup) }) {
-                candidatePnDests.add(backup)
-                if (candidatePnDests.size >= 3) break
-            }
-        }
+        val candidatePnDests = candidatePropagationNodes()
         if (allowPropagatedFallback && candidatePnDests.isNotEmpty() && recipientId != null) {
             val delivered = LxmfPropagationSender.deliverPropagated(
                 transport = transport,
@@ -311,6 +303,23 @@ class LxmfRouter(
         }
 
         return SendResult(msgHashHex, DeliveryOutcome.FAILED_NO_PATH)
+    }
+
+    suspend fun sendStreamedMessage(
+        destinationHash16: ByteArray, title: String = "", content: String = "", fields: Map<Int, Any?> = emptyMap(),
+        recipientIdentityHint: RnsIdentity? = null, preferDirectLink: Boolean = true, allowPropagatedFallback: Boolean = false,
+        onMessageHashComputed: ((String) -> Unit)? = null, directLinkTimeoutMs: Long = 10_000L, onProgress: ((Float) -> Unit)? = null,
+    ): SendResult = LxmfStreamingTransferHelper.sendStreamedMessage(
+        transport, identity, deliveryDestHash, destinationHash16, title, content, fields, recipientIdentityHint,
+        preferDirectLink, allowPropagatedFallback, onMessageHashComputed, directLinkTimeoutMs, onProgress,
+        spoolDir, lastPeerActivityMs, ::cachedPathDirectLinkTimeoutMs, ::refreshPathAfterInvalidate, ::candidatePropagationNodes, ::log, onPropagationDeliveryResult,
+    )
+
+    private fun candidatePropagationNodes(): List<ByteArray> = buildList {
+        propagationNodeDestHash?.takeIf { it.size == RnsConstants.TRUNCATED_HASH_BYTES }?.let(::add)
+        for (b in backupPropagationNodesProvider?.invoke().orEmpty()) {
+            if (b.size == RnsConstants.TRUNCATED_HASH_BYTES && none { it.contentEquals(b) } && size < 3) add(b)
+        }
     }
 
     suspend fun sendOpportunisticEphemeral(
@@ -365,17 +374,13 @@ class LxmfRouter(
 
     private suspend fun handleIncomingLink(requestPacket: RnsPacket, interfaceId: String) {
         RnsLink.acceptInbound(transport, requestPacket, identity, interfaceId) { link ->
-            val resourceReceiver = RnsResourceReceiver(link) { _, data ->
-                val msg = LxmfCodec.unpackDirect(data) { src -> transport.pathTable.recallIdentity(src) }
-                if (msg != null) deliverInboundIfNew(msg, "resource")
-                else log("RX resource unpackDirect returned null (${data.size}B)")
-            }.apply { onLog = { log(it) } }
+            val resourceReceiver = LxmfStreamingTransferHelper.createResourceReceiver(link, spoolDir, transport, allowAttachmentsFromSender, ::deliverInboundIfNew, ::log)
             val prevClosed = link.onClosed
             link.onClosed = { resourceReceiver.cancel(); prevClosed?.invoke() }
             link.onPacketWithRaw = { packet, plaintext ->
                 runCatching { link.provePacket(packet) }
-                LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }?.let {
-                    deliverInboundIfNew(it, "direct")
+                LxmfCodec.unpackDirect(plaintext) { src -> transport.pathTable.recallIdentity(src) }?.let { raw ->
+                    deliverInboundIfNew(LxmfStreamingTransferHelper.stripUntrustedAttachmentsIfNeeded(raw, allowAttachmentsFromSender), "direct")
                 }
             }
             link.onResourcePacket = { ctx, payload -> resourceReceiver.handlePacket(ctx, payload) }

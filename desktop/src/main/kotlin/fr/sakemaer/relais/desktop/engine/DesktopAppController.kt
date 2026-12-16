@@ -244,7 +244,7 @@ class DesktopAppController(
             )
             when (val res = DesktopMediaSendHelper.prepareFileToSend(file, profile, media, vault.dirs.exportCacheDir)) {
                 is DesktopMediaSendHelper.PrepareOutcome.Blocked -> showToast(res.errorToast)
-                is DesktopMediaSendHelper.PrepareOutcome.Ready -> engine.sendTextOrMedia(convId, isGroup, "", res.attachment.kind, res.attachment.bytes, res.attachment.fileName, res.attachment.mimeType)
+                is DesktopMediaSendHelper.PrepareOutcome.Ready -> engine.sendPreparedAttachment(convId, isGroup, res.attachment)
                 null -> Unit
             }
         }

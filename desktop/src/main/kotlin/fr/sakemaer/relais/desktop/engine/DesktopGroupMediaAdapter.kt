@@ -9,6 +9,7 @@ import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.media.domain.MediaQualityTier
 import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
+import fr.sakemaer.relais.reticulum.crypto.StreamedBinary
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
@@ -41,6 +42,7 @@ internal object DesktopGroupMediaAdapter {
         baseFields: LinkedHashMap<Int, Any?>,
         vault: DesktopVault,
         variantCache: MutableMap<MediaQualityTier, LinkedHashMap<Int, Any?>>,
+        tempFiles: MutableList<File> = ArrayList(),
     ): LinkedHashMap<Int, Any?> {
         if (msg.attachmentPath.isBlank()) return baseFields
         if (msg.kind != SharedMessageKind.IMAGE && msg.kind != SharedMessageKind.VIDEO) return baseFields
@@ -48,7 +50,7 @@ internal object DesktopGroupMediaAdapter {
 
         val adapted = when (msg.kind) {
             SharedMessageKind.IMAGE -> adaptImage(msg, targetProfile, baseFields, vault)
-            SharedMessageKind.VIDEO -> adaptVideo(msg, targetProfile, baseFields, vault)
+            SharedMessageKind.VIDEO -> adaptVideo(msg, targetProfile, baseFields, vault, tempFiles)
             else -> baseFields
         }
         variantCache[targetProfile.tier] = adapted
@@ -82,6 +84,7 @@ internal object DesktopGroupMediaAdapter {
         profile: EffectiveMediaProfile,
         baseFields: LinkedHashMap<Int, Any?>,
         vault: DesktopVault,
+        tempFiles: MutableList<File>,
     ): LinkedHashMap<Int, Any?> {
         if (profile.tier == MediaQualityTier.ULTRA_4K || !profile.videoEnabled) return baseFields
         val tmpSrc = File(vault.dirs.exportCacheDir, "grp_src_${UUID.randomUUID().toString().take(8)}.mp4")
@@ -89,16 +92,16 @@ internal object DesktopGroupMediaAdapter {
         return try {
             val origLen = tmpSrc.length()
             val tx = DesktopVideoTranscoder.transcodeIfNeeded(tmpSrc, profile, vault.dirs.exportCacheDir) ?: return baseFields
-            try {
-                if (tx.file.length() >= origLen) return baseFields
-                val bytes = tx.file.readBytes()
-                val outName = msg.attachmentName.substringBeforeLast('.').ifBlank { "video" } + ".mp4"
-                LinkedHashMap(baseFields).apply {
-                    remove(LxmfConstants.FIELD_FILE_ATTACHMENTS)
-                    putAll(LxmfAttachmentsCodec.encodeFields(files = listOf(LxmfAttachmentsCodec.FileAttachment(outName, bytes))))
-                }
-            } finally {
+            if (tx.file.length() >= origLen) {
                 if (tx.isTempFile) runCatching { tx.file.delete() }
+                return baseFields
+            }
+            if (!tx.isTempFile) return baseFields
+            tempFiles.add(tx.file)
+            val outName = msg.attachmentName.substringBeforeLast('.').ifBlank { "video" } + ".mp4"
+            LinkedHashMap(baseFields).apply {
+                remove(LxmfConstants.FIELD_FILE_ATTACHMENTS)
+                putAll(LxmfAttachmentsCodec.encodeStreamedFileField(outName, StreamedBinary(tx.file, tx.file.length())))
             }
         } finally {
             runCatching { tmpSrc.delete() }

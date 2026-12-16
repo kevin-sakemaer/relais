@@ -13,6 +13,8 @@ data class InboundAttachmentData(
     val mimeType: String,
     val bytes: ByteArray,
     val durationMs: Long = 0L,
+    val spooledFilePath: String? = null,
+    val byteSize: Long = bytes.size.toLong(),
 )
 
 data class InboundMessageToPersist(
