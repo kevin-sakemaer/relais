@@ -38,6 +38,8 @@ data class PreparedStreamedMedia(
     val sizeBytes: Long,
     val headerSniff: ByteArray,
     val durationMs: Long = 0L,
+    val width: Int = 0,
+    val height: Int = 0,
 )
 
 object RelaisMediaHelper {
@@ -154,38 +156,26 @@ object RelaisMediaHelper {
             storedPath?.let { path -> runCatching { vault.attachments.deleteFile(path) } }
             return null
         }
-        val durMs = if (mime.lowercase().startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(name)) {
-            runCatching {
-                val mmr = MediaMetadataRetriever()
-                try {
-                    mmr.setDataSource(context, uri)
-                    mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                } finally {
-                    runCatching { mmr.release() }
-                }
-            }.getOrDefault(0L)
-        } else 0L
-        return PreparedStreamedMedia(storedPath!!, name, mime, totalRead, sniff.toByteArray(), durMs)
+        val isVideo = mime.lowercase().startsWith("video/") || LxmfAttachmentsCodec.isVideoFileName(name)
+        val preview = if (isVideo) RelaisVideoPreviewExtractor.extractFromUri(context, uri) else null
+        if (preview?.thumbJpegBytes != null) {
+            vault.attachments.storeThumbnailBytes(storedPath!!, preview.thumbJpegBytes)
+        }
+        return PreparedStreamedMedia(
+            vaultPath = storedPath!!,
+            fileName = name,
+            mimeType = mime,
+            sizeBytes = totalRead,
+            headerSniff = sniff.toByteArray(),
+            durationMs = preview?.durationMs ?: 0L,
+            width = preview?.width ?: 0,
+            height = preview?.height ?: 0,
+        )
     }
 
     fun extractVideoDurationAndThumb(file: File): Pair<Long, ByteArray?> {
-        val mmr = MediaMetadataRetriever()
-        return try {
-            mmr.setDataSource(file.absolutePath)
-            val durMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            val frame = mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            val thumbBytes = frame?.let { bmp ->
-                val out = ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, 70, out)
-                bmp.recycle()
-                out.toByteArray()
-            }
-            durMs to thumbBytes
-        } catch (_: Exception) {
-            0L to null
-        } finally {
-            runCatching { mmr.release() }
-        }
+        val preview = RelaisVideoPreviewExtractor.extractFromFile(file)
+        return preview.durationMs to preview.thumbJpegBytes
     }
 
     fun resolveOpenMimeType(fileName: String, storedMime: String): String {

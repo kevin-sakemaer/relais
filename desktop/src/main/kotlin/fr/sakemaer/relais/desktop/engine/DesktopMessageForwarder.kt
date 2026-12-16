@@ -3,6 +3,7 @@ package fr.sakemaer.relais.desktop.engine
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
 import fr.sakemaer.relais.reticulum.rns.RnsTransport
@@ -37,6 +38,7 @@ internal object DesktopMessageForwarder {
         val meta = when (source.kind) {
             SharedMessageKind.LOCATION -> MessageForwardPolicy.sanitizeLocationMetadataForForward(source.metadataJson) ?: return 0
             SharedMessageKind.CONTACT_CARD -> MessageForwardPolicy.sanitizeContactCardMetadataForForward(source.metadataJson) ?: return 0
+            SharedMessageKind.VIDEO, SharedMessageKind.IMAGE -> MediaPreviewMetadata.sanitizeForForward(source.metadataJson)
             else -> ""
         }
         val uniqueTargets = targets

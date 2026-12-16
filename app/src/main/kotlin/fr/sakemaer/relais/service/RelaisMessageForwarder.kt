@@ -3,6 +3,7 @@ package fr.sakemaer.relais.service
 import fr.sakemaer.relais.data.db.MessageKind
 import fr.sakemaer.relais.data.db.MessagesAndQueueDao
 import fr.sakemaer.relais.data.db.RelaisDatabase
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 
 internal object RelaisMessageForwarder {
@@ -27,6 +28,7 @@ internal object RelaisMessageForwarder {
         val meta = when (source.messageKind) {
             MessageKind.LOCATION -> MessageForwardPolicy.sanitizeLocationMetadataForForward(source.metadataJson) ?: return 0
             MessageKind.CONTACT_CARD -> MessageForwardPolicy.sanitizeContactCardMetadataForForward(source.metadataJson) ?: return 0
+            MessageKind.VIDEO, MessageKind.IMAGE -> MediaPreviewMetadata.sanitizeForForward(source.metadataJson)
             else -> ""
         }
         val extHint = source.attachmentName.substringAfterLast('.', "bin").ifBlank { "bin" }

@@ -197,6 +197,7 @@ class RelaisInboundStorageAdapter(
         var attName = ""
         var attSize = 0L
         var durMs = 0L
+        var metaJson = msg.metadataJson
         val attachment = msg.attachment
         if (!msg.maskMediaForRequest && attachment != null) {
             val spooledPath = attachment.spooledFilePath
@@ -204,11 +205,20 @@ class RelaisInboundStorageAdapter(
                 val spoolFile = java.io.File(spooledPath)
                 try {
                     if (spoolFile.isFile) {
-                        if (msg.kind == "VIDEO") {
-                            durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(spoolFile).first
-                        }
+                        val preview = if (msg.kind == "VIDEO") {
+                            fr.sakemaer.relais.features.media.data.RelaisVideoPreviewExtractor.extractFromFile(spoolFile)
+                        } else null
                         attPath = java.io.FileInputStream(spoolFile).use { db.vault.attachments.storeStream(attachment.extension, it) }.orEmpty()
                         attSize = attachment.byteSize
+                        if (preview != null) {
+                            durMs = preview.durationMs
+                            if (attPath.isNotBlank() && preview.thumbJpegBytes != null) {
+                                db.vault.attachments.storeThumbnailBytes(attPath, preview.thumbJpegBytes)
+                            }
+                            if (metaJson.isBlank()) {
+                                metaJson = fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata.encode(preview.width, preview.height)
+                            }
+                        }
                     }
                 } finally {
                     runCatching { spoolFile.delete() }
@@ -219,11 +229,19 @@ class RelaisInboundStorageAdapter(
                 durMs = attachment.durationMs
                 if (durMs <= 0L && msg.kind == "AUDIO" && OggOpusContainer.isOggContainer(attachment.bytes)) {
                     durMs = OpusVoiceNoteCodec.estimateDurationMs(LxmfAttachmentsCodec.AUDIO_MODE_OPUS, attachment.bytes)
-                } else if (durMs <= 0L && msg.kind == "VIDEO" && attPath.isNotBlank()) {
+                } else if (msg.kind == "IMAGE" && metaJson.isBlank()) {
+                    val (w, h) = fr.sakemaer.relais.features.media.data.RelaisVideoPreviewExtractor.readImageDimensions(attachment.bytes)
+                    metaJson = fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata.encode(w, h)
+                } else if (msg.kind == "VIDEO" && attPath.isNotBlank()) {
                     val tmp = java.io.File.createTempFile("relais_in_vid_", ".${attachment.extension.ifBlank { "mp4" }}")
                     try {
                         if (db.vault.attachments.exportDecryptedToTempFile(attPath, tmp)) {
-                            durMs = fr.sakemaer.relais.features.media.data.RelaisMediaHelper.extractVideoDurationAndThumb(tmp).first
+                            val preview = fr.sakemaer.relais.features.media.data.RelaisVideoPreviewExtractor.extractFromFile(tmp)
+                            if (durMs <= 0L) durMs = preview.durationMs
+                            preview.thumbJpegBytes?.let { db.vault.attachments.storeThumbnailBytes(attPath, it) }
+                            if (metaJson.isBlank()) {
+                                metaJson = fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata.encode(preview.width, preview.height)
+                            }
                         }
                     } finally {
                         tmp.delete()
@@ -249,7 +267,7 @@ class RelaisInboundStorageAdapter(
                 attachmentName = attName,
                 attachmentSizeBytes = attSize,
                 mediaDurationMs = durMs,
-                metadataJson = msg.metadataJson,
+                metadataJson = metaJson,
                 replyToHash = if (msg.replyToHash.isNotBlank()) messagesDao.resolveLocalMessageHash(msg.replyToHash) else "",
                 replyQuote = msg.replyQuote,
                 timestampMs = msg.timestampMs,

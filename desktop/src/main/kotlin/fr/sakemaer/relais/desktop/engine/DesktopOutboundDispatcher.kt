@@ -5,6 +5,7 @@ import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.media.domain.MediaQualityTier
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
@@ -105,7 +106,11 @@ internal class DesktopOutboundDispatcher(
         } finally {
             if (att.isTempFile) runCatching { att.sourceFile?.delete() }
         }
-        sendVaultedMessage(router, transport, convId, isGroup, "", att.kind, vaultPath, att.fileName, att.mimeType, att.sizeBytes, 0L, null, onStateUpdated)
+        if (vaultPath.isNotBlank() && att.thumbJpegBytes != null) {
+            vault.saveThumbnailBytes(vaultPath, att.thumbJpegBytes)
+        }
+        val metaJson = MediaPreviewMetadata.encode(att.width, att.height)
+        sendVaultedMessage(router, transport, convId, isGroup, "", att.kind, vaultPath, att.fileName, att.mimeType, att.sizeBytes, att.durationMs, null, onStateUpdated, metaJson)
     }
 
     suspend fun sendTextOrMedia(
@@ -120,6 +125,7 @@ internal class DesktopOutboundDispatcher(
     private suspend fun sendVaultedMessage(
         router: LxmfRouter, transport: RnsTransport, convId: String, isGroup: Boolean, body: String, kind: SharedMessageKind,
         vaultPath: String, attName: String, attMime: String, attSizeBytes: Long, mediaDurationMs: Long, replyTo: SharedMessage?, onStateUpdated: (() -> Unit)?,
+        metadataJson: String = "",
     ) {
         val msgHash = RelaisCryptoPrimitives.sha256Hex("${router.deliveryDestHex}:$convId:${System.nanoTime()}".toByteArray())
         val isSelf = convId == SharedConstants.SELF_NOTE_ID
@@ -129,7 +135,7 @@ internal class DesktopOutboundDispatcher(
             messageHash = msgHash, conversationId = convId, isGroup = isGroup, senderDestHash = router.deliveryDestHex.lowercase(),
             outgoing = true, body = body, kind = kind, deliveryState = if (isSelf) SharedDeliveryState.DELIVERED else SharedDeliveryState.SENDING,
             attachmentPath = vaultPath, attachmentMime = attMime, attachmentName = attName, attachmentSizeBytes = attSizeBytes,
-            mediaDurationMs = mediaDurationMs, replyToHash = replyTo?.messageHash.orEmpty(), replyQuote = computedReplyQuote,
+            mediaDurationMs = mediaDurationMs, metadataJson = metadataJson, replyToHash = replyTo?.messageHash.orEmpty(), replyQuote = computedReplyQuote,
             timestampMs = now, deliveredAtMs = if (isSelf) now else 0L, peerReadAtMs = if (isSelf) now else 0L,
         )
         messagesDao.upsertMessage(localMsg)

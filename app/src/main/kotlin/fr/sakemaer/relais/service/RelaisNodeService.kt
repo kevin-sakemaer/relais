@@ -12,7 +12,10 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
+import fr.sakemaer.relais.data.db.RelaisDatabase
 import fr.sakemaer.relais.data.db.RelaisVault
+import fr.sakemaer.relais.features.media.data.RelaisVideoPreviewExtractor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -26,6 +29,7 @@ class RelaisNodeService : Service() {
     private val engineCoordinator: RelaisNodeEngineCoordinator by inject()
     private val notificationPresenter: RelaisNotificationPresenter by inject()
     private val identityDao: IdentityAndSettingsDao by inject()
+    private val db: RelaisDatabase by inject()
     private val vault: RelaisVault by inject()
 
     @Volatile
@@ -89,6 +93,9 @@ class RelaisNodeService : Service() {
             engineCoordinator.serviceScope.launch {
                 runCatching { vault.attachments.migrateLegacyAttachments() }
                 engineCoordinator.ensureStarted(this@RelaisNodeService)
+                engineCoordinator.serviceScope.launch(Dispatchers.IO) {
+                    runCatching { RelaisVideoPreviewExtractor.backfillMissingVideoPreviews(applicationContext, db) }
+                }
             }
         }
         return START_STICKY

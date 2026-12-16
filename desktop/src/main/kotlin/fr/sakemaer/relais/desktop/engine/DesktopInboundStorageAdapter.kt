@@ -3,7 +3,10 @@ package fr.sakemaer.relais.desktop.engine
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
+import fr.sakemaer.relais.desktop.platform.DesktopMediaPreviewExtractor
+import fr.sakemaer.relais.desktop.platform.DesktopOsPaths
 import fr.sakemaer.relais.desktop.platform.DesktopVault
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTypingState
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
@@ -144,20 +147,59 @@ class DesktopInboundStorageAdapter(
 
     override fun storeInboundMessage(msg: InboundMessageToPersist) {
         val att = msg.attachment
+        var durMs = att?.durationMs ?: 0L
+        var metaJson = msg.metadataJson
+        val kind = runCatching { SharedMessageKind.valueOf(msg.kind) }.getOrDefault(SharedMessageKind.TEXT)
         val attPath = when {
             msg.maskMediaForRequest || att == null -> ""
             att.spooledFilePath != null -> {
                 val spoolFile = File(att.spooledFilePath)
                 try {
-                    if (spoolFile.isFile) FileInputStream(spoolFile).use { vault.saveAttachmentStream(it) } else ""
+                    if (spoolFile.isFile) {
+                        val preview = if (kind == SharedMessageKind.VIDEO) {
+                            DesktopMediaPreviewExtractor.extractVideoPreview(spoolFile, vault.dirs.exportCacheDir)
+                        } else null
+                        val saved = FileInputStream(spoolFile).use { vault.saveAttachmentStream(it) }
+                        if (preview != null) {
+                            if (durMs <= 0L) durMs = preview.durationMs
+                            if (saved.isNotBlank() && preview.thumbJpegBytes != null) {
+                                vault.saveThumbnailBytes(saved, preview.thumbJpegBytes)
+                            }
+                            if (metaJson.isBlank()) {
+                                metaJson = MediaPreviewMetadata.encode(preview.width, preview.height)
+                            }
+                        }
+                        saved
+                    } else ""
                 } finally {
                     runCatching { spoolFile.delete() }
                 }
             }
-            att.bytes.isNotEmpty() -> vault.saveAttachmentBytes(att.bytes)
+            att.bytes.isNotEmpty() -> {
+                val saved = vault.saveAttachmentBytes(att.bytes)
+                if (kind == SharedMessageKind.IMAGE && metaJson.isBlank()) {
+                    val (w, h) = DesktopMediaPreviewExtractor.readImageDimensions(att.bytes)
+                    metaJson = MediaPreviewMetadata.encode(w, h)
+                } else if (kind == SharedMessageKind.VIDEO && saved.isNotBlank()) {
+                    DesktopOsPaths.ensurePrivateDir(vault.dirs.exportCacheDir, vault.dirs.os)
+                    val tmp = File(vault.dirs.exportCacheDir, "vin_${System.nanoTime()}.mp4")
+                    try {
+                        if (vault.exportAttachmentToFile(saved, tmp)) {
+                            val preview = DesktopMediaPreviewExtractor.extractVideoPreview(tmp, vault.dirs.exportCacheDir)
+                            if (durMs <= 0L) durMs = preview.durationMs
+                            preview.thumbJpegBytes?.let { vault.saveThumbnailBytes(saved, it) }
+                            if (metaJson.isBlank()) {
+                                metaJson = MediaPreviewMetadata.encode(preview.width, preview.height)
+                            }
+                        }
+                    } finally {
+                        runCatching { tmp.delete() }
+                    }
+                }
+                saved
+            }
             else -> ""
         }
-        val kind = runCatching { SharedMessageKind.valueOf(msg.kind) }.getOrDefault(SharedMessageKind.TEXT)
         messagesDao.upsertMessage(
             SharedMessage(
                 messageHash = msg.messageHash,
@@ -172,8 +214,8 @@ class DesktopInboundStorageAdapter(
                 attachmentMime = att?.mimeType.orEmpty(),
                 attachmentName = att?.fileName?.let { sanitizeLocalFileName(it) }.orEmpty(),
                 attachmentSizeBytes = att?.byteSize ?: 0L,
-                mediaDurationMs = att?.durationMs ?: 0L,
-                metadataJson = msg.metadataJson,
+                mediaDurationMs = durMs,
+                metadataJson = metaJson,
                 replyToHash = if (msg.replyToHash.isNotBlank()) messagesDao.resolveLocalMessageHash(msg.replyToHash) else "",
                 replyQuote = msg.replyQuote,
                 timestampMs = msg.timestampMs,

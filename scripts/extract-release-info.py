@@ -73,6 +73,7 @@ def find_changelog_entry(version: str) -> dict | None:
         SHARED_CORE_DIR / "SharedChangelog.kt",
         SHARED_CORE_DIR / "SharedChangelogArchive.kt",
         SHARED_CORE_DIR / "SharedChangelogArchiveLegacy.kt",
+        SHARED_CORE_DIR / "SharedChangelogArchiveEarly.kt",
     ]
     for src_path in sources:
         if not src_path.is_file():

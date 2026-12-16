@@ -17,8 +17,10 @@ import fr.sakemaer.relais.data.db.IdentityAndSettingsDao
 import fr.sakemaer.relais.data.db.MessageKind
 import fr.sakemaer.relais.data.db.RelaisDatabase
 import fr.sakemaer.relais.features.media.data.RelaisMediaHelper
+import fr.sakemaer.relais.features.media.data.RelaisVideoPreviewExtractor
 import fr.sakemaer.relais.features.media.data.VideoTranscoder
 import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
+import fr.sakemaer.relais.features.media.domain.MediaPreviewMetadata
 import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageLinkParser
@@ -75,11 +77,13 @@ object RelaisMediaPickerHelper {
         }
         if (isVideo) {
             val prep = VideoTranscoder.transcodeToCompactMp4File(context, uri, profile) ?: return false
+            val preview = RelaisVideoPreviewExtractor.extractFromFile(prep.file)
             val storedPath = try {
                 java.io.FileInputStream(prep.file).use { db.vault.attachments.storeStream("mp4", it) }
             } finally {
                 prep.file.delete()
             } ?: return false
+            preview.thumbJpegBytes?.let { db.vault.attachments.storeThumbnailBytes(storedPath, it) }
             outboundGateway.sendMediaMessage(
                 conversationId = conversationId,
                 isGroup = isGroup,
@@ -88,13 +92,15 @@ object RelaisMediaPickerHelper {
                 attachmentMime = prep.mimeType,
                 attachmentName = prep.fileName,
                 attachmentSizeBytes = prep.sizeBytes,
-                mediaDurationMs = prep.durationMs,
+                mediaDurationMs = preview.durationMs.takeIf { it > 0L } ?: prep.durationMs,
+                metadataJson = MediaPreviewMetadata.encode(preview.width, preview.height),
             )
             return true
         }
         val prep = RelaisMediaHelper.prepareImage(context, uri, profile.imageMaxDimPx, profile.imageJpegQuality) ?: return false
         val ext = prep.fileName.substringAfterLast('.', "jpg")
         val storedPath = db.vault.attachments.storeBytes(ext, prep.bytes) ?: return false
+        val (imgW, imgH) = RelaisVideoPreviewExtractor.readImageDimensions(prep.bytes)
         outboundGateway.sendMediaMessage(
             conversationId = conversationId,
             isGroup = isGroup,
@@ -104,6 +110,7 @@ object RelaisMediaPickerHelper {
             attachmentName = prep.fileName,
             attachmentSizeBytes = prep.bytes.size.toLong(),
             mediaDurationMs = prep.durationMs,
+            metadataJson = MediaPreviewMetadata.encode(imgW, imgH),
         )
         return true
     }
@@ -133,8 +140,17 @@ object RelaisMediaPickerHelper {
                 if (imgPrep != null) {
                     val ext = imgPrep.fileName.substringAfterLast('.', "jpg").lowercase()
                     val stored = db.vault.attachments.storeBytes(ext, imgPrep.bytes) ?: return false
+                    val (w, h) = RelaisVideoPreviewExtractor.readImageDimensions(imgPrep.bytes)
                     outboundGateway.sendMediaMessage(
-                        conversationId, isGroup, MessageKind.IMAGE, stored, imgPrep.mimeType, imgPrep.fileName, imgPrep.bytes.size.toLong(), 0L,
+                        conversationId,
+                        isGroup,
+                        MessageKind.IMAGE,
+                        stored,
+                        imgPrep.mimeType,
+                        imgPrep.fileName,
+                        imgPrep.bytes.size.toLong(),
+                        0L,
+                        metadataJson = MediaPreviewMetadata.encode(w, h),
                     )
                     return true
                 }
@@ -169,6 +185,7 @@ object RelaisMediaPickerHelper {
             attachmentName = streamed.fileName,
             attachmentSizeBytes = streamed.sizeBytes,
             mediaDurationMs = streamed.durationMs,
+            metadataJson = if (kind == MessageKind.VIDEO) MediaPreviewMetadata.encode(streamed.width, streamed.height) else "",
         )
         return true
     }

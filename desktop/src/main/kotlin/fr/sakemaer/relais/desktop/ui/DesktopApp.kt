@@ -314,6 +314,7 @@ private fun DesktopSplitShell(
                                 isRecordingVoice = state.isRecordingVoice,
                                 imageLoader = controller.media::loadVaultImageBitmap,
                                 videoThumbLoader = controller.media::loadVaultVideoThumbnailBitmap,
+                                cachedVideoThumbLoader = controller.media::getCachedVideoThumbnailBitmap,
                                 onStartCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id) } } else null,
                                 onOpenInfo = {
                                     controller.updateNavState(SharedLayoutPolicy.toggleHeaderInfo(navState, conv.id, conv.isGroup, isSelf, windowMode))
