@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import fr.sakemaer.relais.desktop.data.DesktopDatabase
@@ -181,7 +182,7 @@ class DesktopInterfacesManagementTest {
             ),
         )
 
-        DesktopComposeUiTest(width = 960, height = 800, density = Density(2f)).runTest {
+        DesktopComposeUiTest(width = 960, height = 1400, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
                     Surface(modifier = Modifier.fillMaxSize()) {
@@ -203,18 +204,21 @@ class DesktopInterfacesManagementTest {
             onNodeWithText("pending.example.org:4965 · Connecting…").assertIsDisplayed()
             onNodeWithText("Community TCP presets").assertIsDisplayed()
 
-            onAllNodesWithText("Add").onFirst().performClick()
+            onAllNodesWithText("Add").onFirst().performScrollTo().performClick()
+            waitForIdle()
             assertEquals("tcp_preset_sideband", saved?.get(0))
 
             // Open Edit dialog on first TCP row (My Private IFAC)
             saved = null
-            onAllNodesWithContentDescription("Edit TCP server").onFirst().performClick()
+            onAllNodesWithContentDescription("Edit TCP server").onFirst().performScrollTo().performClick()
+            waitForIdle()
             onNodeWithText("Edit TCP server").assertIsDisplayed()
             val fields = onAllNodes(hasSetTextAction())
             fields[0].performTextReplacement("Updated Relay")
             fields[1].performTextReplacement("relay2.example.org")
             fields[3].performTextReplacement("NEW_MESH")
             onNodeWithText("Save").performClick()
+            waitForIdle()
 
             assertEquals("tcp_custom_1", saved?.get(0))
             assertEquals("Updated Relay", saved?.get(1))
