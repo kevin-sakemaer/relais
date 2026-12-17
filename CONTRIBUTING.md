@@ -65,7 +65,9 @@ python3 scripts/build-and-verify-site.py --verify
 ### Build, Sign & Package
 
 ```bash
-# Signed Android Release APK (output: app/build/outputs/apk/release/app-release.apk)
+# Signed Android Release APK (clears stale AGP proto resource intermediates after branch switches)
+./scripts/build-release-apk.sh
+# Or directly via Gradle:
 ./gradlew :app:assembleRelease
 
 # Non-destructive install/update on a connected Android device (preserves identity & data)
@@ -75,7 +77,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ./packaging/linux/build-tarball.sh 0.3.0
 ```
 
-> ⚠️ **Never run `connectedAndroidTest`** against a personal device: it clears app data and local Keystore identity (blocked by default in `app/build.gradle.kts`). For macOS `.dmg`, Windows `.msi`, Linux AppImage, and Flatpak instructions, see [packaging/README.md](packaging/README.md).
+> ⚠️ **Never run `connectedAndroidTest`** against a personal device: it clears app data and local Keystore identity (blocked by default in `app/build.gradle.kts`). If `:app:shrinkReleaseRes` fails locally with `InvalidProtocolBufferException` after switching branches, use `./scripts/build-release-apk.sh`. For macOS `.dmg`, Windows `.msi`, Linux AppImage, and Flatpak instructions, see [packaging/README.md](packaging/README.md).
 
 ---
 
@@ -102,13 +104,13 @@ The `main` branch is protected by **GitHub Rulesets**: direct pushes, force-push
    git checkout main && git pull --ff-only
    git checkout -b feat/my-feature
    ```
-2. **Verify everything locally BEFORE pushing** (never push unverified changes hoping CI will catch issues): run the complete multi-module Gradle suite (all four `:koverVerify` gates included), `python3 scripts/extract-release-info.py --check`, `python3 scripts/build-and-verify-site.py --verify`, and `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh`.
+2. **Verify everything locally BEFORE pushing** (never push unverified changes hoping CI will catch issues): run the complete multi-module Gradle suite (all four `:koverVerify` gates included), `python3 scripts/extract-release-info.py --check`, `python3 scripts/build-and-verify-site.py --verify`, `python3 -m unittest discover -s scripts/tests -v`, and `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh scripts/watch-pr-checks.sh scripts/build-release-apk.sh`.
 3. Commit using **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:`, `chore:`).
-4. Push and open a Pull Request filled out using [.github/pull_request_template.md](.github/pull_request_template.md) with concrete verification proof, then watch CI:
+4. Push and open a Pull Request filled out using [.github/pull_request_template.md](.github/pull_request_template.md) with concrete verification proof, then watch CI (`./scripts/watch-pr-checks.sh` waits automatically for check registration right after `gh pr create`):
    ```bash
    git push -u origin feat/my-feature
    gh pr create
-   gh pr checks --watch
+   ./scripts/watch-pr-checks.sh
    ```
 5. Once `Verify (Tests, Architecture & Kover)` passes, merge via **Squash & Merge**:
    ```bash
@@ -136,4 +138,4 @@ For every user-facing release, keep these files synchronized before opening the 
 2. Prepended bilingual (EN/FR) entry in [SharedChangelog.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelog.kt) (archiving older releases into [SharedChangelogArchive.kt](relais-shared/src/commonMain/kotlin/fr/sakemaer/relais/shared/core/SharedChangelogArchive.kt) if needed to stay `<= 400` lines).
 3. Current-version test assertions in `SharedModulesTest.kt`, `NodeMaintenanceAndDeliveryTest.kt`, `OpenSourceNoticesAndVersionTest.kt`, and `AppChangelogTest.kt` (explicitly justified per the Iron Rule).
 
-Once merged into `main`, [.github/workflows/release.yml](.github/workflows/release.yml) re-runs the full CI verification, builds signed Android APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`), generates `SHA256SUMS.txt` + **English-only** release notes via [scripts/extract-release-info.py](scripts/extract-release-info.py), creates an immutable `v<version>` tag, and publishes the GitHub Release (which automatically triggers [.github/workflows/pages.yml](.github/workflows/pages.yml) to refresh the landing page).
+Once merged into `main`, [.github/workflows/release.yml](.github/workflows/release.yml) runs per-commit CI verification once (`cancel-in-progress: false` so back-to-back merges do not cancel intermediate releases), builds signed Android APK + Linux (`.tar.gz` & `.AppImage`) + macOS (`.dmg`) + Windows (`.msi`), generates `SHA256SUMS.txt` + **English-only** release notes via [scripts/extract-release-info.py](scripts/extract-release-info.py), creates an immutable `v<version>` tag, and publishes the GitHub Release (marking `--latest` only when it is the highest semver tag, which automatically triggers [.github/workflows/pages.yml](.github/workflows/pages.yml) to refresh the landing page).

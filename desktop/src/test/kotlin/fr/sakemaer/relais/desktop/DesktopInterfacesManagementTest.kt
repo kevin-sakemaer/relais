@@ -3,7 +3,6 @@ package fr.sakemaer.relais.desktop
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -12,9 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.unit.Density
 import fr.sakemaer.relais.desktop.data.DesktopDatabase
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.engine.DesktopInterfacesManager
@@ -182,7 +179,7 @@ class DesktopInterfacesManagementTest {
             ),
         )
 
-        DesktopComposeUiTest(width = 960, height = 1400, density = Density(2f)).runTest {
+        runDesktopUiTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
                     Surface(modifier = Modifier.fillMaxSize()) {
@@ -204,14 +201,12 @@ class DesktopInterfacesManagementTest {
             onNodeWithText("pending.example.org:4965 · Connecting…").assertIsDisplayed()
             onNodeWithText("Community TCP presets").assertIsDisplayed()
 
-            onAllNodesWithText("Add").onFirst().performScrollTo().performClick()
-            waitForIdle()
+            scrollAndClick(onAllNodesWithText("Add").onFirst())
             assertEquals("tcp_preset_sideband", saved?.get(0))
 
             // Open Edit dialog on first TCP row (My Private IFAC)
             saved = null
-            onAllNodesWithContentDescription("Edit TCP server").onFirst().performScrollTo().performClick()
-            waitForIdle()
+            scrollAndClick(onAllNodesWithContentDescription("Edit TCP server").onFirst())
             onNodeWithText("Edit TCP server").assertIsDisplayed()
             val fields = onAllNodes(hasSetTextAction())
             fields[0].performTextReplacement("Updated Relay")
