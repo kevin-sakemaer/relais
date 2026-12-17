@@ -13,7 +13,7 @@ on:
         default: false
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -30,7 +30,7 @@ jobs:
       should_release: ${{ steps.check.outputs.should_release }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -58,7 +58,6 @@ jobs:
   verify:
     name: Verify before Release
     needs: detect-version
-    if: needs.detect-version.outputs.should_release == 'true'
     uses: ./.github/workflows/ci.yml
 
   build-android:
@@ -68,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Validate release keystore secrets
         env:
@@ -81,13 +80,13 @@ jobs:
           fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Decode release keystore
         env:
@@ -122,7 +121,7 @@ jobs:
           cp "$APK" "release-out/Relais-${VERSION}-android.apk"
 
       - name: Upload Android asset
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-android
           path: release-out/Relais-*.apk
@@ -134,16 +133,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Download appimagetool
         run: |
@@ -159,7 +158,7 @@ jobs:
             ./packaging/linux/build-appimage.sh "$VERSION"
 
       - name: Upload Linux assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-linux
           path: |
@@ -173,16 +172,16 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Package macOS DMG
         run: ./gradlew :desktop:packageDmg --no-daemon --console=plain
@@ -197,7 +196,7 @@ jobs:
           cp "$DMG_SRC" "release-out/Relais-${VERSION}-macos-${ARCH}.dmg"
 
       - name: Upload macOS asset
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-macos
           path: release-out/Relais-*.dmg
@@ -209,10 +208,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -241,7 +240,7 @@ jobs:
           Copy-Item $msi.FullName -Destination "release-out\Relais-${version}-windows-x64.msi"
 
       - name: Upload Windows asset
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-windows
           path: release-out/Relais-*.msi
@@ -256,12 +255,12 @@ jobs:
       actions: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Download all platform assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release-assets
@@ -279,6 +278,13 @@ jobs:
           TAG: ${{ needs.detect-version.outputs.tag }}
           VERSION: ${{ needs.detect-version.outputs.version }}
         run: |
+          git fetch --tags origin --quiet || true
+          IS_LATEST="$(python3 scripts/extract-release-info.py --is-latest-tag "$TAG")"
+          if [ "$IS_LATEST" = "true" ]; then
+            LATEST_FLAG="--latest"
+          else
+            LATEST_FLAG="--latest=false"
+          fi
           if ! git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -286,10 +292,10 @@ jobs:
             git push origin "refs/tags/${TAG}"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "Relais $TAG" --notes-file release-notes.md
+            gh release edit "$TAG" --title "Relais $TAG" --notes-file release-notes.md "$LATEST_FLAG"
             gh release upload "$TAG" release-assets/* --clobber
           else
-            gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md
+            gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md "$LATEST_FLAG"
           fi
 
       - name: Trigger GitHub Pages refresh

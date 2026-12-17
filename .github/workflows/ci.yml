@@ -1,9 +1,6 @@
 name: CI Verification
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
     branches:
       - main
@@ -23,22 +20,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Verify version sync, SEO & Linux packaging scripts
         run: |
           python3 scripts/extract-release-info.py --check
           python3 scripts/build-and-verify-site.py --verify
-          bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh
+          python3 -m unittest discover -s scripts/tests -v
+          python3 -m py_compile scripts/extract-release-info.py scripts/build-and-verify-site.py scripts/interop/run-live-python-interop.py
+          bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh scripts/watch-pr-checks.sh scripts/build-release-apk.sh
 
       - name: Run multi-module tests, architecture invariants & Kover 100%
         run: |
@@ -61,21 +60,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install pinned Reticulum PyPI specs
         run: pip install --no-cache-dir -r scripts/interop/requirements-spec.txt

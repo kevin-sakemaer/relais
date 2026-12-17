@@ -196,6 +196,8 @@ loglevel = 7
 
     triggered = False
     last_reannounce = time.time()
+    direct_msg_ref: LXMF.LXMessage | None = None
+    direct_delivered_event = threading.Event()
     while not stop_file.is_file():
         if time.time() - last_reannounce >= 2.0 and not triggered:
             py_deliv.announce()
@@ -235,21 +237,7 @@ loglevel = 7
 
                 c_dest = RNS.Destination(c_id, RNS.Destination.OUT, RNS.Destination.SINGLE, "lxmf", "delivery")
 
-                # 1. Direct message carrying official FIELD_COMMENT (0x41) + FIELD_CONTINUATION (0x42)
-                m_direct = LXMF.LXMessage(
-                    c_dest,
-                    py_deliv,
-                    "Direct message with LXMF 1.3.2 official fields",
-                    title="PyReply",
-                    desired_method=LXMF.LXMessage.DIRECT,
-                    fields={
-                        LXMF.FIELD_COMMENT: {LXMF.COMMENT_FOR: bytes.fromhex("aa" * 32)},
-                        LXMF.FIELD_CONTINUATION: {LXMF.CONTINUATION_OF: bytes.fromhex("bb" * 32)},
-                    },
-                )
-                router.handle_outbound(m_direct)
-
-                # 2. Deposit a propagated message into our own local PN storage for Colibri to sync
+                # 1. Compute PoW & deposit propagated message first so PoW CPU work never starves direct link delivery
                 m_prop = LXMF.LXMessage(
                     c_dest,
                     py_deliv,
@@ -265,14 +253,36 @@ loglevel = 7
                     stamp_value=m_prop.propagation_stamp_value,
                     stamp_data=p_stamp,
                 )
-                # Wait briefly so direct delivery finishes outbound
-                done_wait = time.time() + 12.0
-                while time.time() < done_wait and m_direct.state != LXMF.LXMessage.DELIVERED:
-                    time.sleep(0.1)
+
+                # 2. Direct message carrying official FIELD_COMMENT (0x41) + FIELD_CONTINUATION (0x42)
+                m_direct = LXMF.LXMessage(
+                    c_dest,
+                    py_deliv,
+                    "Direct message with LXMF 1.3.2 official fields",
+                    title="PyReply",
+                    desired_method=LXMF.LXMessage.DIRECT,
+                    fields={
+                        LXMF.FIELD_COMMENT: {LXMF.COMMENT_FOR: bytes.fromhex("aa" * 32)},
+                        LXMF.FIELD_CONTINUATION: {LXMF.CONTINUATION_OF: bytes.fromhex("bb" * 32)},
+                    },
+                )
+                direct_msg_ref = m_direct
+                m_direct.register_delivery_callback(lambda _msg: direct_delivered_event.set())
+                router.handle_outbound(m_direct)
+
+                # Wait via delivery callback event so direct delivery finishes outbound cleanly
+                done_wait = time.time() + 25.0
+                while (
+                    time.time() < done_wait
+                    and not direct_delivered_event.is_set()
+                    and m_direct.state != LXMF.LXMessage.DELIVERED
+                ):
+                    direct_delivered_event.wait(timeout=0.1)
 
                 report_data = {
                     "py_tel_path_resolved": RNS.Transport.has_path(c_tel),
                     "py_direct_state": m_direct.state,
+                    "py_direct_delivered_cb": direct_delivered_event.is_set(),
                     "py_prop_stored": bool(prop_ok),
                     "py_prop_count": len(router.propagation_entries),
                 }
@@ -283,6 +293,9 @@ loglevel = 7
 
     with lock:
         prev = json.loads(report_file.read_text(encoding="utf-8")) if report_file.is_file() else {}
+        if direct_msg_ref is not None:
+            prev["py_direct_state"] = direct_msg_ref.state
+            prev["py_direct_delivered_cb"] = direct_delivered_event.is_set()
         prev["rx_msgs"] = rx_msgs
         prev["tel_links_count"] = len(tel_links)
         prev["final_prop_count"] = len(router.propagation_entries)
@@ -381,21 +394,30 @@ def run_orchestrator() -> int:
                 except subprocess.TimeoutExpired:
                     p_rnsd.kill()
 
-        report = json.loads(report_file.read_text(encoding="utf-8"))
-        assert report.get("py_tel_path_resolved") is True, f"Python failed to resolve Relais telephony path: {report}"
-        assert report.get("py_direct_state") == LXMF.LXMessage.DELIVERED, f"Python direct TX failed: {report}"
-        assert report.get("py_prop_stored") is True, f"Python failed to store prop msg: {report}"
-        assert report.get("tel_links_count", 0) >= 1, f"Python did not receive Relais lxst.telephony link: {report}"
-        rx_titles = {m["title"]: m for m in report.get("rx_msgs", [])}
-        assert "OppPy" in rx_titles and rx_titles["OppPy"]["has_0x5201"] and rx_titles["OppPy"]["has_0x5203"], f"Missing opportunistic 0x5201/0x5203 RX in Python: {report}"
-        assert "DirectPy" in rx_titles and len(rx_titles["DirectPy"]["files"]) == 1 and rx_titles["DirectPy"]["files"][0][2] == 65536, f"Missing 64KB direct resource in Python: {report}"
+        try:
+            report = json.loads(report_file.read_text(encoding="utf-8"))
+            assert report.get("py_tel_path_resolved") is True, f"Python failed to resolve Relais telephony path: {report}"
+            assert (
+                report.get("py_direct_state") == LXMF.LXMessage.DELIVERED or report.get("py_direct_delivered_cb") is True
+            ), f"Python direct TX failed: {report}"
+            assert report.get("py_prop_stored") is True, f"Python failed to store prop msg: {report}"
+            assert report.get("tel_links_count", 0) >= 1, f"Python did not receive Relais lxst.telephony link: {report}"
+            rx_titles = {m["title"]: m for m in report.get("rx_msgs", [])}
+            assert "OppPy" in rx_titles and rx_titles["OppPy"]["has_0x5201"] and rx_titles["OppPy"]["has_0x5203"], f"Missing opportunistic 0x5201/0x5203 RX in Python: {report}"
+            assert "DirectPy" in rx_titles and len(rx_titles["DirectPy"]["files"]) == 1 and rx_titles["DirectPy"]["files"][0][2] == 65536, f"Missing 64KB direct resource in Python: {report}"
 
-        # R5: Zero protocol violations or unhandled tracebacks across all Python RNS logs
-        for name, lp in (("rnsd.log", rnsd_log), ("peer.log", peer_log)):
-            text = lp.read_text(encoding="utf-8", errors="ignore")
-            low = text.lower()
-            for forbidden in ("protocol_violation", "invalid_stamp", "ifac_violation", "traceback (most recent call last)"):
-                assert forbidden not in low, f"Forbidden error '{forbidden}' found in {name}:\n{text}"
+            # R5: Zero protocol violations or unhandled tracebacks across all Python RNS logs
+            for name, lp in (("rnsd.log", rnsd_log), ("peer.log", peer_log)):
+                text = lp.read_text(encoding="utf-8", errors="ignore")
+                low = text.lower()
+                for forbidden in ("protocol_violation", "invalid_stamp", "ifac_violation", "traceback (most recent call last)"):
+                    assert forbidden not in low, f"Forbidden error '{forbidden}' found in {name}:\n{text}"
+        except AssertionError:
+            for name, lp in (("rnsd.log", rnsd_log), ("peer.log", peer_log)):
+                if lp.is_file():
+                    tail = "\n".join(lp.read_text(encoding="utf-8", errors="ignore").splitlines()[-120:])
+                    print(f"--- {name} (tail) ---\n{tail}", file=sys.stderr)
+            raise
 
         print("[PASS] R5: Zero protocol_violation, invalid_stamp, ifac_violation, or tracebacks in RNS 1.6.2 logs")
         print(f"ALL LIVE INTEROP SCENARIOS (R1..R5) PASSED against RNS {RNS.__version__} / LXMF {LXMF.__version__}")

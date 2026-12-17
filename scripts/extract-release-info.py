@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -179,6 +180,43 @@ def check_version_wiring(version_name: str) -> list[str]:
     return errors
 
 
+_SEMVER_TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
+
+
+def parse_semver_key(tag: str) -> tuple[int, int, int, int, str] | None:
+    """Parse a release tag into a sortable semver tuple, sorting stable above prerelease."""
+    m = _SEMVER_TAG_RE.match(tag.strip())
+    if not m:
+        return None
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    prerelease = m.group(4) or ""
+    return (major, minor, patch, 0 if prerelease else 1, prerelease)
+
+
+def is_highest_semver_tag(target_tag: str, existing_tags: list[str]) -> bool:
+    """Return True if no valid semver tag in existing_tags exceeds target_tag."""
+    target_key = parse_semver_key(target_tag)
+    if target_key is None:
+        return True
+    for raw in existing_tags:
+        other_key = parse_semver_key(raw)
+        if other_key is not None and other_key > target_key:
+            return False
+    return True
+
+
+def list_git_version_tags() -> list[str]:
+    """List existing v* release tags in the local git repository."""
+    res = subprocess.run(
+        ["git", "tag", "-l", "v*"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    return [line.strip() for line in res.stdout.splitlines() if line.strip()]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Relais version and English-only release note helper")
     parser.add_argument("--check", action="store_true", help="Fail if versions or changelog are out of sync")
@@ -186,7 +224,14 @@ def main() -> int:
     parser.add_argument("--notes-out", help="Write formatted English-only Markdown release notes to path")
     parser.add_argument("--version", help="Override target version for release note extraction")
     parser.add_argument("--version-code", type=int, help="Override versionCode for release note extraction")
+    parser.add_argument("--is-latest-tag", help="Print 'true' if TAG is the highest semver tag, else 'false'")
+    parser.add_argument("--tags-stdin", action="store_true", help="Read existing tags from stdin for --is-latest-tag")
     args = parser.parse_args()
+
+    if args.is_latest_tag:
+        existing = [line.strip() for line in sys.stdin.read().splitlines() if line.strip()] if args.tags_stdin else list_git_version_tags()
+        print("true" if is_highest_semver_tag(args.is_latest_tag, existing) else "false")
+        return 0
 
     app_ver, ver_code = read_versions()
     target_ver = args.version.strip() if args.version else app_ver
