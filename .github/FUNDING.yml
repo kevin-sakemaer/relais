@@ -1,0 +1,5 @@
+# Funding options displayed in the GitHub repository "Sponsor" button.
+# See https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+
+github: kevin-sakemaer
+custom: ["https://github.com/kevin-sakemaer/relais#donate"]

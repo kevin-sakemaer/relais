@@ -9,7 +9,8 @@
     <a href="https://relais.sakemaer.fr/fr/">Site officiel (FR)</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/wiki">User Guide (Wiki)</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/releases/latest">Download</a> ·
-    <a href="docs/screenshots/README.md">Screenshots Gallery</a>
+    <a href="docs/screenshots/README.md">Screenshots Gallery</a> ·
+    <a href="#donate">Donate</a>
   </p>
 </div>
 
@@ -79,6 +80,22 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 - **[ARCHITECTURE.md](ARCHITECTURE.md)**: Module breakdown, cryptography stack, Reticulum `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` protocols, and CI/CD pipelines.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: Prerequisites, building Android/Desktop, running tests, engineering rules, and Pull Request workflow.
 - **[packaging/README.md](packaging/README.md)**: Detailed Desktop packaging guide (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).
+
+---
+
+## Donate
+
+Relais is free and open-source software with no ads, no tracking, and no central servers. If you would like to support ongoing development, you can donate via:
+
+- **GitHub Sponsors**: [Sponsor `@kevin-sakemaer` on GitHub](https://github.com/sponsors/kevin-sakemaer)
+- **Bitcoin (BTC)**:
+  ```text
+  bc1qum6e5scjygy0uv9q4j4jtz6dhz266kfmrfgps4
+  ```
+- **Ethereum (ETH)**:
+  ```text
+  0x50154607AdB2BDF2fEfb26B716BC569C686387BB
+  ```
 
 ---
 
