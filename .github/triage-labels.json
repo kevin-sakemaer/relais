@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "name": "bug",
+      "color": "d73a4a",
+      "description": "Something isn't working",
+      "category": "type"
+    },
+    {
+      "name": "enhancement",
+      "color": "a2eeef",
+      "description": "New feature or improvement request",
+      "category": "type"
+    },
+    {
+      "name": "documentation",
+      "color": "0075ca",
+      "description": "Improvements or additions to documentation or user guide",
+      "category": "type"
+    },
+    {
+      "name": "question",
+      "color": "d876e3",
+      "description": "Usage, configuration, or architecture question",
+      "category": "type"
+    },
+    {
+      "name": "accessibility",
+      "color": "f143ab",
+      "description": "Barrier affecting people with disabilities",
+      "category": "type"
+    },
+    {
+      "name": "security",
+      "color": "b60205",
+      "description": "Security or cryptography concern (handled privately, never auto-dispatched)",
+      "category": "type"
+    },
+    {
+      "name": "chore",
+      "color": "fef2c0",
+      "description": "Maintenance, refactoring, CI/CD, or repository tooling task",
+      "category": "type"
+    },
+    {
+      "name": "area/android",
+      "color": "1d76db",
+      "description": "Android app shell, Keystore, MapLibre, CameraX, drivers (:app, :android-reticulum-runtime)",
+      "category": "area"
+    },
+    {
+      "name": "area/desktop",
+      "color": "0e8a16",
+      "description": "Desktop client for Linux, macOS, and Windows (:desktop)",
+      "category": "area"
+    },
+    {
+      "name": "area/shared",
+      "color": "5319e7",
+      "description": "Cross-platform KMP domain logic, navigation, Compose UI, i18n (:relais-shared)",
+      "category": "area"
+    },
+    {
+      "name": "area/protocol",
+      "color": "006b75",
+      "description": "Reticulum RNS 1.6.2, LXMF 1.3.2, LXST 0.6.2, NomadNet, peer interop (:reticulum-core)",
+      "category": "area"
+    },
+    {
+      "name": "area/crypto",
+      "color": "e99695",
+      "description": "Cryptography, RelVault1/BlkVault1 storage, RelBak1 backups (:relais-core)",
+      "category": "area"
+    },
+    {
+      "name": "area/calls",
+      "color": "fbca04",
+      "description": "Voice calls, video calls (H.264/VP8), PTT walkie-talkie, audio pipeline",
+      "category": "area"
+    },
+    {
+      "name": "area/packaging",
+      "color": "c5def5",
+      "description": "APK release, AppImage, tarball, Flatpak, DMG, MSI, and CI/CD workflows",
+      "category": "area"
+    },
+    {
+      "name": "area/site",
+      "color": "bfdadc",
+      "description": "Landing page, GitHub Pages, and SEO (site/)",
+      "category": "area"
+    },
+    {
+      "name": "priority/p0-critical",
+      "color": "b60205",
+      "description": "Security vulnerability, identity/data loss, or complete startup crash",
+      "category": "priority"
+    },
+    {
+      "name": "priority/p1-high",
+      "color": "d93f0b",
+      "description": "Major bug or regression with no reasonable workaround",
+      "category": "priority"
+    },
+    {
+      "name": "priority/p2-normal",
+      "color": "fbca04",
+      "description": "Standard bug or actionable enhancement",
+      "category": "priority"
+    },
+    {
+      "name": "priority/p3-low",
+      "color": "c2e0c6",
+      "description": "Minor polish, cosmetic issue, or low-impact improvement",
+      "category": "priority"
+    },
+    {
+      "name": "status/needs-info",
+      "color": "d4c5f9",
+      "description": "Waiting on reporter for reproduction steps, logs, platform, or scope",
+      "category": "status"
+    },
+    {
+      "name": "status/needs-decision",
+      "color": "f9d0c4",
+      "description": "Requires maintainer product, architecture, or breaking-change decision",
+      "category": "status"
+    },
+    {
+      "name": "status/needs-human",
+      "color": "e11d48",
+      "description": "Escalated to maintainer (security report, repeated incomplete replies, or injection risk)",
+      "category": "status"
+    },
+    {
+      "name": "agent/ready",
+      "color": "0e8a16",
+      "description": "Complete, verified against codebase, and ready for autonomous coding-agent implementation",
+      "category": "agent"
+    },
+    {
+      "name": "agent/in-progress",
+      "color": "1d76db",
+      "description": "Claimed by a coding agent currently implementing a fix or feature",
+      "category": "agent"
+    },
+    {
+      "name": "agent/blocked",
+      "color": "b60205",
+      "description": "Coding agent attempted implementation and hit a blocker requiring maintainer help",
+      "category": "agent"
+    },
+    {
+      "name": "duplicate",
+      "color": "cfd3d7",
+      "description": "This issue or pull request already exists",
+      "category": "meta"
+    },
+    {
+      "name": "invalid",
+      "color": "e4e669",
+      "description": "Spam, gibberish, or out-of-scope report",
+      "category": "meta"
+    },
+    {
+      "name": "wontfix",
+      "color": "ffffff",
+      "description": "This will not be worked on",
+      "category": "meta"
+    },
+    {
+      "name": "good first issue",
+      "color": "7057ff",
+      "description": "Good for newcomers",
+      "category": "meta"
+    },
+    {
+      "name": "help wanted",
+      "color": "008672",
+      "description": "Extra attention is needed",
+      "category": "meta"
+    }
+  ]
+}

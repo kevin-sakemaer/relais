@@ -1,0 +1,98 @@
+name: Bug report
+description: Report a crash, regression, interoperability issue, or unexpected behavior in Relais.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please **do not** include private keys, `.relaisbackup` passphrases, real public IPs, GPS coordinates, or personal Reticulum destination hashes.
+
+        For security vulnerabilities, please use [Private Vulnerability Reporting](https://github.com/kevin-sakemaer/relais/security/advisories/new) instead.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (Phone)
+        - Android (Tablet)
+        - Linux
+        - macOS (experimental)
+        - Windows (experimental)
+        - Multi-platform
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Relais version
+      description: Version shown in Settings -> About (e.g., 0.5.0) or commit SHA if built from source.
+      placeholder: "0.5.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Reticulum transport
+      options:
+        - Local Wi-Fi (AutoInterface)
+        - Bluetooth LE
+        - Internet / TCP Relay
+        - LoRa RNode (experimental)
+        - Offline / Local UI
+        - Not applicable
+    validations:
+      required: true
+
+  - type: dropdown
+    id: interop_peer
+    attributes:
+      label: Interoperability peer
+      options:
+        - Relais <-> Relais
+        - Sideband
+        - Columba
+        - MeshChat
+        - rnsd / NomadNet
+        - None / Local only
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_behavior
+    attributes:
+      label: Summary / Actual behavior
+      description: Describe what happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_behavior
+    attributes:
+      label: Expected behavior
+      description: Describe what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: Steps to reproduce
+      description: Provide minimal steps to reproduce the issue.
+      placeholder: |
+        1. Open ...
+        2. Tap / click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, stack traces, or screenshots
+      description: Paste scrubbed logs or attach anonymized screenshots (redact IPs, GPS coordinates, keys, and personal Reticulum hashes).
+      render: text
+    validations:
+      required: false
