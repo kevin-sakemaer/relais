@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.features.messaging.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +45,7 @@ import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
 import fr.sakemaer.relais.features.messaging.domain.ConversationCallEvent
 import fr.sakemaer.relais.features.messaging.domain.ConversationDateHeaderPolicy
+import fr.sakemaer.relais.features.messaging.domain.ConversationMessageSearchPolicy
 import fr.sakemaer.relais.features.messaging.domain.ConversationTimelineEntry
 import fr.sakemaer.relais.features.messaging.domain.ConversationTimelinePolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
@@ -67,6 +68,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationCallEventRow
 import fr.sakemaer.relais.shared.ui.components.SharedConversationDateDividerRow
 import fr.sakemaer.relais.shared.ui.components.SharedConversationFloatingDatePill
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
+import fr.sakemaer.relais.shared.ui.components.SharedConversationSearchTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
@@ -135,6 +137,7 @@ fun ConversationScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
     val voicePlayer = remember(attachmentReader, context) { VoiceNotePlayerController(context, attachmentReader, scope) }
     val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
     val baseTimeline = remember(messages, callEvents) {
@@ -161,9 +164,29 @@ fun ConversationScreen(
     var pendingDeleteMsg by remember(conversationId) { mutableStateOf<MessageModel?>(null) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
-
+    var isSearchActive by remember(conversationId) { mutableStateOf(false) }
+    var searchQuery by remember(conversationId) { mutableStateOf("") }
+    var pendingJumpMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
+    val searchMatchCount = remember(messages, searchQuery, isGroup, senderNames, isSearchActive) {
+        if (!isSearchActive) 0
+        else ConversationMessageSearchPolicy.filterMessages(
+            messages, searchQuery, { it.body }, { it.attachmentName },
+            { m -> if (isGroup && !m.outgoing) senderNames[m.senderDestHash.lowercase()] ?: m.senderDestHash.take(8) else null },
+            ::extractContactCardName,
+        ).size
+    }
+    BackHandler(enabled = isSearchActive) { isSearchActive = false; searchQuery = "" }
     LaunchedEffect(highlightedMessageHash, highlightNonce) {
         if (highlightedMessageHash != null) { delay(1400L); highlightedMessageHash = null }
+    }
+    LaunchedEffect(isSearchActive, pendingJumpMessageHash, timelineEntries) {
+        val targetHash = pendingJumpMessageHash ?: return@LaunchedEffect
+        if (isSearchActive) return@LaunchedEffect
+        val targetIdx = ConversationMessageSearchPolicy.findMessageLazyIndex(
+            timelineEntries, targetHash, hasLeadingItem = typingSummary != null,
+        ) { (it as? ConversationTimelineEntry.Message)?.message?.messageHash }
+        pendingJumpMessageHash = null
+        if (targetIdx != null) { highlightedMessageHash = targetHash; highlightNonce++; listState.scrollToItem(targetIdx) }
     }
     LaunchedEffect(isRecordingVoice) {
         while (isRecordingVoice) {
@@ -192,95 +215,71 @@ fun ConversationScreen(
     ) {
         Scaffold(
             topBar = {
-                TopAppBar(
-                    title = {
-                        val routeText = if (!isGroup && !isSelfNote && peerRoute != null) {
-                            val transportLabel = stringResource(
-                                when (peerRoute.transportKind) {
+                if (isSearchActive) {
+                    SharedConversationSearchTopBar(query = searchQuery, matchCount = searchMatchCount, onQueryChange = { searchQuery = it }, onClose = { isSearchActive = false; searchQuery = "" })
+                } else {
+                    TopAppBar(
+                        title = {
+                            val routeText = if (!isGroup && !isSelfNote && peerRoute != null) {
+                                val transportLabel = stringResource(when (peerRoute.transportKind) {
                                     PeerTransportKind.LOCAL -> R.string.route_transport_local
                                     PeerTransportKind.INTERNET -> R.string.route_transport_internet
                                     PeerTransportKind.BLE -> R.string.route_transport_ble
                                     PeerTransportKind.LORA -> R.string.route_transport_lora
                                     PeerTransportKind.OTHER -> R.string.route_transport_other
-                                },
+                                })
+                                if (peerRoute.hops <= 1) stringResource(R.string.conv_route_single_hop, transportLabel)
+                                else stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
+                            } else null
+                            val routeColor = if (peerRoute?.transportKind == PeerTransportKind.LOCAL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            SharedConversationHeader(
+                                conversationId = conversationId, title = title, isSelfNote = isSelfNote,
+                                isSharingLiveLocation = isSharingLiveLocation, liveLocationContentDescription = stringResource(R.string.location_sharing_badge_cd),
+                                routeSummary = routeText, routeSummaryColor = routeColor, avatarSize = 36.dp, onClick = onOpenHeaderInfo,
+                                avatarModifier = Modifier.relaisSharedAvatar(conversationId), titleModifier = Modifier.relaisSharedTitle(conversationId),
                             )
-                            if (peerRoute.hops <= 1) stringResource(R.string.conv_route_single_hop, transportLabel)
-                            else stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
-                        } else null
-                        val routeColor = if (peerRoute?.transportKind == PeerTransportKind.LOCAL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        SharedConversationHeader(
-                            conversationId = conversationId, title = title, isSelfNote = isSelfNote,
-                            isSharingLiveLocation = isSharingLiveLocation, liveLocationContentDescription = stringResource(R.string.location_sharing_badge_cd),
-                            routeSummary = routeText, routeSummaryColor = routeColor, avatarSize = 36.dp, onClick = onOpenHeaderInfo,
-                            avatarModifier = Modifier.relaisSharedAvatar(conversationId), titleModifier = Modifier.relaisSharedTitle(conversationId),
-                        )
+                        },
+                        navigationIcon = {
+                            if (showBackButton) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_close)) }
+                        },
+                        actions = {
+                            if (onStartCall != null && !isGroup) IconButton(onClick = onStartCall, enabled = callActionsEnabled) { Icon(Icons.Default.Call, contentDescription = stringResource(R.string.contact_call)) }
+                            if (onStartVideoCall != null && !isGroup) IconButton(onClick = onStartVideoCall, enabled = callActionsEnabled) { Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.calls_video_call)) }
+                            IconButton(onClick = { isSearchActive = true }) { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search)) }
+                        },
+                    )
+                }
+            },
+            bottomBar = {
+                if (!isSearchActive) ComposerBar(
+                    draft = currentDraft, replyTarget = replyTarget, isPreparingMedia = isPreparingMedia, isRecordingVoice = isRecordingVoice,
+                    onDraftChange = { newText -> setDraft(newText); onLocalTypingActivity(if (newText.isNotBlank()) TypingKind.TEXT else null) },
+                    onCancelReply = { replyTarget = null }, onOpenAttachPicker = { showAttachSheet = true },
+                    onSendText = {
+                        if (PendingAttachmentPolicy.canSendComposer(currentDraft, pendingAttachment != null)) {
+                            val rt = replyTarget
+                            onSendText(PendingAttachmentPolicy.resolveCaptionToSend(currentDraft), rt?.messageHash.orEmpty(), rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty())
+                            setDraft(""); replyTarget = null
+                        }
                     },
-                    navigationIcon = {
-                    if (showBackButton) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_close))
-                        }
-                    }
-                },
-                actions = {
-                    if (onStartCall != null && !isGroup) {
-                        IconButton(onClick = onStartCall, enabled = callActionsEnabled) {
-                            Icon(Icons.Default.Call, contentDescription = stringResource(R.string.contact_call))
-                        }
-                    }
-                    if (onStartVideoCall != null && !isGroup) {
-                        IconButton(onClick = onStartVideoCall, enabled = callActionsEnabled) {
-                            Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.calls_video_call))
-                        }
-                    }
-                    IconButton(onClick = onOpenHeaderInfo) {
-                        Icon(if (isSelfNote) Icons.Default.PhotoLibrary else Icons.Default.Info, contentDescription = null)
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            ComposerBar(
-                draft = currentDraft,
-                replyTarget = replyTarget,
-                isPreparingMedia = isPreparingMedia,
-                isRecordingVoice = isRecordingVoice,
-                onDraftChange = { newText ->
-                    setDraft(newText)
-                    onLocalTypingActivity(if (newText.isNotBlank()) TypingKind.TEXT else null)
-                },
-                onCancelReply = { replyTarget = null },
-                onOpenAttachPicker = { showAttachSheet = true },
-                onSendText = {
-                    if (PendingAttachmentPolicy.canSendComposer(currentDraft, pendingAttachment != null)) {
-                        val rt = replyTarget
-                        onSendText(
-                            PendingAttachmentPolicy.resolveCaptionToSend(currentDraft),
-                            rt?.messageHash.orEmpty(),
-                            rt?.let { formatSharedReplyPreview(it.messageKind.name, it.body, it.attachmentName) }.orEmpty(),
+                    onStartVoiceRecord = onStartVoiceRecord, onStopVoiceRecord = onStopVoiceRecord,
+                    attachmentReader = attachmentReader, pendingAttachment = pendingAttachment, onRemovePendingAttachment = onRemovePendingAttachment,
+                )
+            },
+        ) { innerPadding ->
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                if (activeCallBanner != null) SharedConversationActiveCallBanner(state = activeCallBanner)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (isSearchActive) {
+                        ConversationSearchView(
+                            listState = searchListState, messages = messages, searchQuery = searchQuery, isGroup = isGroup,
+                            title = title, myDestHash = myDestHash, senderNames = senderNames, trustedDests = trustedDests,
+                            reactionsByMessage = reactionsByMessage, messagesByHash = messagesByHash, attachmentReader = attachmentReader,
+                            currentTodayDay = currentTodayDay, todayLabel = todayLabel, yesterdayLabel = yesterdayLabel,
+                            onSelectMessage = { msg -> pendingJumpMessageHash = msg.messageHash; isSearchActive = false; searchQuery = "" },
                         )
-                        setDraft("")
-                        replyTarget = null
-                    }
-                },
-                onStartVoiceRecord = onStartVoiceRecord,
-                onStopVoiceRecord = onStopVoiceRecord,
-                attachmentReader = attachmentReader,
-                pendingAttachment = pendingAttachment,
-                onRemovePendingAttachment = onRemovePendingAttachment,
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            if (activeCallBanner != null) {
-                SharedConversationActiveCallBanner(state = activeCallBanner)
-            }
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(
+                    } else {
+                        LazyColumn(
                     state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize(),
                 ) {
@@ -343,8 +342,9 @@ fun ConversationScreen(
                     hasLeadingItem = typingSummary != null, todayLabel = todayLabel, yesterdayLabel = yesterdayLabel,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
                 )
+                    }
+                }
             }
-        }
         }
     }
 

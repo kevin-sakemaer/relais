@@ -54,6 +54,8 @@
     <string name="action_share">Partager</string>
     <string name="action_search">Rechercher</string>
     <string name="search_no_results">Aucun contact ou conversation trouvé.</string>
+    <string name="search_conversation_hint">Rechercher dans la conversation…</string>
+    <string name="search_conversation_no_results">Aucun message trouvé.</string>
 
     <!-- Message Requests -->
     <string name="requests_title">Demandes de messages</string>

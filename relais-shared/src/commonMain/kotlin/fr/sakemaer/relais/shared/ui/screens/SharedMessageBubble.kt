@@ -107,7 +107,10 @@ fun SharedMessageBubble(
     onReact: (String) -> Unit,
     onCopyText: () -> Unit,
     onDelete: () -> Unit,
+    searchQuery: String = "",
+    onSearchResultClick: (() -> Unit)? = null,
 ) {
+    val isSearchMode = onSearchResultClick != null
     var showMenu by remember { mutableStateOf(false) }
     val rowInteractionSource = remember { MutableInteractionSource() }
     val isRowHovered by rowInteractionSource.collectIsHoveredAsState()
@@ -140,7 +143,7 @@ fun SharedMessageBubble(
             horizontalArrangement = if (message.outgoing) Arrangement.End else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (message.outgoing) {
+            if (message.outgoing && !isSearchMode) {
                 SharedMessageActionsTrigger(
                     message = message,
                     myDestHash = myDestHash,
@@ -165,15 +168,22 @@ fun SharedMessageBubble(
                 modifier = Modifier.weight(1f, fill = false).widthIn(max = 460.dp),
             ) {
                 Box(
-                    modifier = Modifier
-                        .clip(bubbleShape)
-                        .onSecondaryClick { showMenu = true }
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                            onLongClick = { showMenu = true },
-                        ),
+                    modifier = if (isSearchMode) {
+                        Modifier
+                            .clip(bubbleShape)
+                            .handCursor()
+                            .clickable(onClick = onSearchResultClick!!)
+                    } else {
+                        Modifier
+                            .clip(bubbleShape)
+                            .onSecondaryClick { showMenu = true }
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                                onLongClick = { showMenu = true },
+                            )
+                    },
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (!senderLabel.isNullOrBlank() && !message.outgoing) {
@@ -202,7 +212,7 @@ fun SharedMessageBubble(
                                     { SharedReplyMediaThumbnail(bitmap = null, isVideo = true) }
                                 }
                                 ReplyQuoteVisualKind.AUDIO -> {
-                                    { SharedReplyVoicePlayButton(isPlaying = isPlayingQuotedVoice, onTogglePlay = onToggleQuotedVoicePlay) }
+                                    { SharedReplyVoicePlayButton(isPlaying = isPlayingQuotedVoice, onTogglePlay = onSearchResultClick ?: onToggleQuotedVoicePlay) }
                                 }
                                 ReplyQuoteVisualKind.FILE -> { { SharedReplyFileIcon() } }
                                 else -> null
@@ -211,12 +221,12 @@ fun SharedMessageBubble(
                                 quoteText = rich.title,
                                 supportingText = rich.subtitle,
                                 leadingContent = leading,
-                                onClick = { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich.title }) },
+                                onClick = onSearchResultClick ?: { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich.title }) },
                             )
                         } else {
                             SharedReplyQuoteBlock(
                                 quoteText = displayReplyQuote.ifBlank { tr("action_reply") },
-                                onClick = { onJumpToReply(message.replyToHash, displayReplyQuote) },
+                                onClick = onSearchResultClick ?: { onJumpToReply(message.replyToHash, displayReplyQuote) },
                             )
                         }
                     }
@@ -235,7 +245,9 @@ fun SharedMessageBubble(
                         onOpenLocation = onOpenLocation,
                         onAddSharedContact = onAddSharedContact,
                         onOpenUrl = onOpenUrl,
-                        onLongPress = { showMenu = true },
+                        onLongPress = { if (!isSearchMode) showMenu = true },
+                        searchQuery = searchQuery,
+                        onSearchResultClick = onSearchResultClick,
                     )
 
                     val hasAttachment = message.attachmentPath.isNotBlank() || message.attachmentSizeBytes > 0L
@@ -267,7 +279,7 @@ fun SharedMessageBubble(
                 }
             }
 
-            if (!message.outgoing) {
+            if (!message.outgoing && !isSearchMode) {
                 SharedMessageActionsTrigger(
                     message = message,
                     myDestHash = myDestHash,
@@ -292,6 +304,7 @@ fun SharedMessageBubble(
             isOutgoing = message.outgoing,
             myDestHash = myDestHash,
             onReact = onReact,
+            onOverrideClick = onSearchResultClick,
         )
     }
 }

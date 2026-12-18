@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,9 @@ import fr.sakemaer.relais.features.media.presentation.RelaisHeroImageThumbnail
 import fr.sakemaer.relais.features.media.presentation.decodeScaledImageBitmap
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
+import androidx.compose.ui.text.AnnotatedString
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
+import fr.sakemaer.relais.shared.ui.components.buildHighlightedSearchAnnotatedString
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,7 +79,13 @@ fun MessageMediaContent(
     onAddSharedContact: (destHash: String, name: String, pk: String) -> Unit,
     onLongPress: (MessageModel) -> Unit = {},
     onOpenUrl: (String) -> Unit = {},
+    searchQuery: String = "",
+    onSearchResultClick: (() -> Unit)? = null,
 ) {
+    val isSearchMode = onSearchResultClick != null
+    val hlBg = MaterialTheme.colorScheme.tertiaryContainer
+    val hlFg = MaterialTheme.colorScheme.onTertiaryContainer
+    val longPressHandler: (MessageModel) -> Unit = if (isSearchMode) { {} } else onLongPress
     if (MessageAttachmentPolicy.isDisplayableImage(
             kind = message.messageKind,
             fileName = message.attachmentName,
@@ -84,10 +93,9 @@ fun MessageMediaContent(
         )
     ) {
         ImageThumbnailContent(
-            message = message,
-            attachmentReader = attachmentReader,
-            onOpenImage = onOpenImage,
-            onLongPress = onLongPress,
+            message = message, attachmentReader = attachmentReader,
+            onOpenImage = { if (isSearchMode) onSearchResultClick() else onOpenImage(it) },
+            onLongPress = longPressHandler, enableLongClick = !isSearchMode,
         )
     } else when (message.messageKind) {
         MessageContentKind.VIDEO -> {
@@ -112,7 +120,7 @@ fun MessageMediaContent(
                     .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black)
-                    .combinedClickable(onClick = { onOpenVideo(message) }, onLongClick = { onLongPress(message) }),
+                    .combinedClickable(onClick = { onSearchResultClick?.invoke() ?: onOpenVideo(message) }, onLongClick = if (isSearchMode) null else { { onLongPress(message) } }),
                 contentAlignment = Alignment.Center,
             ) {
                 thumb?.let {
@@ -149,7 +157,7 @@ fun MessageMediaContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.widthIn(min = 160.dp, max = 240.dp),
             ) {
-                IconButton(onClick = { onToggleVoicePlay(message) }, modifier = Modifier.size(38.dp)) {
+                IconButton(onClick = { onSearchResultClick?.invoke() ?: onToggleVoicePlay(message) }, modifier = Modifier.size(38.dp)) {
                     Icon(
                         imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = stringResource(R.string.bubble_voice_note),
@@ -170,13 +178,17 @@ fun MessageMediaContent(
                 modifier = Modifier
                     .widthIn(max = 240.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .combinedClickable(onClick = { onSaveOrOpenFile(message) }, onLongClick = { onLongPress(message) })
+                    .then(
+                        if (isSearchMode) Modifier.clickable(onClick = onSearchResultClick!!)
+                        else Modifier.combinedClickable(onClick = { onSaveOrOpenFile(message) }, onLongClick = { onLongPress(message) }),
+                    )
                     .padding(4.dp),
             ) {
                 Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(28.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    val fName = message.attachmentName.ifBlank { stringResource(R.string.bubble_file) }
                     Text(
-                        text = message.attachmentName.ifBlank { stringResource(R.string.bubble_file) },
+                        text = if (isSearchMode && searchQuery.isNotBlank()) buildHighlightedSearchAnnotatedString(fName, searchQuery, hlBg, hlFg) else AnnotatedString(fName),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontWeight = FontWeight.Medium,
@@ -201,7 +213,7 @@ fun MessageMediaContent(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                     modifier = Modifier
                         .widthIn(min = 190.dp, max = 250.dp)
-                        .combinedClickable(onClick = { onOpenLocation(lat, lon, isLive) }, onLongClick = { onLongPress(message) }),
+                        .combinedClickable(onClick = { onSearchResultClick?.invoke() ?: onOpenLocation(lat, lon, isLive) }, onLongClick = if (isSearchMode) null else { { onLongPress(message) } }),
                 ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
@@ -257,7 +269,11 @@ fun MessageMediaContent(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             RelaisAvatar(name = name, idHint = dest, size = 36.dp)
                             Column {
-                                Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    text = if (isSearchMode && searchQuery.isNotBlank()) buildHighlightedSearchAnnotatedString(name, searchQuery, hlBg, hlFg) else AnnotatedString(name),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
                                 Text(
                                     stringResource(R.string.bubble_contact_card),
                                     style = MaterialTheme.typography.labelSmall,
@@ -266,11 +282,10 @@ fun MessageMediaContent(
                             }
                         }
                         if (!already) {
-                            Button(
-                                onClick = { onAddSharedContact(dest, name, pk) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.action_add_contact))
+                            if (!isSearchMode) {
+                                Button(onClick = { onAddSharedContact(dest, name, pk) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.action_add_contact))
+                                }
                             }
                         } else {
                             Text(
@@ -289,12 +304,9 @@ fun MessageMediaContent(
     if (message.body.isNotBlank() && message.messageKind != MessageContentKind.CONTACT_CARD) {
         if (message.messageKind != MessageContentKind.TEXT) Spacer(Modifier.height(6.dp))
         LinkifiedMessageText(
-            text = message.body,
-            style = MaterialTheme.typography.bodyLarge,
-            color = LocalContentColor.current,
-            linkColor = MaterialTheme.colorScheme.primary,
-            onOpenUrl = onOpenUrl,
-            onLongPress = { onLongPress(message) },
+            text = message.body, style = MaterialTheme.typography.bodyLarge, color = LocalContentColor.current,
+            linkColor = MaterialTheme.colorScheme.primary, onOpenUrl = onOpenUrl,
+            onLongPress = { longPressHandler(message) }, highlightQuery = searchQuery, linksEnabled = !isSearchMode,
         )
     }
 }
@@ -306,6 +318,7 @@ private fun ImageThumbnailContent(
     attachmentReader: AttachmentContentReader,
     onOpenImage: (MessageModel) -> Unit,
     onLongPress: (MessageModel) -> Unit,
+    enableLongClick: Boolean = true,
 ) {
     val cachedBmp = remember(message.attachmentPath) { MediaThumbnailCache.getImage(message.attachmentPath) }
     val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
@@ -330,7 +343,7 @@ private fun ImageThumbnailContent(
                 .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                .combinedClickable(onClick = { onOpenImage(message) }, onLongClick = { onLongPress(message) }),
+                .combinedClickable(onClick = { onOpenImage(message) }, onLongClick = if (enableLongClick) { { onLongPress(message) } } else null),
             contentAlignment = Alignment.Center,
         ) {
             if (bmp != null) {
@@ -362,7 +375,7 @@ private fun ImageThumbnailContent(
             modifier = Modifier
                 .widthIn(max = 220.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .combinedClickable(onClick = { onOpenImage(message) }, onLongClick = { onLongPress(message) })
+                .combinedClickable(onClick = { onOpenImage(message) }, onLongClick = if (enableLongClick) { { onLongPress(message) } } else null)
                 .padding(6.dp),
         ) {
             Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(26.dp))

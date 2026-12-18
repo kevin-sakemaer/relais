@@ -2,6 +2,60 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.4.5",
+        date = "2026-12-15",
+        title = SharedLocalizedText(
+            en = "Accurate Desktop Notifications & Propagation Deduplication",
+            fr = "Notifications Bureau fiables & déduplication de propagation",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Eliminated duplicate, phantom, and multi-day-old Desktop message notifications by checking inbound storage, reaction targets, and group state atomically before emitting alerts, capping Desktop popups to messages within the last 15 minutes, preserving read_at_ms across duplicate inserts, and gating read-marking and popups strictly on Desktop window focus.",
+                fr = "Suppression des notifications Bureau en double, fantômes ou vieilles de plusieurs jours : vérification atomique du stockage et des cibles de réactions avant alerte, plafonnement des popups Bureau aux messages de moins de 15 minutes, préservation du statut lu lors des doublons et contrôle strict par le focus de fenêtre.",
+            ),
+            SharedLocalizedText(
+                en = "Added persistent known_transient_ids deduplication on Desktop and MDU-safe batched LXMF /get propagation acknowledgment and purge so relayed messages are acknowledged once and not re-fetched or re-notified.",
+                fr = "Ajout de la déduplication persistante known_transient_ids sur Bureau et d’un acquittement/purge LXMF /get par lots compatibles MDU pour éviter de re-télécharger ou re-notifier les messages propagés.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.4.4",
+        date = "2026-12-15",
+        title = SharedLocalizedText(
+            en = "Crystal-Clear Desktop Call Audio, Call Ringing & Preserved Drafts",
+            fr = "Audio d’appel Bureau clair, sonnerie entrante & conservation du brouillon",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed garbled and choppy Desktop voice call audio by decoding complete RFC 6716 Opus packets (preserving TOC headers for 20 ms and 60 ms multi-frame packets), decoupling speaker playback onto a dedicated buffered queue, repacking outbound 60 ms LXST frames, applying live profile switches, and serializing outbound audio transmission.",
+                fr = "Correction du son haché et incompréhensible lors des appels vocaux sur Bureau : décodage direct des paquets Opus RFC 6716 complets (avec en-tête TOC pour 20 ms et 60 ms), file de lecture audio dédiée non bloquante, regroupement sortant 60 ms LXST, prise en compte des changements de profil en direct et envoi ordonné.",
+            ),
+            SharedLocalizedText(
+                en = "Added an incoming voice call ringtone, critical OS notification, and window attention request on Desktop, and preserved in-progress message drafts and reply targets across call screens on Desktop and Tablet.",
+                fr = "Ajout d’une sonnerie d’appel entrant, d’une notification système prioritaire et d’une demande d’attention fenêtre sur Bureau, et conservation du texte saisi et de la réponse en cours lorsqu’un appel s’affiche sur Bureau et Tablette.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.4.3",
+        date = "2026-12-15",
+        title = SharedLocalizedText(
+            en = "Reliable Video Playback & Aspect-Ratio Thumbnails",
+            fr = "Lecture vidéo fiable & vignettes au bon ratio",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed Android black-screen video playback by rendering Media3 PlayerView with TextureView inside the Compose dialog, adding loading/error states, lifecycle pause/resume, and an external player fallback.",
+                fr = "Correction de l’écran noir lors de la lecture vidéo sur Android grâce à l’utilisation de TextureView dans PlayerView, avec indicateur de chargement, gestion d’erreurs, cycle de vie et ouverture externe de secours.",
+            ),
+            SharedLocalizedText(
+                en = "Fixed Desktop video opening (off-EDT streaming decryption into a private export cache, sanitized filenames with fallback extensions, Linux xdg-open priority, and clickable videos in Shared Media) and preserved original aspect ratios on image and video thumbnails across Android and Desktop.",
+                fr = "Correction de l’ouverture des vidéos sur Bureau (déchiffrement en streaming hors thread UI dans un cache privé, noms assainis avec extension de secours, priorité xdg-open sous Linux et lecture depuis Médias partagés) et conservation du ratio d’origine des vignettes image et vidéo sur Android et Bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.4.2",
         date = "2026-12-15",
         title = SharedLocalizedText(
@@ -332,52 +386,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Launched the native Compose Multiplatform Desktop client with identical Signal-style 3/4-pane UI, encrypted SQLite storage, Reticulum LAN/TCP+IFAC networking, LXST Opus voice calls, telemetry map, and Linux/macOS/Windows packaging.",
                 fr = "Lancement du client Bureau natif Compose Multiplatform avec l’interface 3/4 colonnes identique à la tablette, stockage SQLite chiffré, réseau Reticulum LAN/TCP+IFAC, appels vocaux LXST Opus, carte télémétrie et packaging Linux/macOS/Windows.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.32",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Unified Close Button Across Tablet Overlays",
-            fr = "Bouton fermer unifié sur Tablette & Bureau",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Replaced left back arrows with a consistent far-right close (×) button across New Chat, New Call, New Group, Search, Message Requests, Archived Chats, and Contact/Group panels on Tablet & Desktop.",
-                fr = "Remplacement de la flèche retour par une croix (×) à droite sur Nouvelle discussion, Nouvel appel, Nouveau groupe, Recherche, Demandes de messages, Discussions archivées et fiches Contact/Groupe sur Tablette & Bureau.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.31",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Clean Tab State Reset on Tablet & Desktop",
-            fr = "Réinitialisation des onglets sur Tablette & Bureau",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Reset active conversation and panel state when switching between Messages and Calls (or returning from Settings/QR), ensuring Calls no longer keeps an open conversation in the right pane.",
-                fr = "Réinitialisation de la conversation et des panneaux ouverts lors du changement entre Messages et Appels (ou au retour depuis Paramètres/QR), évitant qu'une conversation reste affichée à droite dans Appels.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.30",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Full-Workspace QR Scanner & Bounded Camera Preview",
-            fr = "Scanner QR pleine largeur & aperçu caméra maîtrisé",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Expanded the QR Scanner to use the full workspace beside the left navigation rail on Tablet/Desktop (highlighting the QR rail icon and removing the redundant close button).",
-                fr = "Affichage du Scanner QR sur toute la largeur disponible à côté du rail gauche sur Tablette & Bureau (icône QR mise en surbrillance et suppression du bouton fermer redondant).",
-            ),
-            SharedLocalizedText(
-                en = "Bounded the QR camera preview size and action controls on wide screens so the viewfinder, hint text, and manual link field fit cleanly without overflowing vertically.",
-                fr = "Limitation de la taille de l'aperçu caméra QR et des champs sur grand écran afin que le viseur, l'aide et le champ de collage restent confortablement visibles sans débordement vertical.",
             ),
         ),
     ),

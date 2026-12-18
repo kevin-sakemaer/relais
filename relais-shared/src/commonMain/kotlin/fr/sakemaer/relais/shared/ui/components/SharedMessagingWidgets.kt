@@ -155,7 +155,24 @@ fun SharedLinkifiedMessageText(
     onOpenUrl: (String) -> Unit,
     onLongPress: () -> Unit = {},
     modifier: Modifier = Modifier,
+    highlightQuery: String = "",
+    linksEnabled: Boolean = true,
 ) {
+    val highlightBg = MaterialTheme.colorScheme.tertiaryContainer
+    val highlightFg = MaterialTheme.colorScheme.onTertiaryContainer
+    if (!linksEnabled) {
+        if (highlightQuery.isNotBlank()) {
+            Text(
+                text = buildHighlightedSearchAnnotatedString(text, highlightQuery, highlightBg, highlightFg),
+                style = style,
+                color = color,
+                modifier = modifier,
+            )
+        } else {
+            Text(text = text, style = style, color = color, modifier = modifier)
+        }
+        return
+    }
     val links = remember(text) { MessageLinkParser.extractLinks(text) }
     if (links.isEmpty()) {
         Text(text = text, style = style, color = color, modifier = modifier)

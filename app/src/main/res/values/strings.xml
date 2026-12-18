@@ -54,6 +54,8 @@
     <string name="action_share">Share</string>
     <string name="action_search">Search</string>
     <string name="search_no_results">No matching contacts or conversations.</string>
+    <string name="search_conversation_hint">Search in conversation…</string>
+    <string name="search_conversation_no_results">No matching messages.</string>
 
     <!-- Message Requests -->
     <string name="requests_title">Message requests</string>

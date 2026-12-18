@@ -29,6 +29,7 @@ import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.contacts.domain.model.ContactModel
 import fr.sakemaer.relais.features.groups.domain.model.GroupMembershipStatus
 import fr.sakemaer.relais.features.groups.domain.model.GroupModel
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.features.messaging.domain.TypingIndicatorPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationPreview
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationSettings
@@ -48,6 +49,10 @@ fun buildPartitionedConversations(
     activeLiveConversationIds: Set<String> = emptySet(),
     selfNoteTitle: String = "",
     typingByConversation: Map<String, List<PeerTypingState>> = emptyMap(),
+    callOngoing: Boolean = false,
+    activeCallDestHash: String = "",
+    activeCallPeerIdentityHash: String = "",
+    activeCallIsVideo: Boolean = false,
 ): Pair<List<ConversationListItemUi>, List<ConversationListItemUi>> {
     val all = ArrayList<ConversationListItemUi>(trustedContacts.size + groups.size + 1)
     val contactNames = trustedContacts.associate { it.destHash.lowercase() to it.displayName }
@@ -90,6 +95,16 @@ fun buildPartitionedConversations(
                     active = typingByConversation[cleanId].orEmpty(),
                     isGroup = false,
                     nameResolver = { c.displayName },
+                ),
+                activeCallKind = ConversationListStatusPolicy.resolveActiveCallKind(
+                    conversationId = c.destHash,
+                    isGroup = false,
+                    isSelfNote = false,
+                    contactIdentityHash = c.identityHash,
+                    callOngoing = callOngoing,
+                    activeCallDestHash = activeCallDestHash,
+                    activeCallPeerIdentityHash = activeCallPeerIdentityHash,
+                    isVideoCall = activeCallIsVideo,
                 ),
             ),
         )

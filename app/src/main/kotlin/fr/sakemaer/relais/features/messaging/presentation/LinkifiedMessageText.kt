@@ -15,6 +15,8 @@ fun LinkifiedMessageText(
     onOpenUrl: (String) -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    highlightQuery: String = "",
+    linksEnabled: Boolean = true,
 ) = SharedLinkifiedMessageText(
     text = text,
     style = style,
@@ -23,4 +25,6 @@ fun LinkifiedMessageText(
     onOpenUrl = onOpenUrl,
     onLongPress = onLongPress,
     modifier = modifier,
+    highlightQuery = highlightQuery,
+    linksEnabled = linksEnabled,
 )
