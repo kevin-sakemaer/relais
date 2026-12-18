@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.calls.presentation.CallsListScreen
 import fr.sakemaer.relais.features.contacts.presentation.ContactsPickerSheet
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.features.messaging.presentation.ChatsListScreen
 import fr.sakemaer.relais.features.messaging.presentation.ChatsSearchScreen
@@ -128,18 +129,19 @@ fun RelaisRootApp(
     val trustedContacts = homeState.trustedContacts
     val selfNoteTitle = stringResource(R.string.self_note_title)
     val typingMap = if (homeState.typingIndicatorsEnabled) homeState.typingByConversation else emptyMap()
+    val callOngoingNow = RelaisAdaptiveLayoutPolicy.isCallOngoing(runtime.callSnapshot.state)
+    val callIsVideoNow = runtime.videoCallSnapshot.let { ConversationListStatusPolicy.isVideoCallActive(it.hasHadVideoInSession, it.localVideoEnabled, it.remoteVideoEnabled, it.remoteRequestedVideoOnRing) }
     val (activeChats, archivedChats) = remember(
         trustedContacts, homeState.pendingRequestPreviews, homeState.allowUnknownMessages,
-        homeState.groups, homeState.summaries, homeState.convPrefs, homeState.activeLiveIds, selfNoteTitle, typingMap,
+        homeState.groups, homeState.summaries, homeState.convPrefs, homeState.activeLiveIds,
+        selfNoteTitle, typingMap, callOngoingNow, runtime.activeCallDestHash, runtime.callSnapshot.peerIdentityHex, callIsVideoNow,
     ) {
         buildPartitionedConversations(
             trustedContacts = if (homeState.allowUnknownMessages) trustedContacts + homeState.pendingRequestPreviews.map { it.contact } else trustedContacts,
-            groups = homeState.groups,
-            summaries = homeState.summaries,
-            prefs = homeState.convPrefs,
-            activeLiveConversationIds = homeState.activeLiveIds,
-            selfNoteTitle = selfNoteTitle,
-            typingByConversation = typingMap,
+            groups = homeState.groups, summaries = homeState.summaries, prefs = homeState.convPrefs,
+            activeLiveConversationIds = homeState.activeLiveIds, selfNoteTitle = selfNoteTitle, typingByConversation = typingMap,
+            callOngoing = callOngoingNow, activeCallDestHash = runtime.activeCallDestHash,
+            activeCallPeerIdentityHash = runtime.callSnapshot.peerIdentityHex, activeCallIsVideo = callIsVideoNow,
         )
     }
     val allSearchItems = remember(activeChats, archivedChats) { activeChats + archivedChats }

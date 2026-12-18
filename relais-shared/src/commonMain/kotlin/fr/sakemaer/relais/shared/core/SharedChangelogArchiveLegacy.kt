@@ -2,6 +2,52 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.32",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Unified Close Button Across Tablet Overlays",
+            fr = "Bouton fermer unifié sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced left back arrows with a consistent far-right close (×) button across New Chat, New Call, New Group, Search, Message Requests, Archived Chats, and Contact/Group panels on Tablet & Desktop.",
+                fr = "Remplacement de la flèche retour par une croix (×) à droite sur Nouvelle discussion, Nouvel appel, Nouveau groupe, Recherche, Demandes de messages, Discussions archivées et fiches Contact/Groupe sur Tablette & Bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.31",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Clean Tab State Reset on Tablet & Desktop",
+            fr = "Réinitialisation des onglets sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Reset active conversation and panel state when switching between Messages and Calls (or returning from Settings/QR), ensuring Calls no longer keeps an open conversation in the right pane.",
+                fr = "Réinitialisation de la conversation et des panneaux ouverts lors du changement entre Messages et Appels (ou au retour depuis Paramètres/QR), évitant qu'une conversation reste affichée à droite dans Appels.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.30",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Full-Workspace QR Scanner & Bounded Camera Preview",
+            fr = "Scanner QR pleine largeur & aperçu caméra maîtrisé",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Expanded the QR Scanner to use the full workspace beside the left navigation rail on Tablet/Desktop (highlighting the QR rail icon and removing the redundant close button).",
+                fr = "Affichage du Scanner QR sur toute la largeur disponible à côté du rail gauche sur Tablette & Bureau (icône QR mise en surbrillance et suppression du bouton fermer redondant).",
+            ),
+            SharedLocalizedText(
+                en = "Bounded the QR camera preview size and action controls on wide screens so the viewfinder, hint text, and manual link field fit cleanly without overflowing vertically.",
+                fr = "Limitation de la taille de l'aperçu caméra QR et des champs sur grand écran afin que le viseur, l'aide et le champ de collage restent confortablement visibles sans débordement vertical.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.29",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -326,70 +372,6 @@ internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = li
             SharedLocalizedText(
                 en = "Fixed distorted camera preview inside the square QR viewfinder by selecting supported Camera2 stream sizes and applying a center-crop aspect-ratio transform.",
                 fr = "Correction de la déformation de l’aperçu caméra dans le carré du scanner QR grâce à la sélection de résolutions Camera2 supportées et à un recadrage centré conservant le ratio.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.9",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Live Route & Hop Indicator in Chats",
-            fr = "Indicateur d’interface et de sauts en direct",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a live subtitle beneath the contact name showing the active transport interface (Local, Internet, BLE, LoRa, Mesh) and hop count, updating automatically on route upgrades.",
-                fr = "Ajout d’un sous-titre en direct sous le nom du contact indiquant l’interface utilisée (Local, Internet, BLE, LoRa, Mesh) et le nombre de sauts, mis à jour automatiquement.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.8",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Direct Wi-Fi LAN Routing Priority",
-            fr = "Priorité au routage direct Wi-Fi LAN",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Protected 1-hop direct Wi-Fi LAN routes in PathTable against being overwritten by 2-hop TCP relay announces, and allowed shorter-hop LAN announces/LRPROOFs to upgrade existing TCP routes immediately.",
-                fr = "Protection des routes directes Wi-Fi à 1 saut dans PathTable contre l’écrasement par un relais TCP à 2 sauts, et bascule immédiate vers le LAN dès réception d’un announce ou LRPROOF plus court.",
-            ),
-            SharedLocalizedText(
-                en = "Added parallel LINKREQUEST probing on AutoInterface Wi-Fi LAN, instant local path-request replies, immediate announce on LAN peer discovery, and IPv4 subnet broadcast fallback when routers filter IPv6 multicast.",
-                fr = "Envoi parallèle de LINKREQUEST sur le Wi-Fi local, réponses locales aux path-requests, annonce immédiate à la découverte d’un pair Wi-Fi et découverte/transport IPv4 en secours si le routeur filtre le multicast IPv6.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.7",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "4-5x Faster Transfers & Startup Recovery",
-            fr = "Transferts 4-5× plus rapides & reprise au démarrage",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added adaptive RnsResource receive window scaling (up to 75 packets per round-trip on fast links) and faster sender pacing to significantly speed up large files and APK transfers.",
-                fr = "Ajout d’une fenêtre RnsResource adaptative (jusqu’à 75 paquets par aller-retour sur liens rapides) et accélération de l’envoi pour transférer les gros fichiers et APK bien plus rapidement.",
-            ),
-            SharedLocalizedText(
-                en = "Added automatic recovery on service startup for messages left in SENDING after an app update or process kill (recent sends re-queue; expired ones mark failed).",
-                fr = "Reprise automatique au démarrage des messages restés en attente d’envoi après une mise à jour ou fermeture forcée (remise en file des récents, passage en erreur des anciens).",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.6",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Smooth Media Conversation Layout",
-            fr = "Affichage fluide des images & vidéos",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Eliminated layout jumps when opening or scrolling conversations with images and videos by using deterministic thumbnail dimensions, an in-memory LRU thumbnail cache, and clean initial scroll positioning.",
-                fr = "Suppression des sauts de mise en page à l’ouverture ou au défilement d’une conversation avec images ou vidéos grâce à des dimensions de vignettes fixes, un cache LRU en mémoire et un positionnement initial propre.",
             ),
         ),
     ),

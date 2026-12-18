@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,6 +36,7 @@ import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.features.media.domain.MediaFallbackReason
 import fr.sakemaer.relais.features.messaging.domain.ConversationCallEvent
 import fr.sakemaer.relais.features.messaging.domain.ConversationDateHeaderPolicy
+import fr.sakemaer.relais.features.messaging.domain.ConversationMessageSearchPolicy
 import fr.sakemaer.relais.features.messaging.domain.ConversationTimelineEntry
 import fr.sakemaer.relais.features.messaging.domain.ConversationTimelinePolicy
 import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentPolicy
@@ -51,6 +52,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedConversationCallEventRow
 import fr.sakemaer.relais.shared.ui.components.SharedConversationDateDividerRow
 import fr.sakemaer.relais.shared.ui.components.SharedConversationFloatingDatePill
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
+import fr.sakemaer.relais.shared.ui.components.SharedConversationSearchTopBar
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
@@ -128,7 +130,11 @@ fun SharedConversationPane(
     var showLoraMediaHelp by remember(conversationId) { mutableStateOf(false) }
     var highlightedMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
+    var isSearchActive by remember(conversationId) { mutableStateOf(false) }
+    var searchQuery by remember(conversationId) { mutableStateOf("") }
+    var pendingJumpMessageHash by remember(conversationId) { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val searchListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val displayMessages = remember(messages) { messages.asReversed() }
     val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
@@ -138,15 +144,39 @@ fun SharedConversationPane(
     val timelineEntries = remember(baseTimeline) {
         ConversationDateHeaderPolicy.withDayDividers(baseTimeline, ::localCalendarDayOf)
     }
+    val filteredSearchMessages = remember(displayMessages, searchQuery, isGroup, senderNameResolver) {
+        ConversationMessageSearchPolicy.filterMessages(
+            messages = displayMessages, rawQuery = searchQuery,
+            bodyOf = { it.body }, attachmentNameOf = { it.attachmentName },
+            senderNameOf = { m -> if (isGroup && !m.outgoing) senderNameResolver(m.senderDestHash) else null },
+        )
+    }
+    val searchEntries = remember(filteredSearchMessages, isSearchActive) {
+        if (!isSearchActive) emptyList()
+        else ConversationDateHeaderPolicy.withDayDividers(
+            ConversationTimelinePolicy.buildReversedTimeline(filteredSearchMessages, emptyList(), { it.messageHash }, { it.timestampMs }),
+            ::localCalendarDayOf,
+        )
+    }
     val timelineKeys = remember(timelineEntries) { timelineEntries.mapTo(HashSet()) { it.itemKey } }
     val todayLabel = tr("date_today")
     val yesterdayLabel = tr("date_yesterday")
     val currentTodayDay = remember(timelineEntries.size) { localCalendarDayOf(System.currentTimeMillis()) }
 
     LaunchedEffect(highlightedMessageHash, highlightNonce) {
-        if (highlightedMessageHash != null) {
-            delay(1400L)
-            highlightedMessageHash = null
+        if (highlightedMessageHash != null) { delay(1400L); highlightedMessageHash = null }
+    }
+    LaunchedEffect(isSearchActive, pendingJumpMessageHash, timelineEntries) {
+        val targetHash = pendingJumpMessageHash ?: return@LaunchedEffect
+        if (isSearchActive) return@LaunchedEffect
+        val targetIdx = ConversationMessageSearchPolicy.findMessageLazyIndex(
+            entries = timelineEntries, targetMessageHash = targetHash, hasLeadingItem = typingSummary != null,
+            hashOf = { (it as? ConversationTimelineEntry.Message)?.message?.messageHash },
+        )
+        pendingJumpMessageHash = null
+        if (targetIdx != null) {
+            highlightedMessageHash = targetHash; highlightNonce++
+            listState.scrollToItem(targetIdx)
         }
     }
 
@@ -167,59 +197,56 @@ fun SharedConversationPane(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    SharedConversationHeader(
-                        conversationId = conversationId,
-                        title = title,
-                        isSelfNote = isSelfNote,
-                        isSharingLiveLocation = isSharingLiveLocation,
-                        routeSummary = routeSummary,
-                        routeSummaryColor = routeSummaryColor,
-                        avatarSize = 38.dp,
-                        onClick = onOpenInfo,
-                    )
-                },
-                actions = {
-                    if (onStartCall != null) {
-                        IconButton(onClick = onStartCall, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
-                            Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
+            if (isSearchActive) {
+                SharedConversationSearchTopBar(
+                    query = searchQuery,
+                    matchCount = filteredSearchMessages.size,
+                    onQueryChange = { searchQuery = it },
+                    onClose = { isSearchActive = false; searchQuery = "" },
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        SharedConversationHeader(
+                            conversationId = conversationId, title = title, isSelfNote = isSelfNote,
+                            isSharingLiveLocation = isSharingLiveLocation, routeSummary = routeSummary,
+                            routeSummaryColor = routeSummaryColor, avatarSize = 38.dp, onClick = onOpenInfo,
+                        )
+                    },
+                    actions = {
+                        if (onStartCall != null) {
+                            IconButton(onClick = onStartCall, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
+                                Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
+                            }
                         }
-                    }
-                    if (onStartVideoCall != null) {
-                        IconButton(onClick = onStartVideoCall, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
-                            Icon(Icons.Default.Videocam, contentDescription = tr("calls_video_call"))
+                        if (onStartVideoCall != null) {
+                            IconButton(onClick = onStartVideoCall, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
+                                Icon(Icons.Default.Videocam, contentDescription = tr("calls_video_call"))
+                            }
                         }
-                    }
-                    IconButton(onClick = onOpenInfo, modifier = Modifier.handCursor()) {
-                        Icon(Icons.Default.Info, contentDescription = tr("action_info"))
-                    }
-                },
-            )
+                        IconButton(onClick = { isSearchActive = true }, modifier = Modifier.handCursor()) {
+                            Icon(Icons.Default.Search, contentDescription = tr("action_search"))
+                        }
+                    },
+                )
+            }
         },
         bottomBar = {
-            SharedConversationComposer(
-                draft = currentDraft,
-                replyTarget = currentReplyTarget,
-                pendingAttachment = pendingAttachment,
-                isPreparingMedia = isPreparingMedia,
-                isRecordingVoice = isRecordingVoice,
-                loraMediaFallbackReason = loraMediaFallbackReason,
-                imageLoader = imageLoader,
-                onDraftChange = setDraft,
-                onCancelReply = { setReplyTarget(null) },
-                onRemovePendingAttachment = onRemovePendingAttachment,
-                onAttachFile = onAttachFile,
-                onShowLoraHelp = { showLoraMediaHelp = true },
-                onTypingChanged = onTypingChanged,
-                onSend = {
-                    onSendText(PendingAttachmentPolicy.resolveCaptionToSend(currentDraft), currentReplyTarget)
-                    setDraft("")
-                    setReplyTarget(null)
-                    onTypingChanged(false)
-                },
-                onToggleVoiceRecord = onToggleVoiceRecord,
-            )
+            if (!isSearchActive) {
+                SharedConversationComposer(
+                    draft = currentDraft, replyTarget = currentReplyTarget, pendingAttachment = pendingAttachment,
+                    isPreparingMedia = isPreparingMedia, isRecordingVoice = isRecordingVoice,
+                    loraMediaFallbackReason = loraMediaFallbackReason, imageLoader = imageLoader,
+                    onDraftChange = setDraft, onCancelReply = { setReplyTarget(null) },
+                    onRemovePendingAttachment = onRemovePendingAttachment, onAttachFile = onAttachFile,
+                    onShowLoraHelp = { showLoraMediaHelp = true }, onTypingChanged = onTypingChanged,
+                    onSend = {
+                        onSendText(PendingAttachmentPolicy.resolveCaptionToSend(currentDraft), currentReplyTarget)
+                        setDraft(""); setReplyTarget(null); onTypingChanged(false)
+                    },
+                    onToggleVoiceRecord = onToggleVoiceRecord,
+                )
+            }
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -227,7 +254,16 @@ fun SharedConversationPane(
                 SharedConversationActiveCallBanner(state = activeCallBanner)
             }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (timelineEntries.isEmpty() && typingSummary == null) {
+                if (isSearchActive) {
+                    SharedConversationSearchList(
+                        listState = searchListState, entries = searchEntries, searchQuery = searchQuery,
+                        isGroup = isGroup, myDestHash = myDestHash, messagesByHash = messagesByHash,
+                        senderNameResolver = senderNameResolver, imageLoader = imageLoader,
+                        videoThumbLoader = videoThumbLoader, cachedVideoThumbLoader = cachedVideoThumbLoader,
+                        currentTodayDay = currentTodayDay, todayLabel = todayLabel, yesterdayLabel = yesterdayLabel,
+                        onSelectMessage = { msg -> pendingJumpMessageHash = msg.messageHash; isSearchActive = false; searchQuery = "" },
+                    )
+                } else if (timelineEntries.isEmpty() && typingSummary == null) {
                     SharedEmptyState(title = tr("empty_chats_title"))
                 } else {
                     LazyColumn(

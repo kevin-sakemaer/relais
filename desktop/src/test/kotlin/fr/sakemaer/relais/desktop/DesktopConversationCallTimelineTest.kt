@@ -290,31 +290,33 @@ class DesktopConversationCallTimelineTest {
 
     @Test
     fun rendersGroupedChangelogSectionsInFrenchAndEnglish() {
-        DesktopComposeUiTest(width = 960, height = 2200, density = Density(2f)).runTest {
+        DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.LIGHT, languageTag = "fr") {
                     SharedChangelogScreen(onBack = {})
                 }
             }
             waitForIdle()
+            onNodeWithText("v0.5.2").assertExists()
             onNodeWithText("v0.5.1").assertExists()
             onNodeWithText("v0.5.0").assertExists()
             assertTrue(onAllNodesWithText("Appels & Visio").fetchSemanticsNodes().size >= 2)
-            onNodeWithText("Conversations").assertExists()
+            assertTrue(onAllNodesWithText("Conversations").fetchSemanticsNodes().size >= 2)
             onNodeWithText("Contacts").assertExists()
             onNodeWithText("Divers").assertExists()
         }
-        DesktopComposeUiTest(width = 960, height = 2200, density = Density(2f)).runTest {
+        DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
                     SharedChangelogScreen(onBack = {})
                 }
             }
             waitForIdle()
+            onNodeWithText("v0.5.2").assertExists()
             onNodeWithText("v0.5.1").assertExists()
             onNodeWithText("v0.5.0").assertExists()
             assertTrue(onAllNodesWithText("Calls & Video").fetchSemanticsNodes().size >= 2)
-            onNodeWithText("Conversations").assertExists()
+            assertTrue(onAllNodesWithText("Conversations").fetchSemanticsNodes().size >= 2)
             onNodeWithText("Contacts").assertExists()
             onNodeWithText("Misc").assertExists()
         }

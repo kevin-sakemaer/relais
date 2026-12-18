@@ -26,6 +26,7 @@ fun SharedMessageReactionPills(
     isOutgoing: Boolean,
     myDestHash: String,
     onReact: (String) -> Unit,
+    onOverrideClick: (() -> Unit)? = null,
 ) {
     if (reactions.isEmpty()) return
     val grouped = reactions.groupBy { it.emoji }
@@ -37,7 +38,7 @@ fun SharedMessageReactionPills(
     ) {
         grouped.forEach { (emoji, list) ->
             val mine = list.any { it.senderHash.equals(myDestHash, ignoreCase = true) }
-            val canToggle = MessageReactionPolicy.canToggleReactionPill(isOutgoing, mine)
+            val canToggle = onOverrideClick != null || MessageReactionPolicy.canToggleReactionPill(isOutgoing, mine)
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -46,7 +47,7 @@ fun SharedMessageReactionPills(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .handCursor(canToggle)
-                    .clickable(enabled = canToggle) { onReact(emoji) },
+                    .clickable(enabled = canToggle) { onOverrideClick?.invoke() ?: onReact(emoji) },
             ) {
                 Text(
                     text = if (list.size > 1) "$emoji ${list.size}" else emoji,

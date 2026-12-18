@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.core.SharedConversationItem
 import fr.sakemaer.relais.shared.core.SharedGroup
@@ -70,6 +71,7 @@ import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
 import fr.sakemaer.relais.shared.ui.components.SharedMenuActionItem
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.components.onSecondaryClick
+import fr.sakemaer.relais.shared.ui.components.resolveSharedOutgoingTick
 import fr.sakemaer.relais.shared.ui.theme.tr
 import java.text.Normalizer
 import java.text.SimpleDateFormat
@@ -232,6 +234,14 @@ fun SharedConversationRow(
     val timeLabel = if (item.sortTimestampMs > 0L) {
         SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.sortTimestampMs))
     } else ""
+    val outgoingTick = item.lastMessage?.takeIf { msg ->
+        ConversationListStatusPolicy.shouldShowOutgoingStatusInList(
+            hasLastMessage = true,
+            isOutgoing = msg.outgoing,
+            isSelfNote = item.isSelfNote,
+            unreadCount = item.unreadCount,
+        )
+    }?.let { resolveSharedOutgoingTick(it.deliveryState, it.peerReadAtMs) }
 
     Box {
         SharedConversationRowContent(
@@ -248,6 +258,8 @@ fun SharedConversationRow(
             isVoiceTyping = item.typingSummary?.primaryActivity == SharedTypingActivity.VOICE,
             timeLabel = timeLabel,
             unreadCount = item.unreadCount,
+            lastMessageOutgoingTick = outgoingTick,
+            activeCallKind = item.activeCallKind,
             modifier = Modifier
                 .onSecondaryClick { menuExpanded = true }
                 .combinedClickable(onClick = onClick, onLongClick = { menuExpanded = true }),
