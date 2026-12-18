@@ -44,6 +44,7 @@ import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.core.formatAttachmentSize
 import fr.sakemaer.relais.shared.ui.components.SharedLinkifiedMessageText
+import fr.sakemaer.relais.shared.ui.components.buildHighlightedSearchAnnotatedString
 import fr.sakemaer.relais.shared.ui.components.handCursor
 import fr.sakemaer.relais.shared.ui.theme.tr
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +66,17 @@ internal fun SharedMessageBodyContent(
     onAddSharedContact: () -> Unit,
     onOpenUrl: (String) -> Unit = {},
     onLongPress: () -> Unit = {},
+    searchQuery: String = "",
+    onSearchResultClick: (() -> Unit)? = null,
 ) {
+    val isSearchMode = onSearchResultClick != null
+    val hlBg = MaterialTheme.colorScheme.tertiaryContainer
+    val hlFg = MaterialTheme.colorScheme.onTertiaryContainer
+    val tapImage = onSearchResultClick ?: onOpenImage
+    val tapAttachment = onSearchResultClick ?: onOpenAttachment
+    val tapVoice = onSearchResultClick ?: onToggleVoicePlay
+    val tapLocation = onSearchResultClick ?: onOpenLocation
+    val tapAddContact = onSearchResultClick ?: onAddSharedContact
     when (message.kind) {
         SharedMessageKind.IMAGE -> {
             val previewMeta = remember(message.metadataJson) { MediaPreviewMetadata.parse(message.metadataJson) }
@@ -88,7 +99,7 @@ internal fun SharedMessageBodyContent(
                             .size(width = thumbBox.widthDp.dp, height = thumbBox.heightDp.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .handCursor()
-                            .clickable(onClick = onOpenImage),
+                            .clickable(onClick = tapImage),
                     )
                 } else {
                     Box(
@@ -97,7 +108,7 @@ internal fun SharedMessageBodyContent(
                             .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                             .handCursor()
-                            .clickable(onClick = onOpenImage),
+                            .clickable(onClick = tapImage),
                     )
                 }
             }
@@ -108,6 +119,8 @@ internal fun SharedMessageBodyContent(
                 linkColor = MaterialTheme.colorScheme.primary,
                 onOpenUrl = onOpenUrl,
                 onLongPress = onLongPress,
+                highlightQuery = searchQuery,
+                linksEnabled = !isSearchMode,
             )
         }
         SharedMessageKind.AUDIO -> {
@@ -115,7 +128,7 @@ internal fun SharedMessageBodyContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onToggleVoicePlay, modifier = Modifier.size(36.dp).handCursor()) {
+                IconButton(onClick = tapVoice, modifier = Modifier.size(36.dp).handCursor()) {
                     Icon(if (isPlayingVoice) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
                 }
                 Column {
@@ -156,7 +169,7 @@ internal fun SharedMessageBodyContent(
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.Black)
                         .handCursor()
-                        .clickable(onClick = onOpenAttachment),
+                        .clickable(onClick = tapAttachment),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (thumbBmp != null) {
@@ -191,13 +204,14 @@ internal fun SharedMessageBodyContent(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .handCursor()
-                        .clickable(onClick = onOpenAttachment)
+                        .clickable(onClick = tapAttachment)
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
                     Icon(Icons.Default.Videocam, contentDescription = null)
                     Column(modifier = Modifier.weight(1f)) {
+                        val videoTitle = message.attachmentName.ifBlank { tr("bubble_video") }
                         Text(
-                            message.attachmentName.ifBlank { tr("bubble_video") },
+                            text = if (isSearchMode && searchQuery.isNotBlank()) buildHighlightedSearchAnnotatedString(videoTitle, searchQuery, hlBg, hlFg) else androidx.compose.ui.text.AnnotatedString(videoTitle),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -215,6 +229,8 @@ internal fun SharedMessageBodyContent(
                 linkColor = MaterialTheme.colorScheme.primary,
                 onOpenUrl = onOpenUrl,
                 onLongPress = onLongPress,
+                highlightQuery = searchQuery,
+                linksEnabled = !isSearchMode,
             )
         }
         SharedMessageKind.FILE -> {
@@ -224,13 +240,14 @@ internal fun SharedMessageBodyContent(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .handCursor()
-                    .clickable(onClick = onOpenAttachment)
+                    .clickable(onClick = tapAttachment)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 Icon(Icons.Default.AttachFile, contentDescription = null)
                 Column(modifier = Modifier.weight(1f)) {
+                    val fileTitle = message.attachmentName.ifBlank { "attachment" }
                     Text(
-                        message.attachmentName.ifBlank { "attachment" },
+                        text = if (isSearchMode && searchQuery.isNotBlank()) buildHighlightedSearchAnnotatedString(fileTitle, searchQuery, hlBg, hlFg) else androidx.compose.ui.text.AnnotatedString(fileTitle),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
@@ -239,8 +256,10 @@ internal fun SharedMessageBodyContent(
                     val sizeLabel = formatAttachmentSize(message.attachmentSizeBytes)
                     if (sizeLabel.isNotEmpty()) Text(sizeLabel, style = MaterialTheme.typography.labelSmall, color = fgColor.copy(alpha = 0.75f))
                 }
-                IconButton(onClick = onSaveAttachment, modifier = Modifier.size(32.dp).handCursor()) {
-                    Icon(Icons.Default.Download, contentDescription = tr("action_download"), modifier = Modifier.size(18.dp))
+                if (!isSearchMode) {
+                    IconButton(onClick = onSaveAttachment, modifier = Modifier.size(32.dp).handCursor()) {
+                        Icon(Icons.Default.Download, contentDescription = tr("action_download"), modifier = Modifier.size(18.dp))
+                    }
                 }
             }
             if (message.body.isNotBlank()) SharedLinkifiedMessageText(
@@ -250,6 +269,8 @@ internal fun SharedMessageBodyContent(
                 linkColor = MaterialTheme.colorScheme.primary,
                 onOpenUrl = onOpenUrl,
                 onLongPress = onLongPress,
+                highlightQuery = searchQuery,
+                linksEnabled = !isSearchMode,
             )
         }
         SharedMessageKind.LOCATION -> {
@@ -259,7 +280,7 @@ internal fun SharedMessageBodyContent(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .handCursor()
-                    .clickable(onClick = onOpenLocation)
+                    .clickable(onClick = tapLocation)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             ) {
                 Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF22A06B))
@@ -272,6 +293,8 @@ internal fun SharedMessageBodyContent(
                         linkColor = MaterialTheme.colorScheme.primary,
                         onOpenUrl = onOpenUrl,
                         onLongPress = onLongPress,
+                        highlightQuery = searchQuery,
+                        linksEnabled = !isSearchMode,
                     )
                 }
             }
@@ -280,9 +303,15 @@ internal fun SharedMessageBodyContent(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.PersonAdd, contentDescription = null)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(message.body.ifBlank { tr("bubble_contact_card") }, style = MaterialTheme.typography.titleSmall)
+                    val cardTitle = message.body.ifBlank { tr("bubble_contact_card") }
+                    Text(
+                        text = if (isSearchMode && searchQuery.isNotBlank()) buildHighlightedSearchAnnotatedString(cardTitle, searchQuery, hlBg, hlFg) else androidx.compose.ui.text.AnnotatedString(cardTitle),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                 }
-                OutlinedButton(onClick = onAddSharedContact, modifier = Modifier.handCursor()) { Text(tr("action_add_contact")) }
+                if (!isSearchMode) {
+                    OutlinedButton(onClick = tapAddContact, modifier = Modifier.handCursor()) { Text(tr("action_add_contact")) }
+                }
             }
         }
         SharedMessageKind.TEXT -> {
@@ -293,6 +322,8 @@ internal fun SharedMessageBodyContent(
                 linkColor = MaterialTheme.colorScheme.primary,
                 onOpenUrl = onOpenUrl,
                 onLongPress = onLongPress,
+                highlightQuery = searchQuery,
+                linksEnabled = !isSearchMode,
             )
         }
     }

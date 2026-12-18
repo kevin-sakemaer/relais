@@ -88,7 +88,10 @@ fun MessageBubble(
     onJumpToReply: (replyToHash: String, replyQuote: String) -> Unit = { _, _ -> },
     onSwipeReply: (MessageModel) -> Unit = {},
     onCancelUpload: (MessageModel) -> Unit = {},
+    searchQuery: String = "",
+    onSearchResultClick: (() -> Unit)? = null,
 ) {
+    val isSearchMode = onSearchResultClick != null
     val isMine = message.outgoing
     val bubbleColor = if (isMine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
     val contentColor = if (isMine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,12 +101,7 @@ fun MessageBubble(
         animationSpec = tween(durationMillis = 250),
         label = "replyHighlight",
     )
-
-    SharedSwipeToReplyRow(
-        itemKey = message.messageHash,
-        outgoing = isMine,
-        onTriggerReply = { onSwipeReply(message) },
-    ) {
+    val bubbleBody: @Composable () -> Unit = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,9 +116,9 @@ fun MessageBubble(
             modifier = Modifier
                 .widthIn(max = 290.dp)
                 .clip(shape)
-                .combinedClickable(
-                    onClick = {},
-                    onLongClick = { onLongPress(message) },
+                .then(
+                    if (isSearchMode) Modifier.clickable(onClick = onSearchResultClick!!)
+                    else Modifier.combinedClickable(onClick = {}, onLongClick = { onLongPress(message) }),
                 ),
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -169,12 +167,12 @@ fun MessageBubble(
                                     attachmentReader = attachmentReader,
                                     visualKind = rich!!.visualKind,
                                     isPlayingAudio = isPlayingQuotedAudio,
-                                    onToggleVoicePlay = { onToggleVoicePlay(quotedMessage) },
+                                    onToggleVoicePlay = onSearchResultClick ?: { onToggleVoicePlay(quotedMessage) },
                                 )
                             }
                         } else null,
                         modifier = Modifier.padding(bottom = 4.dp),
-                        onClick = { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich?.title.orEmpty() }) },
+                        onClick = onSearchResultClick ?: { onJumpToReply(message.replyToHash, displayReplyQuote.ifBlank { rich?.title.orEmpty() }) },
                     )
                 }
 
@@ -191,6 +189,8 @@ fun MessageBubble(
                     onAddSharedContact = onAddSharedContact,
                     onLongPress = onLongPress,
                     onOpenUrl = onOpenUrl,
+                    searchQuery = searchQuery,
+                    onSearchResultClick = onSearchResultClick,
                 )
 
                 val hasAttachment = message.attachmentPath.isNotBlank() || message.attachmentSizeBytes > 0L
@@ -311,7 +311,7 @@ fun MessageBubble(
             ) {
                 grouped.forEach { (emoji, list) ->
                     val mine = list.any { it.senderHash.equals(myDestHash, ignoreCase = true) }
-                    val canToggle = MessageReactionPolicy.canToggleReactionPill(isMine, mine)
+                    val canToggle = isSearchMode || MessageReactionPolicy.canToggleReactionPill(isMine, mine)
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
@@ -319,7 +319,10 @@ fun MessageBubble(
                         tonalElevation = 1.dp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .clickable(enabled = canToggle) { onToggleReaction(message.messageHash, emoji, mine) },
+                            .then(
+                                if (isSearchMode) Modifier.clickable(onClick = onSearchResultClick!!)
+                                else Modifier.clickable(enabled = canToggle) { onToggleReaction(message.messageHash, emoji, mine) },
+                            ),
                     ) {
                         Text(
                             text = if (list.size > 1) "$emoji ${list.size}" else emoji,
@@ -331,5 +334,14 @@ fun MessageBubble(
             }
         }
         }
+    }
+    if (isSearchMode) {
+        bubbleBody()
+    } else {
+        SharedSwipeToReplyRow(
+            itemKey = message.messageHash,
+            outgoing = isMine,
+            onTriggerReply = { onSwipeReply(message) },
+        ) { bubbleBody() }
     }
 }

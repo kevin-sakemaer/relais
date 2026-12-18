@@ -33,13 +33,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.groups.domain.model.GroupModel
+import fr.sakemaer.relais.features.messaging.domain.ConversationActiveCallKind
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageAttachmentPolicy
+import fr.sakemaer.relais.features.messaging.domain.MessageStatusDisplayPolicy
+import fr.sakemaer.relais.features.messaging.domain.OutgoingStatusIndicator
 import fr.sakemaer.relais.features.messaging.domain.model.ConversationTypingSummary
 import fr.sakemaer.relais.features.messaging.domain.model.MessageContentKind
 import fr.sakemaer.relais.features.messaging.domain.model.MessageModel
 import fr.sakemaer.relais.shared.ui.components.SharedActionRow
 import fr.sakemaer.relais.shared.ui.components.SharedConversationRowContent
 import fr.sakemaer.relais.shared.ui.components.SharedEmptyState
+import fr.sakemaer.relais.shared.ui.components.SharedOutgoingTick
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import java.text.SimpleDateFormat
@@ -59,6 +64,7 @@ data class ConversationListItemUi(
     val isSharingLiveLocation: Boolean = false,
     val isSelfNote: Boolean = false,
     val typingSummary: ConversationTypingSummary? = null,
+    val activeCallKind: ConversationActiveCallKind = ConversationActiveCallKind.NONE,
 )
 
 @Composable
@@ -206,6 +212,23 @@ internal fun ConversationListRow(
     val typingText = item.typingSummary?.let { formatTypingIndicatorText(it) }
     val preview = if (typingText != null) "" else formatPreview(item.lastMessage)
     val timeStr = item.lastMessage?.timestampMs?.let { formatShortTime(it) }.orEmpty()
+    val outgoingTick = item.lastMessage?.takeIf { msg ->
+        ConversationListStatusPolicy.shouldShowOutgoingStatusInList(
+            hasLastMessage = true,
+            isOutgoing = msg.outgoing,
+            isSelfNote = item.isSelfNote,
+            unreadCount = item.unreadCount,
+        )
+    }?.let { msg ->
+        when (MessageStatusDisplayPolicy.resolveOutgoingIndicator(msg.deliveryStatus, msg.peerReadAtMs)) {
+            OutgoingStatusIndicator.READ -> SharedOutgoingTick.READ
+            OutgoingStatusIndicator.SENDING -> SharedOutgoingTick.SENDING
+            OutgoingStatusIndicator.QUEUED_WAITING_ONLINE -> SharedOutgoingTick.QUEUED_ONLINE
+            OutgoingStatusIndicator.SENT -> SharedOutgoingTick.SENT_RELAY
+            OutgoingStatusIndicator.DELIVERED -> SharedOutgoingTick.DELIVERED
+            OutgoingStatusIndicator.FAILED -> SharedOutgoingTick.FAILED
+        }
+    }
     SharedConversationRowContent(
         id = item.id,
         title = item.title,
@@ -220,6 +243,8 @@ internal fun ConversationListRow(
         isVoiceTyping = item.typingSummary?.allVoice == true,
         timeLabel = timeStr,
         unreadCount = item.unreadCount,
+        lastMessageOutgoingTick = outgoingTick,
+        activeCallKind = item.activeCallKind,
         avatarModifier = Modifier.relaisSharedAvatar(item.id),
         titleModifier = Modifier.relaisSharedTitle(item.id),
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),

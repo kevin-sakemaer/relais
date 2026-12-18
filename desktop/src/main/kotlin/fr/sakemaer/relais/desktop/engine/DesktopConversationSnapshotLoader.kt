@@ -3,15 +3,20 @@ package fr.sakemaer.relais.desktop.engine
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.data.LocalIdentityRecord
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
+import fr.sakemaer.relais.reticulum.lxst.video.VideoCallSnapshot
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.core.SharedConstants
+import fr.sakemaer.relais.shared.core.SharedContact
+import fr.sakemaer.relais.shared.core.SharedConversationItem
 import fr.sakemaer.relais.shared.core.SharedGroupMember
 import fr.sakemaer.relais.shared.core.SharedInterfaceConfig
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedRuntimeSnapshot
 import fr.sakemaer.relais.shared.core.SharedTypingSummary
+import fr.sakemaer.relais.shared.ui.shell.SharedLayoutPolicy
 import fr.sakemaer.relais.ui.navigation.ActiveConversation
 import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 
@@ -70,6 +75,7 @@ internal fun buildDesktopRuntimeSnapshot(
     engine: DesktopNodeEngine,
     inboundSeq: Long,
     isCallMuted: Boolean,
+    videoSnap: VideoCallSnapshot = VideoCallSnapshot(),
 ): SharedRuntimeSnapshot {
     val online = ifaces.filter { it.isOnline }
     val badge = when {
@@ -96,7 +102,43 @@ internal fun buildDesktopRuntimeSnapshot(
         lastSyncSummary = engine.lastSyncSummary,
         callSnapshot = callSnap,
         activeCallLabel = callerContact?.displayName ?: callSnap.peerIdentityHex.take(10),
+        activeCallDestHash = callerDest.orEmpty(),
+        activeCallIsVideo = ConversationListStatusPolicy.isVideoCallActive(
+            hasHadVideoInSession = videoSnap.hasHadVideoInSession,
+            localVideoEnabled = videoSnap.localVideoEnabled,
+            remoteVideoEnabled = videoSnap.remoteVideoEnabled,
+            remoteRequestedVideoOnRing = videoSnap.remoteRequestedVideoOnRing,
+        ),
         activeCallIsUnknown = callSnap.peerIdentityHex.isNotBlank() && callerContact?.isTrusted != true,
         isCallMuted = isCallMuted,
     )
+}
+
+internal fun enrichDesktopConversations(
+    allConvs: List<SharedConversationItem>,
+    contactsByDest: Map<String, SharedContact>,
+    runtime: SharedRuntimeSnapshot,
+    typingResolver: (id: String, isGroup: Boolean) -> SharedTypingSummary?,
+): Pair<List<SharedConversationItem>, List<SharedConversationItem>> {
+    val callOngoing = SharedLayoutPolicy.isCallOngoing(runtime.callSnapshot.state)
+    val active = ArrayList<SharedConversationItem>(allConvs.size)
+    val archived = ArrayList<SharedConversationItem>()
+    for (c in allConvs) {
+        val callKind = ConversationListStatusPolicy.resolveActiveCallKind(
+            conversationId = c.id,
+            isGroup = c.isGroup,
+            isSelfNote = c.isSelfNote,
+            contactIdentityHash = contactsByDest[c.id.lowercase()]?.identityHash.orEmpty(),
+            callOngoing = callOngoing,
+            activeCallDestHash = runtime.activeCallDestHash,
+            activeCallPeerIdentityHash = runtime.callSnapshot.peerIdentityHex,
+            isVideoCall = runtime.activeCallIsVideo,
+        )
+        if (c.isArchived) {
+            archived.add(c.copy(activeCallKind = callKind))
+        } else {
+            active.add(c.copy(typingSummary = typingResolver(c.id, c.isGroup), activeCallKind = callKind))
+        }
+    }
+    return active to archived
 }

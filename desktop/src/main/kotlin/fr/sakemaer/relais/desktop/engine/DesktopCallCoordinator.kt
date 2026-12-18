@@ -7,6 +7,7 @@ import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
 import fr.sakemaer.relais.desktop.data.DesktopIdentityNetworkDao
 import fr.sakemaer.relais.desktop.platform.DesktopPlatformActions
 import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
+import fr.sakemaer.relais.features.messaging.domain.ConversationListStatusPolicy
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
@@ -22,6 +23,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -37,6 +41,7 @@ internal class DesktopCallCoordinator(
     private val ringer: DesktopCallRinger = DesktopCallRinger(),
 ) {
     private var callCollectJob: Job? = null
+    private var videoCollectJob: Job? = null
     private var txJob: Job? = null
     private var resetIdleJob: Job? = null
     private var txChannel: Channel<Pair<Int, ByteArray>>? = null
@@ -102,9 +107,24 @@ internal class DesktopCallCoordinator(
         onlineIfacesProvider: () -> List<SharedInterfaceConfig> = { emptyList() },
     ) {
         callCollectJob?.cancel()
+        videoCollectJob?.cancel()
         if (callEngine == null) return
         val vBridge = ensureVideoBridge(scope, routeResolver, onlineIfacesProvider)
         vBridge.attachToEngine(callEngine, transport)
+        videoCollectJob = scope.launch {
+            vBridge.snapshot
+                .map {
+                    ConversationListStatusPolicy.isVideoCallActive(
+                        hasHadVideoInSession = it.hasHadVideoInSession,
+                        localVideoEnabled = it.localVideoEnabled,
+                        remoteVideoEnabled = it.remoteVideoEnabled,
+                        remoteRequestedVideoOnRing = it.remoteRequestedVideoOnRing,
+                    )
+                }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { onRefresh() }
+        }
         callCollectJob = scope.launch {
             var prevState = LxstCallEngine.CallState.IDLE
             var activeAudioStarted = false
@@ -242,6 +262,8 @@ internal class DesktopCallCoordinator(
     fun shutdown() {
         callCollectJob?.cancel()
         callCollectJob = null
+        videoCollectJob?.cancel()
+        videoCollectJob = null
         resetIdleJob?.cancel()
         resetIdleJob = null
         ringer.stop()

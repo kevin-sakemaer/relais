@@ -112,10 +112,11 @@ class DesktopAppController(
         val activeProfile = activeConv?.let {
             DesktopMediaSendHelper.resolveEffectiveProfile(it.id, it.isGroup, snap.peerRoute, ifaces, identityDao, engine.transport, contactsDao, engine::resolvePeerRoute)
         } ?: fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.resolveProfile(settings.mediaQualityMode, null, emptyList())
-        val runtimeSnap = buildDesktopRuntimeSnapshot(local, ifaces, callSnap, contactsDao, messagesDao, engine, inboundSeq, isCallMuted)
-        val enrichedChats = allConvs.filter { !it.isArchived }.map { c ->
-            c.copy(typingSummary = engine.inboundHandler.getTypingSummary(c.id, c.isGroup) { resolveSenderName(it) })
-        }
+        val trustedList = contactsDao.listContactsByTrust("TRUSTED")
+        val pendingList = contactsDao.listContactsByTrust("REQUEST_PENDING")
+        val videoSnap = videoCall?.snapshot?.value ?: fr.sakemaer.relais.reticulum.lxst.video.VideoCallSnapshot()
+        val runtimeSnap = buildDesktopRuntimeSnapshot(local, ifaces, callSnap, contactsDao, messagesDao, engine, inboundSeq, isCallMuted, videoSnap)
+        val (enrichedChats, enrichedArchived) = enrichDesktopConversations(allConvs, (trustedList + pendingList).associateBy { it.destHash.lowercase() }, runtimeSnap) { id, isGrp -> engine.inboundHandler.getTypingSummary(id, isGrp, ::resolveSenderName) }
 
         var needsFollowUpRefresh = false
         _state.update { latest ->
@@ -125,13 +126,13 @@ class DesktopAppController(
                 runtime = runtimeSnap,
                 settings = settings,
                 chats = enrichedChats,
-                archivedChats = allConvs.filter { it.isArchived },
+                archivedChats = enrichedArchived,
                 pendingRequests = if (settings.privacy.allowUnknownMessages) emptyList() else messagesDao.listPendingRequests(),
                 pendingGroupInvites = contactsDao.listGroups("PENDING_INVITE"),
                 calls = identityDao.listCalls(),
                 missedCallsCount = identityDao.countUnreadMissedCalls(),
-                trustedContacts = contactsDao.listContactsByTrust("TRUSTED"),
-                pendingContacts = contactsDao.listContactsByTrust("REQUEST_PENDING"),
+                trustedContacts = trustedList,
+                pendingContacts = pendingList,
                 blockedContacts = contactsDao.listContactsByTrust("BLOCKED"),
                 activeConversationId = if (convChanged) latest.activeConversationId else snap.conversationId,
                 activeMessages = if (convChanged) latest.activeMessages else snap.messages,

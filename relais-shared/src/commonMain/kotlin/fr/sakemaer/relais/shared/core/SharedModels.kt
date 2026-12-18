@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.shared.core
 
 import fr.sakemaer.relais.features.location.domain.model.ContactTelemetryOverview
+import fr.sakemaer.relais.features.messaging.domain.ConversationActiveCallKind
 import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
 import fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
@@ -117,6 +118,7 @@ data class SharedConversationItem(
     val isSharingLiveLocation: Boolean = false,
     val isSelfNote: Boolean = false,
     val typingSummary: SharedTypingSummary? = null,
+    val activeCallKind: ConversationActiveCallKind = ConversationActiveCallKind.NONE,
 )
 
 data class SharedMessageRequest(
@@ -207,6 +209,8 @@ data class SharedRuntimeSnapshot(
     val lastSyncSummary: String = "",
     val callSnapshot: LxstCallEngine.CallSnapshot = LxstCallEngine.CallSnapshot(),
     val activeCallLabel: String = "",
+    val activeCallDestHash: String = "",
+    val activeCallIsVideo: Boolean = false,
     val activeCallIsUnknown: Boolean = false,
     val isCallMuted: Boolean = false,
     val routeHopsByDest: Map<String, Int> = emptyMap(),

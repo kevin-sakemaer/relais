@@ -4,6 +4,34 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.5.2",
+            date = "2026-12-18",
+            title = SharedLocalizedText(
+                en = "Conversation List Status, Active Call Badges & In-Conversation Search",
+                fr = "Statuts d'envoi, badges d'appel actif et recherche dans la conversation",
+            ),
+            sections = listOf(
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.CONVERSATIONS,
+                    heading = SharedLocalizedText(en = "Conversations", fr = "Conversations"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Delivery status ticks in the chat list: when the last message is yours (excluding Note to Self and unread threads), Android and Desktop show Sent, Delivered, or Read directly below the timestamp on the right; nothing is shown when the last message is from your peer.",
+                            fr = "Coches d'état dans la liste des discussions : lorsque le dernier message est le vôtre (hors Notes personnelles et fils non lus), Android et Bureau affichent Envoyé, Livré ou Lu juste sous l'heure à droite ; rien n'est affiché lorsque le dernier message vient du correspondant.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Active voice and video call indicators: a compact green phone or camera icon appears beside a contact's name in the conversation list while a voice or video call is active with that peer.",
+                            fr = "Indicateurs d'appel et de visio actifs : une petite icône verte téléphone ou caméra s'affiche à côté du nom du contact dans la liste des discussions lorsqu'un appel vocal ou vidéo est en cours.",
+                        ),
+                        SharedLocalizedText(
+                            en = "In-conversation search replaces the redundant Info button: tapping the Search icon in the Android or Desktop conversation bar filters messages live (case- and accent-insensitive, multi-word) without calls, long-press menus, or swipe-to-reply; tapping any result jumps straight to that message in the full thread. Tapping the conversation header continues to open contact, group, or shared media details.",
+                            fr = "Recherche dans la conversation à la place du bouton Infos redondant : l'icône Loupe dans la barre Android et Bureau filtre les messages en direct (insensible aux majuscules/accents, multi-mots) sans les appels, menus au appui long ni glisser pour répondre ; toucher un résultat ouvre directement la conversation sur ce message. Le nom en en-tête ouvre toujours les infos du contact, du groupe ou des médias.",
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.5.1",
             date = "2026-12-18",
             title = SharedLocalizedText(
@@ -318,60 +346,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Added multi-target message forwarding across Android and Desktop for text, photos, videos, voice notes, audio files, static locations, and contact cards (to Note to Self, trusted contacts, and joined groups), cloning encrypted attachments cleanly in the vault, stripping original replies and reactions, and routing over standard LXMF fields.",
                     fr = "Ajout du transfert multi-destinataires sur Android et Bureau pour les messages texte, photos, vidéos, notes vocales, fichiers, positions fixes et fiches contact (vers Notes personnelles, contacts de confiance et groupes rejoints), avec clonage chiffré indépendant des pièces jointes, retrait des citations/réactions et compatibilité stricte LXMF.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.5",
-            date = "2026-12-15",
-            title = SharedLocalizedText(
-                en = "Accurate Desktop Notifications & Propagation Deduplication",
-                fr = "Notifications Bureau fiables & déduplication de propagation",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Eliminated duplicate, phantom, and multi-day-old Desktop message notifications by checking inbound storage, reaction targets, and group state atomically before emitting alerts, capping Desktop popups to messages within the last 15 minutes, preserving read_at_ms across duplicate inserts, and gating read-marking and popups strictly on Desktop window focus.",
-                    fr = "Suppression des notifications Bureau en double, fantômes ou vieilles de plusieurs jours : vérification atomique du stockage et des cibles de réactions avant alerte, plafonnement des popups Bureau aux messages de moins de 15 minutes, préservation du statut lu lors des doublons et contrôle strict par le focus de fenêtre.",
-                ),
-                SharedLocalizedText(
-                    en = "Added persistent known_transient_ids deduplication on Desktop and MDU-safe batched LXMF /get propagation acknowledgment and purge so relayed messages are acknowledged once and not re-fetched or re-notified.",
-                    fr = "Ajout de la déduplication persistante known_transient_ids sur Bureau et d’un acquittement/purge LXMF /get par lots compatibles MDU pour éviter de re-télécharger ou re-notifier les messages propagés.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.4",
-            date = "2026-12-15",
-            title = SharedLocalizedText(
-                en = "Crystal-Clear Desktop Call Audio, Call Ringing & Preserved Drafts",
-                fr = "Audio d’appel Bureau clair, sonnerie entrante & conservation du brouillon",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Fixed garbled and choppy Desktop voice call audio by decoding complete RFC 6716 Opus packets (preserving TOC headers for 20 ms and 60 ms multi-frame packets), decoupling speaker playback onto a dedicated buffered queue, repacking outbound 60 ms LXST frames, applying live profile switches, and serializing outbound audio transmission.",
-                    fr = "Correction du son haché et incompréhensible lors des appels vocaux sur Bureau : décodage direct des paquets Opus RFC 6716 complets (avec en-tête TOC pour 20 ms et 60 ms), file de lecture audio dédiée non bloquante, regroupement sortant 60 ms LXST, prise en compte des changements de profil en direct et envoi ordonné.",
-                ),
-                SharedLocalizedText(
-                    en = "Added an incoming voice call ringtone, critical OS notification, and window attention request on Desktop, and preserved in-progress message drafts and reply targets across call screens on Desktop and Tablet.",
-                    fr = "Ajout d’une sonnerie d’appel entrant, d’une notification système prioritaire et d’une demande d’attention fenêtre sur Bureau, et conservation du texte saisi et de la réponse en cours lorsqu’un appel s’affiche sur Bureau et Tablette.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.3",
-            date = "2026-12-15",
-            title = SharedLocalizedText(
-                en = "Reliable Video Playback & Aspect-Ratio Thumbnails",
-                fr = "Lecture vidéo fiable & vignettes au bon ratio",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Fixed Android black-screen video playback by rendering Media3 PlayerView with TextureView inside the Compose dialog, adding loading/error states, lifecycle pause/resume, and an external player fallback.",
-                    fr = "Correction de l’écran noir lors de la lecture vidéo sur Android grâce à l’utilisation de TextureView dans PlayerView, avec indicateur de chargement, gestion d’erreurs, cycle de vie et ouverture externe de secours.",
-                ),
-                SharedLocalizedText(
-                    en = "Fixed Desktop video opening (off-EDT streaming decryption into a private export cache, sanitized filenames with fallback extensions, Linux xdg-open priority, and clickable videos in Shared Media) and preserved original aspect ratios on image and video thumbnails across Android and Desktop.",
-                    fr = "Correction de l’ouverture des vidéos sur Bureau (déchiffrement en streaming hors thread UI dans un cache privé, noms assainis avec extension de secours, priorité xdg-open sous Linux et lecture depuis Médias partagés) et conservation du ratio d’origine des vignettes image et vidéo sur Android et Bureau.",
                 ),
             ),
         ),

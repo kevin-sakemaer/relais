@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.messaging.domain.ConversationActiveCallKind
 import fr.sakemaer.relais.shared.ui.theme.tr
 
 /**
@@ -91,6 +94,8 @@ fun SharedConversationRowContent(
     modifier: Modifier = Modifier,
     avatarModifier: Modifier = Modifier,
     titleModifier: Modifier = Modifier,
+    lastMessageOutgoingTick: SharedOutgoingTick? = null,
+    activeCallKind: ConversationActiveCallKind = ConversationActiveCallKind.NONE,
 ) {
     ListItem(
         colors = ListItemDefaults.colors(
@@ -118,6 +123,15 @@ fun SharedConversationRowContent(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (activeCallKind != ConversationActiveCallKind.NONE) {
+                    val isVideo = activeCallKind == ConversationActiveCallKind.VIDEO
+                    Icon(
+                        imageVector = if (isVideo) Icons.Default.Videocam else Icons.Default.Call,
+                        contentDescription = tr(if (isVideo) "calls_video_ongoing" else "calls_ongoing"),
+                        modifier = Modifier.size(15.dp),
+                        tint = Color(0xFF22A06B),
                     )
                 }
                 if (isSharingLiveLocation) {
@@ -203,6 +217,11 @@ fun SharedConversationRowContent(
                     ) {
                         Text(unreadCount.toString())
                     }
+                } else if (lastMessageOutgoingTick != null) {
+                    SharedOutgoingStatusIcon(
+                        tick = lastMessageOutgoingTick,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         },
