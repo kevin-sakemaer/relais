@@ -87,7 +87,6 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 
 Relais is free and open-source software with no ads, no tracking, and no central servers. If you would like to support ongoing development, you can donate via:
 
-- **GitHub Sponsors**: [Sponsor `@kevin-sakemaer` on GitHub](https://github.com/sponsors/kevin-sakemaer)
 - **Bitcoin (BTC)**:
   ```text
   bc1qum6e5scjygy0uv9q4j4jtz6dhz266kfmrfgps4
