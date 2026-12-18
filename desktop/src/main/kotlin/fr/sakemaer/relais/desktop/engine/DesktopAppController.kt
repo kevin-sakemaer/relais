@@ -91,7 +91,11 @@ class DesktopAppController(
         onCallDetailVisibilityChanged = { visible -> _state.update { it.copy(showCallInDetail = visible) } },
         onResetMute = { isCallMuted = false },
         onRefresh = ::refresh,
+        transport = engine.transport,
+        routeResolver = engine::resolvePeerRoute,
+        onlineIfacesProvider = engine::onlineInterfaceSummaries,
     )
+    val videoCall: DesktopVideoCallBridge? get() = callCoordinator.videoBridge
 
     fun refresh(): Unit = synchronized(refreshLock) {
         if (!scope.isActive) return
@@ -360,8 +364,8 @@ class DesktopAppController(
         val (hash, name, pk) = DesktopMediaSendHelper.parseSharedContactMetadata(metadataJson) ?: return
         addContact(hash, name, pk = pk)
     }
-    fun startCall(dest: String) = engine.startCall(dest)
-    fun answerCall() = callCoordinator.answerCall(scope, engine.callEngine)
+    fun startCall(dest: String, withVideo: Boolean = false) { if (SharedLayoutPolicy.isCallOngoing(_state.value.runtime.callSnapshot.state)) return; callCoordinator.prepareOutboundVideo(dest, withVideo); engine.startCall(dest) }
+    fun answerCall(withVideo: Boolean = false) = callCoordinator.answerCall(scope, engine.callEngine, withVideo)
     fun hangupCall() = callCoordinator.hangupCall(scope, engine.callEngine)
     fun togglePtt() = engine.togglePttMode()
     fun setPttTalking(talking: Boolean) = engine.setPttTalking(talking)

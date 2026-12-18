@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -75,7 +74,6 @@ fun SharedContactProfileScreen(
     isSharingOutboundLiveLocation: Boolean = false,
     announcedNameOverride: String? = null,
     sharedMediaCount: Int = 0,
-    onCall: () -> Unit,
     onCopyAddress: () -> Unit = {},
     onRename: (String) -> Unit = {},
     onClearCustomName: () -> Unit = {},
@@ -191,14 +189,6 @@ fun SharedContactProfileScreen(
                     .padding(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ProfileQuickActionButton(
-                    icon = Icons.Default.Call,
-                    label = tr("contact_call"),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    onClick = onCall,
-                    modifier = Modifier.weight(1f),
-                )
                 if (onShareLocation != null) {
                     val liveColor = Color(0xFF22A06B)
                     ProfileQuickActionButton(

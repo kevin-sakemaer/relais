@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.features.calls.presentation
 
+import android.view.Surface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.Call
@@ -23,16 +25,19 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Surface as M3Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,10 +54,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.calls.domain.VideoQualityMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
-import fr.sakemaer.relais.R
+import fr.sakemaer.relais.reticulum.lxst.video.VideoCallSnapshot
 import fr.sakemaer.relais.ui.components.RelaisAvatar
 import kotlinx.coroutines.delay
 
@@ -61,10 +68,12 @@ fun RelaisCallScreen(
     callerLabel: String,
     isUnknownCaller: Boolean,
     callSnapshot: LxstCallEngine.CallSnapshot,
+    videoSnapshot: VideoCallSnapshot = VideoCallSnapshot(),
+    selectedVideoQualityMode: VideoQualityMode = VideoQualityMode.AUTO,
     isMuted: Boolean,
     isSpeakerOn: Boolean,
     isBluetoothOn: Boolean,
-    onAnswer: () -> Unit,
+    onAnswer: (withVideo: Boolean) -> Unit,
     onDecline: () -> Unit,
     onHangup: () -> Unit,
     onToggleMute: () -> Unit,
@@ -73,6 +82,12 @@ fun RelaisCallScreen(
     onTogglePttMode: () -> Unit,
     onPttPressedChanged: (Boolean) -> Unit,
     onSelectProfile: (LxstCallProfile) -> Unit,
+    onToggleLocalVideo: () -> Unit = {},
+    onSwitchCamera: () -> Unit = {},
+    onSelectVideoQualityMode: (VideoQualityMode) -> Unit = {},
+    onAttachRemoteSurface: (Surface?) -> Unit = {},
+    onAttachLocalPreviewSurface: (Surface?) -> Unit = {},
+    onMinimize: (() -> Unit)? = null,
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showQualityMenu by remember { mutableStateOf(false) }
@@ -96,8 +111,16 @@ fun RelaisCallScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (onMinimize != null && (callSnapshot.state == LxstCallEngine.CallState.ACTIVE || callSnapshot.state == LxstCallEngine.CallState.OUTGOING_RINGING)) {
+                    IconButton(onClick = onMinimize) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.calls_minimize))
+                    }
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
                 if (callSnapshot.state == LxstCallEngine.CallState.ACTIVE) {
                     Box {
                         IconButton(onClick = { showQualityMenu = true }) {
@@ -107,10 +130,20 @@ fun RelaisCallScreen(
                             LxstCallProfile.entries.forEach { profile ->
                                 DropdownMenuItem(
                                     text = { Text("${profile.displayName} (${profile.bitrateBps / 1000} kbps)") },
-                                    onClick = {
-                                        showQualityMenu = false
-                                        onSelectProfile(profile)
-                                    },
+                                    onClick = { showQualityMenu = false; onSelectProfile(profile) },
+                                )
+                            }
+                            HorizontalDivider()
+                            VideoQualityMode.entries.forEach { vMode ->
+                                val mark = if (vMode == selectedVideoQualityMode) "✓ " else ""
+                                val vLbl = if (vMode == VideoQualityMode.AUTO) {
+                                    stringResource(R.string.calls_video_quality_auto)
+                                } else {
+                                    "${stringResource(R.string.calls_video_quality)}: ${vMode.code}"
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("$mark$vLbl") },
+                                    onClick = { showQualityMenu = false; onSelectVideoQualityMode(vMode) },
                                 )
                             }
                         }
@@ -119,10 +152,10 @@ fun RelaisCallScreen(
             }
 
             if (isUnknownCaller) {
-                Surface(
+                M3Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.padding(bottom = 12.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.calls_unknown_warning),
@@ -133,33 +166,43 @@ fun RelaisCallScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
-            RelaisAvatar(name = callerLabel, size = 104.dp)
-            Spacer(Modifier.height(18.dp))
-            Text(
-                text = callerLabel,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-
-            val statusText = when (callSnapshot.state) {
-                LxstCallEngine.CallState.INCOMING_RINGING -> stringResource(R.string.calls_incoming)
-                LxstCallEngine.CallState.OUTGOING_RINGING -> stringResource(R.string.calls_outgoing)
-                LxstCallEngine.CallState.ACTIVE -> {
-                    val elapsedSec = ((nowMs - callSnapshot.startedAtMs).coerceAtLeast(0L) / 1000L).toInt()
-                    "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60)
+            val showVideoStage = callSnapshot.state == LxstCallEngine.CallState.ACTIVE &&
+                (videoSnapshot.localVideoEnabled || videoSnapshot.remoteVideoEnabled)
+            if (showVideoStage) {
+                Text(callerLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val elapsedSec = ((nowMs - callSnapshot.startedAtMs).coerceAtLeast(0L) / 1000L).toInt()
+                Text("%02d:%02d".format(elapsedSec / 60, elapsedSec % 60), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                AndroidVideoCallStage(
+                    callerLabel = callerLabel,
+                    videoSnapshot = videoSnapshot,
+                    onAttachRemoteSurface = onAttachRemoteSurface,
+                    onAttachLocalPreviewSurface = onAttachLocalPreviewSurface,
+                    onSwitchCamera = onSwitchCamera,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+            } else {
+                Spacer(Modifier.height(20.dp))
+                RelaisAvatar(name = callerLabel, size = 104.dp)
+                Spacer(Modifier.height(18.dp))
+                Text(callerLabel, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                val statusText = when (callSnapshot.state) {
+                    LxstCallEngine.CallState.INCOMING_RINGING -> stringResource(
+                        if (videoSnapshot.remoteRequestedVideoOnRing) R.string.calls_incoming_video else R.string.calls_incoming,
+                    )
+                    LxstCallEngine.CallState.OUTGOING_RINGING -> stringResource(R.string.calls_outgoing)
+                    LxstCallEngine.CallState.ACTIVE -> {
+                        val elapsedSec = ((nowMs - callSnapshot.startedAtMs).coerceAtLeast(0L) / 1000L).toInt()
+                        "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60)
+                    }
+                    LxstCallEngine.CallState.ENDED -> stringResource(R.string.calls_ended)
+                    LxstCallEngine.CallState.IDLE -> stringResource(R.string.calls_connecting)
                 }
-                LxstCallEngine.CallState.ENDED -> stringResource(R.string.calls_ended)
-                LxstCallEngine.CallState.IDLE -> stringResource(R.string.calls_connecting)
+                Text(statusText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
             }
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.weight(1f))
 
             if (callSnapshot.state == LxstCallEngine.CallState.ACTIVE && isPttMode) {
                 val talking = callSnapshot.isPttTalking
@@ -217,14 +260,27 @@ fun RelaisCallScreen(
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         FilledIconButton(
-                            onClick = onAnswer,
-                            modifier = Modifier.size(72.dp),
+                            onClick = { onAnswer(false) },
+                            modifier = Modifier.size(68.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1F9D55)),
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = stringResource(R.string.calls_answer), tint = Color.White, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.Call, contentDescription = stringResource(R.string.calls_answer_audio), tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.calls_answer))
+                        Text(stringResource(if (videoSnapshot.remoteRequestedVideoOnRing) R.string.calls_answer_audio else R.string.calls_answer))
+                    }
+                    if (videoSnapshot.remoteRequestedVideoOnRing) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            FilledIconButton(
+                                onClick = { onAnswer(true) },
+                                modifier = Modifier.size(68.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            ) {
+                                Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.calls_answer_video), tint = Color.White, modifier = Modifier.size(28.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(stringResource(R.string.calls_answer_video))
+                        }
                     }
                 }
             } else {
@@ -237,6 +293,12 @@ fun RelaisCallScreen(
                         icon = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
                         label = stringResource(R.string.calls_mute),
                         onClick = onToggleMute,
+                    )
+                    CallToggleTile(
+                        checked = videoSnapshot.localVideoEnabled,
+                        icon = if (videoSnapshot.localVideoEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff,
+                        label = stringResource(if (videoSnapshot.localVideoEnabled) R.string.calls_camera_on else R.string.calls_camera_off),
+                        onClick = onToggleLocalVideo,
                     )
                     CallToggleTile(
                         checked = isSpeakerOn,
@@ -282,7 +344,7 @@ private fun CallToggleTile(
         FilledTonalIconToggleButton(
             checked = checked,
             onCheckedChange = { onClick() },
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(icon, contentDescription = label)
         }

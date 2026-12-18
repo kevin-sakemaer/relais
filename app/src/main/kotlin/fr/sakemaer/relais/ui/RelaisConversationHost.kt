@@ -40,6 +40,7 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
 import fr.sakemaer.relais.reticulum.media.OpusVoiceNoteCodec
 import fr.sakemaer.relais.service.RelaisNodeService
 import fr.sakemaer.relais.service.RelaisOutboundGateway
+import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -141,6 +142,15 @@ fun RelaisConversationHost(
         }
     }
     val isSelfNote = !isGroup && SelfNoteConversation.isSelfNote(conversationId)
+    val runtime by RelaisRuntimeState.snapshot.collectAsStateWithLifecycle()
+    val (callActionsEnabled, activeCallBanner) = remember(
+        context, runtime, conversationId, isGroup, isSelfNote, uiState.directContact?.identityHash,
+    ) {
+        resolveConversationCallUi(
+            context = context, runtime = runtime, conversationId = conversationId, isGroup = isGroup,
+            isSelfNote = isSelfNote, contactIdentityHash = uiState.directContact?.identityHash.orEmpty(),
+        )
+    }
     val selfNoteLabel = stringResource(R.string.self_note_title)
     val resolvedHeaderName = if (isGroup) uiState.group?.name else uiState.directContact?.displayName ?: trustedContacts.firstOrNull { it.destHash.equals(cleanConvId, true) }?.displayName
     val title = remember(conversationId, isGroup, isSelfNote, selfNoteLabel, resolvedHeaderName, initialTitle, isStateCurrent) {
@@ -199,6 +209,7 @@ fun RelaisConversationHost(
         isGroup = isGroup,
         myDestHash = uiState.myDestHash,
         messages = messages,
+        callEvents = uiState.callEvents,
         reactionsByMessage = uiState.reactionsByMessage,
         uploadProgressByMessage = uiState.uploadProgressByMessage,
         senderNames = senderNames,
@@ -302,6 +313,9 @@ fun RelaisConversationHost(
         onCopyText = { text -> onCopyText(text, context.getString(R.string.action_copy)) },
         onOpenUrl = { url -> RelaisMediaPickerHelper.openExternalUrl(context, url) },
         onStartCall = if (!isGroup && !isSelfNote) { { onStartCall(conversationId, title) } } else null,
+        onStartVideoCall = if (!isGroup && !isSelfNote) { { activityBridge.onStartVideoCall(conversationId, title) } } else null,
+        callActionsEnabled = callActionsEnabled,
+        activeCallBanner = activeCallBanner,
         onOpenHeaderInfo = onOpenHeaderInfo,
         onBack = onBack,
         showBackButton = showBackButton,
@@ -357,33 +371,19 @@ fun RelaisConversationHost(
 
     if (showShareContactDialog) {
         ShareContactPickerDialog(
-            conversationId = conversationId,
-            trustedContacts = trustedContacts,
-            onSelectContact = { destHash ->
-                showShareContactDialog = false
-                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    shareContactCardUseCase.execute(conversationId, destHash)
-                }
-            },
+            conversationId = conversationId, trustedContacts = trustedContacts,
+            onSelectContact = { destHash -> showShareContactDialog = false; scope.launch(kotlinx.coroutines.Dispatchers.IO) { shareContactCardUseCase.execute(conversationId, destHash) } },
             onDismiss = { showShareContactDialog = false },
         )
     }
 
     mapViewerArgs?.let { (lat, lon, isLive) ->
-        LocationFullScreenMapDialog(
-            label = title,
-            latitude = lat,
-            longitude = lon,
-            isLive = isLive,
-            onDismiss = { mapViewerArgs = null },
-        )
+        LocationFullScreenMapDialog(label = title, latitude = lat, longitude = lon, isLive = isLive, onDismiss = { mapViewerArgs = null })
     }
 
     forwardMsg?.let { msg ->
         RelaisForwardDialogHost(
-            message = msg,
-            trustedContacts = trustedContacts,
-            groups = groups,
+            message = msg, trustedContacts = trustedContacts, groups = groups,
             onForwardToTargets = { targets, onDone -> viewModel.forwardMessage(msg.messageHash, targets, onDone) },
             onDismiss = { forwardMsg = null },
         )

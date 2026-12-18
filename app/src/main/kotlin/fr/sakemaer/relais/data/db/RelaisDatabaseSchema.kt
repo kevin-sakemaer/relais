@@ -6,7 +6,7 @@ import fr.sakemaer.relais.reticulum.interfaces.KnownReticulumTcpServers
 
 internal object RelaisDatabaseSchema {
 
-    const val DB_VERSION = 9
+    const val DB_VERSION = 10
 
     fun createSchema(db: SQLiteDatabase) {
         db.execSQL(
@@ -159,7 +159,8 @@ internal object RelaisDatabaseSchema {
                 started_at_ms INTEGER NOT NULL,
                 duration_sec INTEGER NOT NULL DEFAULT 0,
                 status_reason TEXT NOT NULL DEFAULT '',
-                is_read INTEGER NOT NULL DEFAULT 1
+                is_read INTEGER NOT NULL DEFAULT 1,
+                has_video INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -382,6 +383,9 @@ internal object RelaisDatabaseSchema {
                     """.trimIndent(),
                 )
             }
+        }
+        if (oldVersion < 10) {
+            runCatching { db.execSQL("ALTER TABLE call_history ADD COLUMN has_video INTEGER NOT NULL DEFAULT 0") }
         }
     }
 }

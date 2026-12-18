@@ -210,7 +210,11 @@
     <string name="calls_new_call">New call</string>
     <string name="calls_incoming">Incoming voice call</string>
     <string name="calls_ongoing">Ongoing call</string>
+    <string name="calls_video_ongoing">Video call in progress</string>
+    <string name="calls_minimize">Back to conversation</string>
     <string name="calls_outgoing">Calling…</string>
+    <string name="date_today">Today</string>
+    <string name="date_yesterday">Yesterday</string>
     <string name="calls_connecting">Connecting…</string>
     <string name="calls_ended">Call ended</string>
     <string name="calls_unknown_warning">Unknown caller — not in your contacts</string>
@@ -223,9 +227,30 @@
     <string name="calls_answer">Answer</string>
     <string name="calls_decline">Decline</string>
     <string name="calls_audio_quality">Audio quality</string>
+    <string name="calls_video_call">Video call</string>
+    <string name="calls_incoming_video">Incoming video call</string>
+    <string name="calls_answer_audio">Audio</string>
+    <string name="calls_answer_video">Video</string>
+    <string name="calls_camera_on">Camera on</string>
+    <string name="calls_camera_off">Camera off</string>
+    <string name="calls_switch_camera">Flip camera</string>
+    <string name="calls_video_quality">Video quality</string>
+    <string name="calls_video_quality_auto">Auto (adaptive)</string>
+    <string name="calls_video_peer_camera_off">Peer camera is off</string>
+    <string name="calls_video_audio_fallback">Link congested — switched to audio only</string>
+    <string name="calls_video_blocked_radio">Video unavailable on LoRa / BLE radio link</string>
+    <string name="calls_video_webcam">Webcam</string>
+    <string name="calls_video_no_webcam">No webcam detected</string>
     <string name="calls_dir_incoming">Incoming</string>
     <string name="calls_dir_outgoing">Outgoing</string>
     <string name="calls_dir_missed">Missed</string>
+    <string name="calls_event_voice_outgoing">Outgoing voice call</string>
+    <string name="calls_event_voice_incoming">Incoming voice call</string>
+    <string name="calls_event_voice_missed">Missed voice call</string>
+    <string name="calls_event_video_outgoing">Outgoing video call</string>
+    <string name="calls_event_video_incoming">Incoming video call</string>
+    <string name="calls_event_video_missed">Missed video call</string>
+    <string name="calls_event_no_answer">No answer</string>
 
     <!-- Groups -->
     <string name="group_create_title">New group</string>

@@ -29,6 +29,13 @@ enum class SharedLicenseType(
             3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
         """.trimIndent(),
     ),
+    MIT(
+        spdxLabel = "MIT",
+        noticeSummary = """
+            Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+            The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+        """.trimIndent(),
+    ),
     RETICULUM_MIT(
         spdxLabel = "Reticulum License",
         noticeSummary = """
@@ -214,6 +221,22 @@ object SharedOpenSourceNotices {
             license = SharedLicenseType.ODBL,
             url = "https://www.openstreetmap.org/copyright",
             description = "Raster map tiles and geographic data for contact telemetry maps.",
+        ),
+        SharedOpenSourceLibrary(
+            name = "libvpx (WebM VP8)",
+            version = "1.x",
+            author = "WebM Project / Google LLC",
+            license = SharedLicenseType.BSD_3,
+            url = "https://www.webmproject.org/",
+            description = "Royalty-free real-time VP8 video encoder and decoder linked via JNI for Desktop video calls.",
+        ),
+        SharedOpenSourceLibrary(
+            name = "openpnp-capture-java",
+            version = "0.0.28-0",
+            author = "OpenPnP Contributors",
+            license = SharedLicenseType.MIT,
+            url = "https://github.com/openpnp/openpnp-capture-java",
+            description = "Cross-platform webcam capture across Linux, macOS, and Windows.",
         ),
     )
 }

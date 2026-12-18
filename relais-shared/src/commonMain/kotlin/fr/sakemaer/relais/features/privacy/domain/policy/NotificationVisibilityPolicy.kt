@@ -37,16 +37,15 @@ object NotificationVisibilityPolicy {
     fun shouldShowIncomingCallNotification(appInForeground: Boolean): Boolean = !appInForeground
 
     fun shouldShowOngoingCallNotification(appInForeground: Boolean, callActive: Boolean): Boolean =
-        callActive && !appInForeground
+        callActive
 
     fun callNotificationActionForForegroundChange(
         appInForeground: Boolean,
         isIncomingRinging: Boolean,
         isCallActive: Boolean,
     ): CallNotificationAction = when {
-        appInForeground -> CallNotificationAction.CANCEL
-        isIncomingRinging -> CallNotificationAction.SHOW_INCOMING
         isCallActive -> CallNotificationAction.SHOW_ONGOING
+        isIncomingRinging && !appInForeground -> CallNotificationAction.SHOW_INCOMING
         else -> CallNotificationAction.CANCEL
     }
 }

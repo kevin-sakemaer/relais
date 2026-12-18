@@ -154,7 +154,6 @@ fun ContactProfileLocationOverlay(
         activeOutboundLiveSession = activeOutboundLiveSession,
         announcedNameOverride = latestAnnouncedName,
         sharedMediaCount = sharedMediaCount,
-        onCall = { onStartCall(contact.destHash, contact.displayName) },
         onCopyAddress = {
             RelaisMediaPickerHelper.copyToClipboard(
                 context,

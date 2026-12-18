@@ -3,16 +3,8 @@ package fr.sakemaer.relais.features.calls.data
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
-import fr.sakemaer.relais.reticulum.audio.AndroidOpusLxstAudioPipeline
-import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
-import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
-import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
-import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
-import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
-import fr.sakemaer.relais.reticulum.lxst.LxstCompletedCall
-import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.data.db.CallHistoryRow
 import fr.sakemaer.relais.data.db.ContactTrustState
 import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
@@ -25,13 +17,21 @@ import fr.sakemaer.relais.features.privacy.domain.model.TrustVerdict
 import fr.sakemaer.relais.features.privacy.domain.policy.CallNotificationAction
 import fr.sakemaer.relais.features.privacy.domain.policy.InboundTrustPolicy
 import fr.sakemaer.relais.features.privacy.domain.policy.NotificationVisibilityPolicy
+import fr.sakemaer.relais.reticulum.audio.AndroidOpusLxstAudioPipeline
+import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
+import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
+import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
+import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
+import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
+import fr.sakemaer.relais.reticulum.lxst.LxstCompletedCall
+import fr.sakemaer.relais.reticulum.lxst.LxstConstants
+import fr.sakemaer.relais.reticulum.rns.RnsDestination
+import fr.sakemaer.relais.reticulum.rns.RnsLink
+import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import fr.sakemaer.relais.service.RelaisAppForegroundTracker
 import fr.sakemaer.relais.service.RelaisNotificationPresenter
 import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.ui.navigation.RelaisAdaptiveLayoutPolicy
-import fr.sakemaer.relais.reticulum.rns.RnsDestination
-import fr.sakemaer.relais.reticulum.rns.RnsLink
-import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,14 +55,20 @@ class RelaisCallCoordinator(
     var audioPipeline: AndroidOpusLxstAudioPipeline? = null
         private set
 
+    @Volatile
+    var videoBridge: RelaisVideoCallBridge? = null
+        private set
+
     private var monitorJob: Job? = null
     private var lastObservedState = LxstCallEngine.CallState.IDLE
+    @Volatile private var micActiveForForeground = false
+    @Volatile private var cameraActiveForForeground = false
 
     fun start(
         transport: RnsTransport,
         localIdentity: RnsIdentity,
         scope: CoroutineScope,
-        onMicNeedChanged: (Boolean) -> Unit,
+        onForegroundNeedsChanged: (micNeeded: Boolean, cameraNeeded: Boolean) -> Unit,
     ): LxstCallEngine {
         val engine = LxstCallEngine(transport, localIdentity) { callerIdHex ->
             evaluateCallerAllowed(callerIdHex) != InboundCallDecision.DROP_SILENTLY
@@ -77,6 +83,11 @@ class RelaisCallCoordinator(
         val pipeline = AndroidOpusLxstAudioPipeline(appContext, scope) { codecId, frame ->
             engine.sendAudioFrame(codecId, frame)
         }
+        val vBridge = RelaisVideoCallBridge(appContext, identityDao, scope) { camNeeded ->
+            cameraActiveForForeground = camNeeded
+            onForegroundNeedsChanged(micActiveForForeground, cameraActiveForForeground)
+        }.also { it.attachToEngine(engine, transport, ::lxmfDestFromIdentityHex) }
+        videoBridge = vBridge
         engine.onLog = { msg -> Log.i("RelaisLxst", msg) }
         engine.onCallCompleted = { completed ->
             scope.launch(Dispatchers.IO) {
@@ -126,38 +137,38 @@ class RelaisCallCoordinator(
                     LxstCallEngine.CallState.INCOMING_RINGING -> {
                         if (prev != LxstCallEngine.CallState.INCOMING_RINGING) {
                             val (label, isUnknown) = resolveCallerUiInfo(snap.peerIdentityHex)
-                            RelaisRuntimeState.update { it.copy(activeCallLabel = label, activeCallIsUnknown = isUnknown) }
+                            val callerDest = lxmfDestFromIdentityHex(snap.peerIdentityHex)
+                            RelaisRuntimeState.update { it.copy(activeCallLabel = label, activeCallDestHash = callerDest, activeCallIsUnknown = isUnknown) }
                             ringer.startRinging()
                             if (NotificationVisibilityPolicy.shouldShowIncomingCallNotification(foregroundTracker.isAppInForeground)) {
                                 notificationPresenter.postIncomingCallNotification(label, isUnknown)
                             } else {
                                 notificationPresenter.cancelCallNotification()
                             }
-                            if (RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(
-                                    RelaisRuntimeState.isSplitLayoutActive,
-                                    foregroundTracker.isAppInForeground,
-                                )
-                            ) {
+                            if (RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(RelaisRuntimeState.isSplitLayoutActive, foregroundTracker.isAppInForeground)) {
                                 launchCallActivity(label, isUnknown)
                             }
                         }
                     }
                     LxstCallEngine.CallState.ACTIVE -> {
                         if (prev != LxstCallEngine.CallState.ACTIVE) {
-                            onMicNeedChanged(true)
+                            micActiveForForeground = true
+                            onForegroundNeedsChanged(true, cameraActiveForForeground)
                             pipeline.updateProfile(snap.activeProfile)
                             pipeline.setTransmitAllowed(engine.isTransmitAllowed())
                             pipeline.start()
+                            if (prev == LxstCallEngine.CallState.OUTGOING_RINGING) vBridge.onOutboundCallActivated()
                             notificationPresenter.cancelCallNotification()
                             if (NotificationVisibilityPolicy.shouldShowOngoingCallNotification(foregroundTracker.isAppInForeground, callActive = true)) {
                                 val (label, _) = resolveCallerUiInfo(snap.peerIdentityHex)
-                                notificationPresenter.postOngoingCallNotification(label, snap.startedAtMs)
+                                notificationPresenter.postOngoingCallNotification(label, snap.startedAtMs, isVideo = isCurrentCallVideo(), isRinging = false)
                             }
                         }
                     }
                     LxstCallEngine.CallState.ENDED -> {
                         pipeline.stop()
-                        onMicNeedChanged(false)
+                        micActiveForForeground = false; cameraActiveForForeground = false
+                        onForegroundNeedsChanged(false, false)
                         notificationPresenter.cancelCallNotification()
                         resetJob?.cancel()
                         resetJob = scope.launch {
@@ -167,9 +178,10 @@ class RelaisCallCoordinator(
                     }
                     LxstCallEngine.CallState.IDLE -> {
                         pipeline.stop()
-                        onMicNeedChanged(false)
+                        micActiveForForeground = false; cameraActiveForForeground = false
+                        onForegroundNeedsChanged(false, false)
                         notificationPresenter.cancelCallNotification()
-                        RelaisRuntimeState.update { it.copy(activeCallLabel = "", activeCallIsUnknown = false) }
+                        RelaisRuntimeState.update { it.copy(activeCallLabel = "", activeCallDestHash = "", activeCallIsUnknown = false) }
                     }
                 }
             }
@@ -182,8 +194,10 @@ class RelaisCallCoordinator(
         scope: CoroutineScope,
         destHashHex: String,
         label: String,
+        withVideo: Boolean = false,
     ): Boolean {
         val engine = callEngine ?: return false
+        if (RelaisAdaptiveLayoutPolicy.isCallOngoing(engine.snapshot.value.state)) return false
         val contact = contactsDao.getContact(destHashHex)
         val pkHex = contact?.publicKeyHex?.takeIf { it.length == 128 }
             ?: networkDao.findAnnounce(destHashHex)?.publicKeyHex?.takeIf { it.length == 128 }
@@ -192,32 +206,37 @@ class RelaisCallCoordinator(
         val peerId = RnsIdentity.fromPublicKey(pubBytes)
         val telDest = RnsDestination.destinationHash(peerId, LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)
         transport?.pathTable?.rememberIdentity(telDest, peerId)
+        val peerSupportsVid = ((contact?.capabilitiesMask ?: 0) and LxmfConstants.CAP_VIDEO_CALL) != 0
+        videoBridge?.prepareOutboundCall(destHashHex, wantVideo = withVideo, peerSupportsVideo = peerSupportsVid)
         val prepared = engine.prepareOutboundCall(peerId.hexHash)
         val resolvedLabel = label.ifBlank { contact?.displayName ?: destHashHex.take(8) }
-        RelaisRuntimeState.update { it.copy(activeCallLabel = resolvedLabel, activeCallIsUnknown = false) }
-        if (RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(
-                RelaisRuntimeState.isSplitLayoutActive,
-                foregroundTracker.isAppInForeground,
-            )
-        ) {
-            launchCallActivity(resolvedLabel, isUnknown = false)
-        }
+        RelaisRuntimeState.update { it.copy(activeCallLabel = resolvedLabel, activeCallDestHash = destHashHex.trim().lowercase(), activeCallIsUnknown = false) }
         if (prepared) {
+            if (NotificationVisibilityPolicy.shouldShowOngoingCallNotification(foregroundTracker.isAppInForeground, callActive = true)) {
+                notificationPresenter.postOngoingCallNotification(resolvedLabel, 0L, isVideo = withVideo, isRinging = true)
+            }
+            if (RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(RelaisRuntimeState.isSplitLayoutActive, foregroundTracker.isAppInForeground)) {
+                launchCallActivity(resolvedLabel, isUnknown = false)
+            }
             scope.launch { engine.startOutboundCall(telDest, peerId) }
         }
         return prepared
     }
 
-    fun answerCall(scope: CoroutineScope) {
+    fun answerCall(scope: CoroutineScope, withVideo: Boolean = false) {
         ringer.stopRinging()
         notificationPresenter.cancelCallNotification()
-        scope.launch { callEngine?.answerIncomingCall() }
+        scope.launch {
+            callEngine?.answerIncomingCall()
+            videoBridge?.answerCall(withVideo)
+        }
     }
 
     fun onAppForegroundChanged(inForeground: Boolean) {
         val snap = callEngine?.snapshot?.value
         val isIncoming = snap?.state == LxstCallEngine.CallState.INCOMING_RINGING
-        val isActive = snap?.state == LxstCallEngine.CallState.ACTIVE
+        val isRinging = snap?.state == LxstCallEngine.CallState.OUTGOING_RINGING
+        val isActive = snap?.state == LxstCallEngine.CallState.ACTIVE || isRinging
         when (
             NotificationVisibilityPolicy.callNotificationActionForForegroundChange(
                 appInForeground = inForeground,
@@ -231,10 +250,7 @@ class RelaisCallCoordinator(
                     isIncoming &&
                     !foregroundTracker.isCallActivityInForeground &&
                     snap != null &&
-                    RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(
-                        RelaisRuntimeState.isSplitLayoutActive,
-                        foregroundTracker.isAppInForeground,
-                    )
+                    RelaisAdaptiveLayoutPolicy.shouldLaunchSeparateCallActivity(RelaisRuntimeState.isSplitLayoutActive, foregroundTracker.isAppInForeground)
                 ) {
                     val (label, isUnknown) = resolveCallerUiInfo(snap.peerIdentityHex)
                     launchCallActivity(label, isUnknown)
@@ -246,7 +262,7 @@ class RelaisCallCoordinator(
             }
             CallNotificationAction.SHOW_ONGOING -> if (snap != null) {
                 val (label, _) = resolveCallerUiInfo(snap.peerIdentityHex)
-                notificationPresenter.postOngoingCallNotification(label, snap.startedAtMs)
+                notificationPresenter.postOngoingCallNotification(label, snap.startedAtMs, isVideo = isCurrentCallVideo(), isRinging = isRinging)
             }
             CallNotificationAction.NONE -> Unit
         }
@@ -272,12 +288,17 @@ class RelaisCallCoordinator(
         monitorJob?.cancel()
         monitorJob = null
         runCatching { audioPipeline?.stop() }
+        runCatching { videoBridge?.stopImmediate() }
         callEngine?.onCallCompleted = null
         callEngine = null
         audioPipeline = null
+        videoBridge = null
         RelaisRuntimeState.activeCallEngine = null
-        RelaisRuntimeState.update { it.copy(activeCallLabel = "", activeCallIsUnknown = false) }
+        RelaisRuntimeState.update { it.copy(activeCallLabel = "", activeCallDestHash = "", activeCallIsUnknown = false) }
     }
+
+    private fun isCurrentCallVideo(): Boolean =
+        videoBridge?.snapshot?.value?.let { it.hasHadVideoInSession || it.localVideoEnabled || it.remoteVideoEnabled } == true
 
     private fun evaluateCallerAllowed(callerIdHex: String): InboundCallDecision {
         val lxmfDest = lxmfDestFromIdentityHex(callerIdHex)
@@ -333,6 +354,7 @@ class RelaisCallCoordinator(
                 durationSec = durSec,
                 statusReason = completed.reason,
                 isRead = CallHistoryRecordPolicy.isInitiallyRead(direction),
+                hasVideo = completed.hasVideo,
             ),
         )
         Log.i("RelaisCall", "Persisted call history: dir=$direction peer=${effectiveDest.take(8)} dur=${durSec}s reason=${completed.reason}")

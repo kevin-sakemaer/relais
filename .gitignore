@@ -28,3 +28,7 @@ site/dist/
 replay_pid*.log
 hs_err_pid*.log
 *.log
+
+# Python bytecode
+__pycache__/
+*.pyc

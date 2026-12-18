@@ -170,6 +170,7 @@ fun CallHistoryRow.toDomain(): CallHistoryModel = CallHistoryModel(
     durationSec = durationSec,
     statusReason = statusReason,
     isRead = isRead,
+    hasVideo = hasVideo,
 )
 
 fun InterfaceConfigRow.toDomain(): InterfaceConfigModel = InterfaceConfigModel(

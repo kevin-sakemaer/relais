@@ -48,3 +48,5 @@ Third-Party Open-Source Libraries & Data
 - Timber - Jake Wharton - Apache-2.0
 - Stately - Touchlab - Apache-2.0
 - Xerial sqlite-jdbc - Taro L. Saito / SQLite Authors - Apache-2.0
+- libvpx (WebM VP8) - The WebM Project / Google LLC - BSD-3-Clause
+- openpnp-capture-java - OpenPnP Contributors - MIT

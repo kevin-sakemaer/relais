@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -60,6 +61,7 @@
             android:name="fr.sakemaer.relais.RelaisMainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -93,7 +95,7 @@
         <service
             android:name="fr.sakemaer.relais.service.RelaisNodeService"
             android:exported="false"
-            android:foregroundServiceType="remoteMessaging|connectedDevice|microphone|location"
+            android:foregroundServiceType="remoteMessaging|connectedDevice|microphone|camera|location"
             android:stopWithTask="false" />
 
         <receiver

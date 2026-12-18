@@ -154,16 +154,18 @@ class DesktopMessagesDao(
         newlyRead
     }
 
-    fun listMessages(convId: String): List<SharedMessage> = db.withDb { conn ->
+    fun listMessages(convId: String, limit: Int = 250): List<SharedMessage> = db.withDb { conn ->
         val clean = convId.trim().lowercase()
         val reactionsByMsg = loadReactionsMap(conn, clean)
         val out = ArrayList<SharedMessage>()
         conn.prepareStatement(
-            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms, read_at_ms FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms ASC",
+            "$SELECT_MSG_COLS FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms DESC LIMIT ?",
         ).use { ps ->
             ps.setString(1, clean)
+            ps.setInt(2, limit.coerceAtLeast(1))
             ps.executeQuery().use { rs -> while (rs.next()) out += rowToMessage(rs, reactionsByMsg[rs.getString(1)].orEmpty()) }
         }
+        out.reverse()
         out
     }
 
@@ -241,14 +243,9 @@ class DesktopMessagesDao(
     }
 
     fun enqueueOutbound(
-        queueId: String,
-        messageHash: String,
-        targetDest: String,
-        groupId: String = "",
-        reason: String = "RETRY",
-        attempts: Int = 0,
-        nextRetryMs: Long = System.currentTimeMillis() + 5_000L,
-        createdAtMs: Long = System.currentTimeMillis(),
+        queueId: String, messageHash: String, targetDest: String, groupId: String = "",
+        reason: String = "RETRY", attempts: Int = 0,
+        nextRetryMs: Long = System.currentTimeMillis() + 5_000L, createdAtMs: Long = System.currentTimeMillis(),
     ) = db.withDb { conn ->
         conn.prepareStatement("INSERT OR REPLACE INTO pending_outbound_queue(queue_id, message_hash, target_dest_hash, group_id, reason, attempts, next_retry_ms, created_at_ms) VALUES(?,?,?,?,?,?,?,?)").use { ps ->
             ps.setString(1, queueId); ps.setString(2, messageHash); ps.setString(3, targetDest.lowercase())
@@ -301,57 +298,53 @@ class DesktopMessagesDao(
         val trusted = contactsDao.listContactsByTrust("TRUSTED")
         val peers = if (includePendingRequests) trusted + contactsDao.listContactsByTrust("REQUEST_PENDING") else trusted
         val groups = contactsDao.listGroups("ACTIVE")
-        val prefs = db.withDb { conn ->
-            val m = HashMap<String, Triple<Boolean, Boolean, Boolean>>()
+        val prefs = HashMap<String, Triple<Boolean, Boolean, Boolean>>()
+        val unreadCounts = HashMap<String, Int>()
+        val latestByConv = HashMap<String, SharedMessage>()
+        db.withDb { conn ->
             conn.createStatement().use { st ->
                 st.executeQuery("SELECT conversation_id, archived, pinned, muted FROM conversation_prefs").use { rs ->
-                    while (rs.next()) m[rs.getString(1)] = Triple(rs.getInt(2) != 0, rs.getInt(3) != 0, rs.getInt(4) != 0)
+                    while (rs.next()) prefs[rs.getString(1)] = Triple(rs.getInt(2) != 0, rs.getInt(3) != 0, rs.getInt(4) != 0)
+                }
+                st.executeQuery("SELECT conversation_id, COUNT(*) FROM messages WHERE outgoing = 0 AND read_at_ms = 0 GROUP BY conversation_id").use { rs ->
+                    while (rs.next()) unreadCounts[rs.getString(1)] = rs.getInt(2)
+                }
+                st.executeQuery(
+                    "SELECT m.message_hash, m.conversation_id, m.conversation_type, m.sender_dest_hash, m.outgoing, m.enc_body, m.message_kind, m.delivery_state, m.attachment_path, m.attachment_mime, m.attachment_name, m.attachment_size_bytes, m.media_duration_ms, m.enc_metadata_json, m.reply_to_hash, m.enc_reply_quote, m.timestamp_ms, m.delivered_at_ms, m.peer_read_at_ms, m.read_at_ms FROM messages m INNER JOIN (SELECT conversation_id AS cid, MAX(timestamp_ms) AS max_ts FROM messages GROUP BY conversation_id) latest ON m.conversation_id = latest.cid AND m.timestamp_ms = latest.max_ts ORDER BY m.timestamp_ms DESC, m.rowid DESC",
+                ).use { rs ->
+                    while (rs.next()) { val msg = rowToMessage(rs, emptyList()); latestByConv.putIfAbsent(msg.conversationId, msg) }
                 }
             }
-            m
         }
         val items = ArrayList<SharedConversationItem>()
-        val selfMsgs = listMessages(SharedConstants.SELF_NOTE_ID)
+        val selfLast = latestByConv[SharedConstants.SELF_NOTE_ID]
         val selfPref = prefs[SharedConstants.SELF_NOTE_ID] ?: Triple(false, false, false)
         items += SharedConversationItem(
-            id = SharedConstants.SELF_NOTE_ID,
-            title = SharedStringsCatalog.resolve("self_note_title"),
-            isGroup = false,
-            lastMessage = selfMsgs.lastOrNull(),
-            unreadCount = 0,
-            sortTimestampMs = selfMsgs.lastOrNull()?.timestampMs ?: 0L,
-            isPinned = selfPref.second,
-            isArchived = false,
-            isMuted = selfPref.third,
-            isSelfNote = true,
+            id = SharedConstants.SELF_NOTE_ID, title = SharedStringsCatalog.resolve("self_note_title"),
+            isGroup = false, lastMessage = selfLast, unreadCount = 0,
+            sortTimestampMs = selfLast?.timestampMs ?: 0L, isPinned = selfPref.second,
+            isArchived = false, isMuted = selfPref.third, isSelfNote = true,
         )
         for (c in peers) {
-            val msgs = listMessages(c.destHash)
-            if (!c.isTrusted && msgs.isEmpty()) continue
+            val last = latestByConv[c.destHash]
+            if (!c.isTrusted && last == null) continue
             val pref = prefs[c.destHash] ?: Triple(false, false, false)
-            val unread = msgs.count { !it.outgoing && dbUnreadCountCheck(c.destHash, it.messageHash) }
-            items += SharedConversationItem(c.destHash, c.displayName, false, msgs.lastOrNull(), unread, msgs.lastOrNull()?.timestampMs ?: 0L, pref.second, pref.first, pref.third)
+            val unread = unreadCounts[c.destHash] ?: 0
+            items += SharedConversationItem(c.destHash, c.displayName, false, last, unread, last?.timestampMs ?: 0L, pref.second, pref.first, pref.third)
         }
         for (g in groups) {
-            val msgs = listMessages(g.groupId)
+            val last = latestByConv[g.groupId]
             val pref = prefs[g.groupId] ?: Triple(false, false, false)
-            val unread = msgs.count { !it.outgoing && dbUnreadCountCheck(g.groupId, it.messageHash) }
-            items += SharedConversationItem(g.groupId, g.name, true, msgs.lastOrNull(), unread, msgs.lastOrNull()?.timestampMs ?: 0L, pref.second, pref.first, pref.third)
+            val unread = unreadCounts[g.groupId] ?: 0
+            items += SharedConversationItem(g.groupId, g.name, true, last, unread, last?.timestampMs ?: 0L, pref.second, pref.first, pref.third)
         }
         return items.sortedWith(compareByDescending<SharedConversationItem> { it.isPinned }.thenByDescending { it.sortTimestampMs })
     }
 
     fun listPendingRequests(): List<SharedMessageRequest> = contactsDao.listContactsByTrust("REQUEST_PENDING").mapNotNull { c ->
-        val msgs = listMessages(c.destHash)
+        val msgs = listMessages(c.destHash, limit = 5)
         val last = msgs.lastOrNull() ?: return@mapNotNull null
         SharedMessageRequest(c, last.body, msgs.any { it.kind != SharedMessageKind.TEXT && it.attachmentPath.isBlank() })
-    }
-
-    private fun dbUnreadCountCheck(convId: String, msgHash: String): Boolean = db.withDb { conn ->
-        conn.prepareStatement("SELECT read_at_ms FROM messages WHERE conversation_id = ? AND message_hash = ?").use { ps ->
-            ps.setString(1, convId); ps.setString(2, msgHash)
-            ps.executeQuery().use { rs -> rs.next() && rs.getLong(1) == 0L }
-        }
     }
 
     private fun loadReactionsMap(conn: java.sql.Connection, convId: String): Map<String, List<SharedReaction>> {
@@ -388,4 +381,9 @@ class DesktopMessagesDao(
         readAtMs = rs.getLong(20),
         reactions = reactions,
     )
+
+    private companion object {
+        const val SELECT_MSG_COLS =
+            "SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing, enc_body, message_kind, delivery_state, attachment_path, attachment_mime, attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json, COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = messages.reply_to_hash LIMIT 1), messages.reply_to_hash), enc_reply_quote, timestamp_ms, delivered_at_ms, peer_read_at_ms, read_at_ms"
+    }
 }

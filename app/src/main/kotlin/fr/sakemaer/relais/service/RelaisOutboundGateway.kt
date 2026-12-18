@@ -263,13 +263,14 @@ class RelaisOutboundGateway(
         timeoutMs = timeoutMs,
     )
 
-    fun startOutboundCall(destHashHex: String, label: String): Boolean {
+    fun startOutboundCall(destHashHex: String, label: String, withVideo: Boolean = false): Boolean {
         if (SelfNoteConversation.isSelfNote(destHashHex)) return false
         return engineCoordinator.callCoordinator.startOutboundCall(
             transport = engineCoordinator.transport,
             scope = scope,
             destHashHex = destHashHex,
             label = label,
+            withVideo = withVideo,
         )
     }
 

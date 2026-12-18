@@ -62,7 +62,6 @@ class DesktopContactProfileTest {
                             useTrailingCloseButton = true,
                             onRename = {},
                             onCopyHash = { copyCount++ },
-                            onStartCall = {},
                             onSeeTelemetry = {},
                             onOpenSharedMedia = {},
                             onBlockContact = {},
@@ -76,10 +75,11 @@ class DesktopContactProfileTest {
 
             val nameBounds = onNodeWithText("Alice").getUnclippedBoundsInRoot()
             val addressBounds = onNodeWithText(dest).getUnclippedBoundsInRoot()
-            val callBounds = onNodeWithText("Call").getUnclippedBoundsInRoot()
+            val telemetryBounds = onNodeWithText("Telemetry").getUnclippedBoundsInRoot()
 
             assertTrue("Address must sit directly under contact name", addressBounds.top >= nameBounds.bottom)
-            assertTrue("Address must sit above Call quick-action button", addressBounds.bottom <= callBounds.top)
+            assertTrue("Address must sit above Telemetry quick-action button", addressBounds.bottom <= telemetryBounds.top)
+            onNodeWithText("Call").assertDoesNotExist()
             onNodeWithText("Published name: Alice").assertDoesNotExist()
             onNodeWithText("Verify security code").assertDoesNotExist()
 
@@ -121,7 +121,6 @@ class DesktopContactProfileTest {
                             onRename = {},
                             onClearCustomName = { clearedCustomName = true },
                             onCopyHash = {},
-                            onStartCall = {},
                             onSeeTelemetry = {},
                             onOpenSharedMedia = {},
                             onIntroduceTo = { other, note -> introduced = other to note },
@@ -139,11 +138,12 @@ class DesktopContactProfileTest {
             val nameBounds = onNodeWithText("Alice Bureau").getUnclippedBoundsInRoot()
             val publishedBounds = onNodeWithText("Published name: Alice").getUnclippedBoundsInRoot()
             val addressBounds = onNodeWithText(aliceDest).getUnclippedBoundsInRoot()
-            val callBounds = onNodeWithText("Call").getUnclippedBoundsInRoot()
+            val telemetryBounds = onNodeWithText("Telemetry").getUnclippedBoundsInRoot()
 
             assertTrue("Published name must sit under custom name", publishedBounds.top >= nameBounds.bottom)
             assertTrue("Address must sit directly under Published name", addressBounds.top >= publishedBounds.bottom)
-            assertTrue("Address must sit above Call quick-action button", addressBounds.bottom <= callBounds.top)
+            assertTrue("Address must sit above Telemetry quick-action button", addressBounds.bottom <= telemetryBounds.top)
+            onNodeWithText("Call").assertDoesNotExist()
             onNodeWithText("3 items").assertExists()
             onNodeWithText("Verify security code").assertDoesNotExist()
 

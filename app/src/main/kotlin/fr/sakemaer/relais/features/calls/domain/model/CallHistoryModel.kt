@@ -10,4 +10,5 @@ data class CallHistoryModel(
     val durationSec: Int,
     val statusReason: String,
     val isRead: Boolean,
+    val hasVideo: Boolean = false,
 )

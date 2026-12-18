@@ -127,7 +127,7 @@ class DesktopHoverAndCursorTest {
         val peerDest = "11".repeat(16)
         val reacted = mutableListOf<String>()
         var openInfoCount = 0
-        var callClicked = 0
+        var telemetryClicked = 0
         var selectedFilterText = ""
 
         DesktopComposeUiTest(width = 960, height = 720, density = Density(2f)).runTest {
@@ -204,8 +204,7 @@ class DesktopHoverAndCursorTest {
                             useTrailingCloseButton = true,
                             onRename = {},
                             onCopyHash = {},
-                            onStartCall = { callClicked++ },
-                            onSeeTelemetry = {},
+                            onSeeTelemetry = { telemetryClicked++ },
                             onOpenSharedMedia = {},
                             onIntroducePeer = {},
                             onBlockContact = {},
@@ -216,12 +215,13 @@ class DesktopHoverAndCursorTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("Call").performMouseInput {
+            onNodeWithText("Call").assertDoesNotExist()
+            onNodeWithText("Telemetry").performMouseInput {
                 enter(center)
                 moveTo(center)
             }
-            onNodeWithText("Call").performClick()
-            assertEquals(1, callClicked)
+            onNodeWithText("Telemetry").performClick()
+            assertEquals(1, telemetryClicked)
         }
 
         DesktopComposeUiTest(width = 760, height = 600, density = Density(2f)).runTest {

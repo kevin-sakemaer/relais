@@ -2,6 +2,80 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.4.2",
+        date = "2026-12-15",
+        title = SharedLocalizedText(
+            en = "Desktop Reaction Alignment & Reliable Chat Auto-Scroll",
+            fr = "Alignement des réactions Bureau & défilement automatique fiable",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Aligned Desktop reaction pills directly onto the bottom corner of message bubbles just like Android by removing Material 3's hidden 48 dp touch-box expansion.",
+                fr = "Alignement exact des pastilles de réaction sur Bureau sur le coin inférieur des bulles comme sur Android en supprimant l’agrandissement caché de 48 dp de Material 3.",
+            ),
+            SharedLocalizedText(
+                en = "Fixed chat auto-scroll across Android and Desktop so typing indicators scroll smoothly into view when pinned at the bottom (including in empty Desktop threads, with automatic TTL expiry) without ever resetting your scroll position while reading earlier messages.",
+                fr = "Correction du défilement automatique sur Android et Bureau : l’indicateur de frappe reste visible tout en bas (y compris dans un fil Bureau vide avec expiration automatique) sans jamais réinitialiser votre position lorsque vous lisez l’historique.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.4.1",
+        date = "2026-12-14",
+        title = SharedLocalizedText(
+            en = "macOS Microphone Permission & In-App License Notice",
+            fr = "Permission microphone macOS & notice de licence",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added NSMicrophoneUsageDescription to the macOS desktop app bundle so macOS allows microphone access for encrypted voice notes and LXST voice calls.",
+                fr = "Ajout de NSMicrophoneUsageDescription au paquet macOS afin que macOS autorise l'accès au microphone pour les notes vocales chiffrées et les appels vocaux LXST.",
+            ),
+            SharedLocalizedText(
+                en = "Refined the LXST (0.6.2) telephony wire-interoperability notice displayed in Settings -> Open-source licenses.",
+                fr = "Précision de la mention d'interopérabilité filaire LXST (0.6.2) affichée dans Paramètres -> Licences open source.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.4.0",
+        date = "2026-12-14",
+        title = SharedLocalizedText(
+            en = "RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2 Conformance and Routing Fixes",
+            fr = "Conformité RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2 et correctifs de routage",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Breaking field alignment: moved Relais extension LXMF fields (read receipts, contact cards, capabilities, explicit location pins, reaction removals, typing indicators) from legacy 0x41..0x46 into 0x5201..0x5206 so official LXMF 1.3.2 FIELD_COMMENT (0x41) and FIELD_CONTINUATION (0x42) no longer collide. Both peers should upgrade to 0.4.0+ for receipts, reactions, typing, contact cards, and location pins.",
+                fr = "Migration de rupture des champs LXMF : déplacement des extensions Relais (accusés de lecture, fiches contact, capacités, épingles de position, retraits de réaction, saisie) de 0x41..0x46 vers 0x5201..0x5206 afin de libérer les champs officiels LXMF 1.3.2 FIELD_COMMENT (0x41) et FIELD_CONTINUATION (0x42). Les deux pairs doivent être en 0.4.0+ pour ces fonctions.",
+            ),
+            SharedLocalizedText(
+                en = "Fixed multi-hop RNS 1.6.2 routing and file transfers: preserved relay nextHop when HEADER_1 LRPROOF arrives without transportId, switched Resource advertisement retries to 4 rounds before failure, answered incoming PATH_REQUEST packets with CONTEXT_PATH_RESPONSE across delivery, propagation, and lxst.telephony destinations, pruned routes tied to disabled or detached interfaces, and increased TCP outbound channel buffering.",
+                fr = "Correction du routage multi-sauts RNS 1.6.2 et des transferts de fichiers : préservation du nextHop relais lors de la réception d'un LRPROOF HEADER_1, réémission de l'annonce Resource jusqu'à 4 fois, réponses CONTEXT_PATH_RESPONSE sur PATH_REQUEST pour LXMF et lxst.telephony, purge des routes d'interfaces désactivées et augmentation du buffer TCP sortant.",
+            ),
+            SharedLocalizedText(
+                en = "Aligned LXMF 1.3.2 fractional stamp costs, Propagation Node announce metadata validation, and LXST 0.6.2 streaming profiles (0x90/0xA0) verified against upstream Python rns==1.6.2, lxmf==1.3.2, and lxst==0.6.2.",
+                fr = "Alignement des coûts de timbre fractionnaires LXMF 1.3.2, validation des annonces de nœud de propagation et profils LXST 0.6.2 (0x90/0xA0) validés face à Python rns==1.6.2, lxmf==1.3.2 et lxst==0.6.2.",
+            ),
+            SharedLocalizedText(
+                en = "Added an inline cancel cross (×) button on active and queued file/media uploads across Android and Desktop, immediately cancelling RNS Resource transfers via CONTEXT_RESOURCE_ICL (0x06) and closing stalled links, plus a Retry action in the message options menu for failed sends.",
+                fr = "Ajout d'un bouton croix (×) sur les envois de fichiers/médias actifs ou en attente sur Android et Bureau afin d'annuler immédiatement le transfert RNS Resource via CONTEXT_RESOURCE_ICL (0x06) et libérer le lien, ainsi qu'une option Réessayer dans le menu du message en cas d'échec d'envoi.",
+            ),
+            SharedLocalizedText(
+                en = "Updated licensing and notices under the Reticulum License (LICENSE and NOTICE), split open-source protocol attribution cleanly, and clarified pre-1.0 / unaudited / experimental LoRa status across documentation and website metadata.",
+                fr = "Mise à jour de la licence sous Reticulum License (LICENSE et NOTICE), séparation claire des attributions protocolaires open-source et précision du statut pré-1.0 / non audité / LoRa expérimental dans les notices et la documentation.",
+            ),
+            SharedLocalizedText(
+                en = "Started backward-compatible local vault migration from BLKVAULT1 to RELVAULT1: new attachments and .relaisbackup exports write RELVAULT1 headers while legacy BLKVAULT1 files and backups remain readable and upgrade atomically in-place.",
+                fr = "Début de la migration rétrocompatible du coffre local de BLKVAULT1 vers RELVAULT1 : les nouvelles pièces jointes et sauvegardes .relaisbackup utilisent l'en-tête RELVAULT1 tout en gardant la lecture transparente et la migration automatique des anciens fichiers BLKVAULT1.",
+            ),
+            SharedLocalizedText(
+                en = "Accelerated IFAC and Reticulum transfers: added runtime-verified native JCA/Conscrypt Ed25519 signing/verification with cached expanded keys and enabled RNS 1.6.2 Link MTU Discovery (16 KB over TCP, 1,196 B over Wi-Fi LAN with interface clamping), speeding up multi-megabyte transfers over IFAC relays while staying 100% RNS 1.6.2 compliant.",
+                fr = "Accélération des transferts IFAC et Reticulum : ajout de l'accélération native JCA/Conscrypt pour Ed25519 (vérifiée RFC 8032) avec mise en cache des clés et activation du Link MTU Discovery RNS 1.6.2 (16 Ko sur TCP, 1 196 o sur Wi-Fi LAN avec plafonnement par interface), accélérant fortement les envois de gros fichiers sur relais IFAC tout en restant 100 % conforme RNS 1.6.2.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.3.13",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -304,80 +378,6 @@ internal val legacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
             SharedLocalizedText(
                 en = "Bounded the QR camera preview size and action controls on wide screens so the viewfinder, hint text, and manual link field fit cleanly without overflowing vertically.",
                 fr = "Limitation de la taille de l'aperçu caméra QR et des champs sur grand écran afin que le viseur, l'aide et le champ de collage restent confortablement visibles sans débordement vertical.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.29",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Full-Workspace Settings on Tablet & Desktop",
-            fr = "Paramètres pleine largeur sur Tablette & Bureau",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Expanded Settings to use the full workspace beside the left navigation rail (hiding the middle conversation/call list and removing the redundant back arrow on the root Settings page).",
-                fr = "Affichage des Paramètres sur toute la largeur disponible à côté du rail de navigation gauche (masquage de la liste centrale et suppression de la flèche retour redondante).",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.28",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Right-Aligned Close Button for Tablet Side Panel",
-            fr = "Bouton de fermeture à droite sur le panneau latéral tablette",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Replaced the left back arrow with a far-right close (×) button on Contact Details, Group Info, and Shared Media when opened in the Tablet/Desktop side inspector.",
-                fr = "Remplacement de la flèche retour par une croix (×) tout à droite sur les panneaux latéraux Fiche contact, Infos du groupe et Médias partagés sur tablette et bureau.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.27",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Note to Self Immediate Read Status",
-            fr = "Statut Lu immédiat dans Note à moi-même",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Marked Note to Self messages as Read immediately upon creation (with automatic backfill for existing notes).",
-                fr = "Les messages de Note à moi-même passent désormais immédiatement en statut Lu (avec mise à jour automatique des notes existantes).",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.26",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Refined Onboarding Card for Tablet & Desktop",
-            fr = "Onboarding centré sur Tablette & Bureau",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Centered the welcome and permission onboarding screens inside a 480dp Material 3 card on wide Tablet & Desktop displays instead of stretching across the entire screen.",
-                fr = "Affichage des écrans d’accueil et d’autorisations dans une carte centrée de 480dp sur tablette et bureau au lieu d’occuper toute la largeur de l’écran.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.25",
-        date = "2026-12-13",
-        title = SharedLocalizedText(
-            en = "Tablet & Desktop Multi-Pane Layout",
-            fr = "Interface Tablette & Bureau multi-colonnes",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a Signal-inspired multi-pane layout on wide screens (840dp+): left Messages/Calls rail, middle conversation or call list, main conversation pane, and side contact/group inspector panel on 1100dp+ displays.",
-                fr = "Ajout d’un affichage multi-colonnes inspiré de Signal sur grands écrans (840dp+) : barre Messages/Appels à gauche, liste des discussions ou appels, fil principal et panneau latéral Contact/Groupe sur écrans 1100dp+.",
-            ),
-            SharedLocalizedText(
-                en = "Integrated active and incoming voice calls directly into the detail pane with a live return-to-call banner when switching back to chats.",
-                fr = "Intégration des appels vocaux actifs et entrants dans le panneau principal avec bandeau d’appel en cours pour revenir à l’appel à tout moment.",
             ),
         ),
     ),

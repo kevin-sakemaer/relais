@@ -12,6 +12,7 @@ androidx-media3 = "1.6.1"
 maplibre-android = "11.8.0"
 concentus = "1.0.2"
 zxing = "3.5.3"
+openpnp-capture = "0.0.28-0"
 junit = "4.13.2"
 commons-compress = "1.21"
 coroutines = "1.9.0"
@@ -42,6 +43,7 @@ maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "mapl
 concentus = { module = "io.github.jaredmdobson:concentus", version.ref = "concentus" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+openpnp-capture = { module = "org.openpnp:openpnp-capture-java", version.ref = "openpnp-capture" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-jdbc" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }

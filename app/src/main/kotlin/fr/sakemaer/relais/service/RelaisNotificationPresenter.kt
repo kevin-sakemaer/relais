@@ -99,6 +99,7 @@ class RelaisNotificationPresenter(private val appContext: Context) {
         includeConnectedDevice: Boolean,
         includeLocation: Boolean,
         includeMicrophone: Boolean,
+        includeCamera: Boolean = false,
     ) {
         val notif = buildServiceNotification(subtitle)
 
@@ -122,6 +123,11 @@ class RelaisNotificationPresenter(private val appContext: Context) {
                     appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 if (includeMicrophone && hasMicPerm) {
                     fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                val hasCamPerm =
+                    appContext.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                if (includeCamera && hasCamPerm) {
+                    fgsType = fgsType or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
                 }
             }
             val started = runCatching {
@@ -225,7 +231,12 @@ class RelaisNotificationPresenter(private val appContext: Context) {
         runCatching { nm.notify(NOTIF_ID_CALL, notif) }
     }
 
-    fun postOngoingCallNotification(callerLabel: String, startedAtMs: Long) {
+    fun postOngoingCallNotification(
+        callerLabel: String,
+        startedAtMs: Long,
+        isVideo: Boolean = false,
+        isRinging: Boolean = false,
+    ) {
         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         createChannels()
         val label = callerLabel.trim().ifBlank { appContext.getString(R.string.app_name) }
@@ -234,7 +245,7 @@ class RelaisNotificationPresenter(private val appContext: Context) {
             RC_CALL_FULLSCREEN,
             Intent(appContext, RelaisCallActivity::class.java).apply {
                 putExtra(RelaisCallActivity.EXTRA_CALLER_LABEL, label)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -246,14 +257,22 @@ class RelaisNotificationPresenter(private val appContext: Context) {
             },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val statusRes = when {
+            isRinging -> R.string.calls_outgoing
+            isVideo -> R.string.calls_video_ongoing
+            else -> R.string.calls_ongoing
+        }
         val notif = NotificationCompat.Builder(appContext, CHANNEL_CALLS)
             .setSmallIcon(R.drawable.ic_stat_relais)
             .setContentTitle(label)
-            .setContentText(appContext.getString(R.string.calls_ongoing))
+            .setContentText(appContext.getString(statusRes))
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setWhen(startedAtMs.takeIf { it > 0L } ?: System.currentTimeMillis())
-            .setUsesChronometer(true)
+            .setUsesChronometer(!isRinging)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setSilent(true)
             .setContentIntent(openPi)
             .addAction(0, appContext.getString(R.string.calls_hangup), hangupPi)

@@ -5,6 +5,7 @@ import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.reticulum.lxst.LxstPcmConverter
 import fr.sakemaer.relais.reticulum.lxst.OpusFrameRepacker
+import fr.sakemaer.relais.reticulum.lxst.VoiceEchoSuppressor
 import fr.sakemaer.relais.reticulum.media.OggOpusContainer
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ArrayBlockingQueue
@@ -21,7 +22,9 @@ class DesktopAudioPipeline {
     private val sampleRate = 48_000
     private val monoPcmFormat = AudioFormat(sampleRate.toFloat(), 16, 1, true, false)
     private val stereoPcmFormat = AudioFormat(sampleRate.toFloat(), 16, 2, true, false)
-    private val speakerBufferBytesMono = 19_200 // 200 ms at 48 kHz mono 16-bit
+    private val speakerBufferBytesMono = 5_760 // 60 ms at 48 kHz mono 16-bit
+    private val fallbackSpeakerBufferBytesMono = 19_200 // 200 ms fallback
+    private val micBufferBytesMono = 7_680 // 80 ms at 48 kHz mono 16-bit
 
     private val running = AtomicBoolean(false)
     private val muted = AtomicBoolean(false)
@@ -35,7 +38,14 @@ class DesktopAudioPipeline {
     @Volatile private var captureThread: Thread? = null
     @Volatile private var playbackThread: Thread? = null
 
-    private val rxQueue = ArrayBlockingQueue<Pair<Int, ByteArray>>(16)
+    private val rxQueue = ArrayBlockingQueue<Pair<Int, ByteArray>>(8)
+    private val echoSuppressor = VoiceEchoSuppressor(
+        echoFloorGain = 0.04f,
+        initialCouplingGain = 0.80f,
+        minCouplingGain = 0.08f,
+        maxCouplingGain = 1.35f,
+        windowFrames = 20,
+    )
 
     private val voiceRecActive = AtomicBoolean(false)
     private val voiceRecStream = ByteArrayOutputStream()
@@ -46,6 +56,7 @@ class DesktopAudioPipeline {
 
     fun startCallAudio(profile: LxstCallProfile, onEncodedFrame: (Int, ByteArray) -> Unit) {
         stopCallAudio()
+        echoSuppressor.reset()
         currentProfile = profile
         configEpoch.incrementAndGet()
         running.set(true)
@@ -58,34 +69,48 @@ class DesktopAudioPipeline {
     }
 
     private fun openSpeakerLine() {
-        val mono = runCatching {
-            val info = DataLine.Info(SourceDataLine::class.java, monoPcmFormat)
-            (AudioSystem.getLine(info) as SourceDataLine).apply {
-                open(monoPcmFormat, speakerBufferBytesMono)
-                start()
+        for (bufBytes in intArrayOf(speakerBufferBytesMono, fallbackSpeakerBufferBytesMono)) {
+            val mono = runCatching {
+                val info = DataLine.Info(SourceDataLine::class.java, monoPcmFormat)
+                (AudioSystem.getLine(info) as SourceDataLine).apply {
+                    open(monoPcmFormat, bufBytes)
+                    start()
+                }
+            }.getOrNull()
+            if (mono != null) {
+                speakerLine = mono
+                speakerStereo = false
+                return
             }
-        }.getOrNull()
-        if (mono != null) {
-            speakerLine = mono
-            speakerStereo = false
-            return
         }
-        val stereo = runCatching {
-            val info = DataLine.Info(SourceDataLine::class.java, stereoPcmFormat)
-            (AudioSystem.getLine(info) as SourceDataLine).apply {
-                open(stereoPcmFormat, speakerBufferBytesMono * 2)
-                start()
+        for (bufBytes in intArrayOf(speakerBufferBytesMono * 2, fallbackSpeakerBufferBytesMono * 2)) {
+            val stereo = runCatching {
+                val info = DataLine.Info(SourceDataLine::class.java, stereoPcmFormat)
+                (AudioSystem.getLine(info) as SourceDataLine).apply {
+                    open(stereoPcmFormat, bufBytes)
+                    start()
+                }
+            }.getOrNull()
+            if (stereo != null) {
+                speakerLine = stereo
+                speakerStereo = true
+                return
             }
-        }.getOrNull()
-        speakerLine = stereo
-        speakerStereo = stereo != null
+        }
+        speakerLine = null
+        speakerStereo = false
     }
 
     private fun openMicLine() {
         micLine = runCatching {
             val info = DataLine.Info(TargetDataLine::class.java, monoPcmFormat)
-            (AudioSystem.getLine(info) as TargetDataLine).apply { open(monoPcmFormat); start() }
-        }.getOrNull()
+            (AudioSystem.getLine(info) as TargetDataLine).apply { open(monoPcmFormat, micBufferBytesMono); start() }
+        }.getOrElse {
+            runCatching {
+                val info = DataLine.Info(TargetDataLine::class.java, monoPcmFormat)
+                (AudioSystem.getLine(info) as TargetDataLine).apply { open(monoPcmFormat); start() }
+            }.getOrNull()
+        }
     }
 
     private fun startPlaybackThread() {
@@ -99,6 +124,7 @@ class DesktopAudioPipeline {
                 } ?: continue
                 val monoPcm = decodeInboundAudioToMonoPcm16(frame.first, frame.second, dec) ?: continue
                 val spk = speakerLine ?: continue
+                echoSuppressor.onFarEndPlayed(monoPcm)
                 val outBytes = if (speakerStereo) LxstPcmConverter.monoPcm16ToStereo(monoPcm) else monoPcm
                 runCatching { spk.write(outBytes, 0, outBytes.size) }
             }
@@ -123,6 +149,7 @@ class DesktopAudioPipeline {
                     seenEpoch = epoch
                 }
                 if (!readExactFrame(mic, monoBuf, running)) continue
+                echoSuppressor.processNearEndInPlace(monoBuf)
                 if (muted.get() || !transmitAllowed.get()) {
                     repacker?.reset()
                     continue
@@ -167,6 +194,7 @@ class DesktopAudioPipeline {
         micLine = null
         speakerLine = null
         rxQueue.clear()
+        echoSuppressor.reset()
     }
 
     fun startVoiceNoteRecording(): Boolean {

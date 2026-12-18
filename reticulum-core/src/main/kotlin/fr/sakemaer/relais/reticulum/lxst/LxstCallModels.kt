@@ -100,6 +100,7 @@ data class LxstCompletedCall(
     val answeredAtMs: Long,
     val endedAtMs: Long,
     val reason: String,
+    val hasVideo: Boolean = false,
 )
 
 internal data class LxstActiveCallSession(
@@ -107,6 +108,7 @@ internal data class LxstActiveCallSession(
     val incoming: Boolean,
     val startedAtMs: Long,
     var answeredAtMs: Long = 0L,
+    var hadVideo: Boolean = false,
 ) {
     fun toCompleted(reason: String, endedAtMs: Long, fallbackPeerHex: String = ""): LxstCompletedCall? {
         val peer = peerIdentityHex.ifBlank { fallbackPeerHex }
@@ -119,6 +121,7 @@ internal data class LxstActiveCallSession(
             answeredAtMs = answeredAtMs,
             endedAtMs = endedAtMs,
             reason = reason,
+            hasVideo = hadVideo,
         )
     }
 }

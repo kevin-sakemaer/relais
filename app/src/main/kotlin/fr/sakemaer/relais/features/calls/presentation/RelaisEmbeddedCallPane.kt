@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.calls.domain.VideoCallSessionPolicy
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
@@ -55,12 +57,27 @@ fun RelaisEmbeddedCallPane(
     callViewModel: CallActivityViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
+    val videoSnap by callViewModel.videoSnapshot.collectAsState()
+    var selectedVideoMode by remember { mutableStateOf(callViewModel.readVideoQualityMode()) }
     var isMuted by remember { mutableStateOf(false) }
     var isSpeakerOn by remember { mutableStateOf(false) }
     var isBluetoothOn by remember { mutableStateOf(false) }
+    var autoSpeakerApplied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(callSnapshot.state, videoSnap.localVideoEnabled, videoSnap.remoteVideoEnabled) {
+        val vidActive = callSnapshot.state == LxstCallEngine.CallState.ACTIVE &&
+            (videoSnap.localVideoEnabled || videoSnap.remoteVideoEnabled)
+        if (vidActive && !autoSpeakerApplied && VideoCallSessionPolicy.shouldAutoEnableSpeaker(true, isBluetoothOn, false)) {
+            isSpeakerOn = true
+            applySplitAudioRouting(context, isBluetoothOn = isBluetoothOn, isSpeakerOn = true)
+            callViewModel.setSpeakerphoneActive(!isBluetoothOn)
+            autoSpeakerApplied = true
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
+            callViewModel.setSpeakerphoneActive(false)
             clearSplitAudioRouting(context)
         }
     }
@@ -69,14 +86,23 @@ fun RelaisEmbeddedCallPane(
         callerLabel = callerLabel.ifBlank { stringResource(R.string.app_name) },
         isUnknownCaller = isUnknownCaller,
         callSnapshot = callSnapshot,
+        videoSnapshot = videoSnap,
+        selectedVideoQualityMode = selectedVideoMode,
         isMuted = isMuted,
         isSpeakerOn = isSpeakerOn,
         isBluetoothOn = isBluetoothOn,
-        onAnswer = {
+        onAnswer = { withVideo ->
+            val proceed = {
+                if (!withVideo || context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    callViewModel.answerCall(withVideo)
+                } else {
+                    activityBridge.onRequestCameraPermission { callViewModel.answerCall(true) }
+                }
+            }
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                callViewModel.answerCall()
+                proceed()
             } else {
-                activityBridge.onRequestRecordAudioPermission { callViewModel.answerCall() }
+                activityBridge.onRequestRecordAudioPermission { proceed() }
             }
         },
         onDecline = { callViewModel.hangupCall() },
@@ -89,11 +115,13 @@ fun RelaisEmbeddedCallPane(
             isSpeakerOn = !isSpeakerOn
             if (isSpeakerOn) isBluetoothOn = false
             applySplitAudioRouting(context, isBluetoothOn = isBluetoothOn, isSpeakerOn = isSpeakerOn)
+            callViewModel.setSpeakerphoneActive(isSpeakerOn && !isBluetoothOn)
         },
         onToggleBluetooth = {
             isBluetoothOn = !isBluetoothOn
             if (isBluetoothOn) isSpeakerOn = false
             applySplitAudioRouting(context, isBluetoothOn = isBluetoothOn, isSpeakerOn = isSpeakerOn)
+            callViewModel.setSpeakerphoneActive(isSpeakerOn && !isBluetoothOn)
         },
         onTogglePttMode = {
             val nextMode = if (callSnapshot.activeMode == LxstCallMode.HALF_DUPLEX) {
@@ -105,6 +133,22 @@ fun RelaisEmbeddedCallPane(
         },
         onPttPressedChanged = { pressed -> callViewModel.setPttTalking(pressed) },
         onSelectProfile = { profile -> callViewModel.switchProfile(profile) },
+        onToggleLocalVideo = {
+            if (videoSnap.localVideoEnabled) {
+                callViewModel.setLocalVideoEnabled(false)
+            } else if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                callViewModel.setLocalVideoEnabled(true)
+            } else {
+                activityBridge.onRequestCameraPermission { callViewModel.setLocalVideoEnabled(true) }
+            }
+        },
+        onSwitchCamera = { callViewModel.switchCamera() },
+        onSelectVideoQualityMode = { mode ->
+            selectedVideoMode = mode
+            callViewModel.selectVideoQualityMode(mode)
+        },
+        onAttachRemoteSurface = { callViewModel.attachRemoteVideoSurface(it) },
+        onAttachLocalPreviewSurface = { callViewModel.attachLocalPreviewSurface(it) },
     )
 }
 

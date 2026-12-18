@@ -6,13 +6,14 @@
   <metadata_license>FSFAP</metadata_license>
   <project_license>LicenseRef-Reticulum</project_license>
   <description>
-    <p>Relais is a privacy-first Reticulum Network Stack desktop messenger supporting encrypted direct/propagated LXMF chats, groups, attachments, live telemetry, NomadNet pages, and LXST voice calls.</p>
+    <p>Relais is a privacy-first Reticulum Network Stack desktop messenger supporting encrypted direct/propagated LXMF chats, groups, attachments, live telemetry, NomadNet pages, and LXST voice and video calls.</p>
   </description>
   <launchable type="desktop-id">fr.sakemaer.relais.desktop</launchable>
   <provides>
     <binary>Relais</binary>
   </provides>
   <releases>
+    <release version="0.5.0" date="2026-12-18"/>
     <release version="0.4.17" date="2026-12-16"/>
     <release version="0.4.16" date="2026-12-16"/>
     <release version="0.4.15" date="2026-12-16"/>

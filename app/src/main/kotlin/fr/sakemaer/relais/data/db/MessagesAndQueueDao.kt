@@ -68,21 +68,17 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
 
     fun getMessage(messageHash: String): MessageRow? {
         db.readableDatabase.rawQuery(
-            "$SELECT_COLS FROM messages WHERE message_hash = ?",
+            "$SELECT_COLS FROM messages m WHERE m.message_hash = ?",
             arrayOf(messageHash),
-        ).use { c ->
-            return if (c.moveToFirst()) readRow(c) else null
-        }
+        ).use { c -> return if (c.moveToFirst()) readRow(c) else null }
     }
 
     fun listMessages(conversationId: String, limit: Int = 200): List<MessageRow> {
         val out = ArrayList<MessageRow>()
         db.readableDatabase.rawQuery(
-            "$SELECT_COLS FROM messages WHERE conversation_id = ? ORDER BY timestamp_ms DESC LIMIT ?",
+            "$SELECT_COLS FROM messages m WHERE m.conversation_id = ? ORDER BY m.timestamp_ms DESC LIMIT ?",
             arrayOf(conversationId.trim().lowercase(), limit.toString()),
-        ).use { c ->
-            while (c.moveToNext()) out.add(readRow(c))
-        }
+        ).use { c -> while (c.moveToNext()) out.add(readRow(c)) }
         return out
     }
 
@@ -358,11 +354,9 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
     fun listOrphanSendingMessages(): List<MessageRow> {
         val out = ArrayList<MessageRow>()
         db.readableDatabase.rawQuery(
-            "$SELECT_COLS FROM messages WHERE outgoing = 1 AND delivery_state = ? ORDER BY timestamp_ms ASC",
+            "$SELECT_COLS FROM messages m WHERE m.outgoing = 1 AND m.delivery_state = ? ORDER BY m.timestamp_ms ASC",
             arrayOf(DeliveryState.SENDING.code),
-        ).use { c ->
-            while (c.moveToNext()) out.add(readRow(c))
-        }
+        ).use { c -> while (c.moveToNext()) out.add(readRow(c)) }
         return out
     }
 
@@ -381,7 +375,7 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
         attachmentSizeBytes = c.getLong(11),
         mediaDurationMs = c.getLong(12),
         metadataJson = db.vault.decryptText(c.getString(13)) ?: "",
-        replyToHash = c.getString(14).let { if (it.isNotBlank()) resolveLocalMessageHash(it) else "" },
+        replyToHash = c.getString(14),
         replyQuote = db.vault.decryptText(c.getString(15)) ?: "",
         timestampMs = c.getLong(16),
         readAtMs = c.getLong(17),
@@ -391,10 +385,11 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
 
     companion object {
         private const val SELECT_COLS = """
-            SELECT message_hash, conversation_id, conversation_type, sender_dest_hash, outgoing,
-                   enc_body, message_kind, delivery_state, attachment_path, attachment_mime,
-                   attachment_name, attachment_size_bytes, media_duration_ms, enc_metadata_json,
-                   reply_to_hash, enc_reply_quote, timestamp_ms, read_at_ms, delivered_at_ms, peer_read_at_ms
+            SELECT m.message_hash, m.conversation_id, m.conversation_type, m.sender_dest_hash, m.outgoing,
+                   m.enc_body, m.message_kind, m.delivery_state, m.attachment_path, m.attachment_mime,
+                   m.attachment_name, m.attachment_size_bytes, m.media_duration_ms, m.enc_metadata_json,
+                   COALESCE((SELECT w.message_hash FROM message_wire_hashes w WHERE w.wire_hash = m.reply_to_hash LIMIT 1), m.reply_to_hash),
+                   m.enc_reply_quote, m.timestamp_ms, m.read_at_ms, m.delivered_at_ms, m.peer_read_at_ms
         """
     }
 }

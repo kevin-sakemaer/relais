@@ -38,6 +38,7 @@ import fr.sakemaer.relais.service.RelaisRuntimeState
 import fr.sakemaer.relais.shared.ui.shell.SharedSplitEmptyPlaceholder
 import fr.sakemaer.relais.ui.components.ConnectivityStatusPill
 import fr.sakemaer.relais.ui.components.RelaisAnimatedBrandLogo
+import fr.sakemaer.relais.ui.navigation.RelaisAdaptiveLayoutPolicy
 import fr.sakemaer.relais.ui.navigation.RelaisMainTab
 import fr.sakemaer.relais.ui.navigation.RelaisNavState
 import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
@@ -95,13 +96,12 @@ internal fun SplitMasterListPane(
                         IconButton(onClick = { onNavStateChange(navState.copy(showSearch = true)) }) {
                             Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
                         }
+                        val callOngoing = RelaisAdaptiveLayoutPolicy.isCallOngoing(runtime.callSnapshot.state)
+                        val canLaunchTabAction = navState.selectedTab == RelaisMainTab.MESSAGES || !callOngoing
                         IconButton(
+                            enabled = canLaunchTabAction,
                             onClick = {
-                                onOpenOverlay(
-                                    RelaisOverlayDestination.ContactsPicker(
-                                        forCall = navState.selectedTab == RelaisMainTab.CALLS,
-                                    ),
-                                )
+                                onOpenOverlay(RelaisOverlayDestination.ContactsPicker(forCall = navState.selectedTab == RelaisMainTab.CALLS))
                             },
                         ) {
                             Icon(
@@ -148,6 +148,7 @@ internal fun SplitMasterListPane(
                     calls = homeState.callHistory,
                     onCallPeer = onStartCall,
                     onOpenChat = { dest -> onSelectConversation(dest, false) },
+                    callActionsEnabled = !RelaisAdaptiveLayoutPolicy.isCallOngoing(runtime.callSnapshot.state),
                     modifier = Modifier.padding(innerPadding),
                 )
             }

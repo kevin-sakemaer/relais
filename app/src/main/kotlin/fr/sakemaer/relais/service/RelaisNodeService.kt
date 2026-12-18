@@ -94,6 +94,7 @@ class RelaisNodeService : Service() {
                 runCatching { vault.attachments.migrateLegacyAttachments() }
                 engineCoordinator.ensureStarted(this@RelaisNodeService)
                 engineCoordinator.serviceScope.launch(Dispatchers.IO) {
+                    runCatching { fr.sakemaer.relais.data.db.RelaisVaultTextMigrator.migrateLegacyRows(db) }
                     runCatching { RelaisVideoPreviewExtractor.backfillMissingVideoPreviews(applicationContext, db) }
                 }
             }

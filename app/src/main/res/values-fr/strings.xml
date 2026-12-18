@@ -210,7 +210,11 @@
     <string name="calls_new_call">Nouvel appel</string>
     <string name="calls_incoming">Appel vocal entrant</string>
     <string name="calls_ongoing">Appel en cours</string>
+    <string name="calls_video_ongoing">Appel vidéo en cours</string>
+    <string name="calls_minimize">Retour à la conversation</string>
     <string name="calls_outgoing">Appel en cours…</string>
+    <string name="date_today">Aujourd\'hui</string>
+    <string name="date_yesterday">Hier</string>
     <string name="calls_connecting">Connexion…</string>
     <string name="calls_ended">Appel terminé</string>
     <string name="calls_unknown_warning">Appelant inconnu — hors de vos contacts</string>
@@ -223,9 +227,30 @@
     <string name="calls_answer">Répondre</string>
     <string name="calls_decline">Refuser</string>
     <string name="calls_audio_quality">Qualité audio</string>
+    <string name="calls_video_call">Appel vidéo</string>
+    <string name="calls_incoming_video">Appel vidéo entrant</string>
+    <string name="calls_answer_audio">Audio</string>
+    <string name="calls_answer_video">Vidéo</string>
+    <string name="calls_camera_on">Caméra activée</string>
+    <string name="calls_camera_off">Caméra coupée</string>
+    <string name="calls_switch_camera">Changer caméra</string>
+    <string name="calls_video_quality">Qualité vidéo</string>
+    <string name="calls_video_quality_auto">Auto (adaptative)</string>
+    <string name="calls_video_peer_camera_off">Caméra du contact coupée</string>
+    <string name="calls_video_audio_fallback">Lien congestionné — repli en audio seul</string>
+    <string name="calls_video_blocked_radio">Vidéo indisponible sur lien radio LoRa / BLE</string>
+    <string name="calls_video_webcam">Webcam</string>
+    <string name="calls_video_no_webcam">Aucune webcam détectée</string>
     <string name="calls_dir_incoming">Entrant</string>
     <string name="calls_dir_outgoing">Sortant</string>
     <string name="calls_dir_missed">Manqué</string>
+    <string name="calls_event_voice_outgoing">Appel vocal sortant</string>
+    <string name="calls_event_voice_incoming">Appel vocal entrant</string>
+    <string name="calls_event_voice_missed">Appel vocal manqué</string>
+    <string name="calls_event_video_outgoing">Appel vidéo sortant</string>
+    <string name="calls_event_video_incoming">Appel vidéo entrant</string>
+    <string name="calls_event_video_missed">Appel vidéo manqué</string>
+    <string name="calls_event_no_answer">Sans réponse</string>
 
     <!-- Groups -->
     <string name="group_create_title">Nouveau groupe</string>

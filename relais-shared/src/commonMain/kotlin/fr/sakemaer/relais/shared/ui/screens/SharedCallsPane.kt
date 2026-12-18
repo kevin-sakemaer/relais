@@ -23,16 +23,14 @@ import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -55,13 +53,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import fr.sakemaer.relais.features.calls.domain.VideoQualityMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
+import fr.sakemaer.relais.reticulum.lxst.video.VideoCallSnapshot
 import fr.sakemaer.relais.shared.core.SharedCallRecord
 import fr.sakemaer.relais.shared.core.SharedConnectivityBadge
 import fr.sakemaer.relais.shared.ui.components.SharedConnectivityStatusPill
@@ -83,6 +84,7 @@ fun SharedCallsListPane(
     onNewCall: () -> Unit,
     onCallPeer: (destHash: String, label: String) -> Unit,
     onOpenChat: (destHash: String) -> Unit,
+    callActionsEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -102,7 +104,7 @@ fun SharedCallsListPane(
                     IconButton(onClick = onOpenSearch, modifier = Modifier.handCursor()) {
                         Icon(Icons.Default.Search, contentDescription = tr("action_search"))
                     }
-                    IconButton(onClick = onNewCall, modifier = Modifier.handCursor()) {
+                    IconButton(onClick = onNewCall, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
                         Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
                     }
                 },
@@ -119,7 +121,7 @@ fun SharedCallsListPane(
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 items(calls, key = { it.id }) { call ->
-                    SharedCallHistoryRow(call = call, onCallPeer = onCallPeer, onOpenChat = onOpenChat)
+                    SharedCallHistoryRow(call = call, onCallPeer = onCallPeer, onOpenChat = onOpenChat, callActionsEnabled = callActionsEnabled)
                 }
             }
         }
@@ -131,6 +133,7 @@ fun SharedCallHistoryRow(
     call: SharedCallRecord,
     onCallPeer: (destHash: String, label: String) -> Unit,
     onOpenChat: (destHash: String) -> Unit,
+    callActionsEnabled: Boolean = true,
 ) {
     val isMissed = call.direction == "MISSED"
     val icon = when (call.direction) {
@@ -155,6 +158,9 @@ fun SharedCallHistoryRow(
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                if (call.hasVideo) {
+                    Icon(Icons.Default.Videocam, contentDescription = tr("calls_video_call"), modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("$dirLabel · $dateText$durText")
             }
         },
@@ -163,7 +169,7 @@ fun SharedCallHistoryRow(
         },
         trailingContent = {
             if (call.peerDestHash.length == 32) {
-                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }, modifier = Modifier.handCursor()) {
+                IconButton(onClick = { onCallPeer(call.peerDestHash, label) }, enabled = callActionsEnabled, modifier = Modifier.handCursor(callActionsEnabled)) {
                     Icon(Icons.Default.Call, contentDescription = tr("calls_new_call"))
                 }
             }
@@ -256,6 +262,16 @@ fun SharedCallDetailPane(
     onTogglePttMode: () -> Unit,
     onPttPressedChanged: (Boolean) -> Unit,
     onSelectProfile: (LxstCallProfile) -> Unit,
+    videoSnapshot: VideoCallSnapshot = VideoCallSnapshot(),
+    remoteVideoFrame: ImageBitmap? = null,
+    localVideoFrame: ImageBitmap? = null,
+    availableWebcams: List<Pair<String, String>> = emptyList(),
+    selectedWebcamId: String? = null,
+    selectedVideoQualityMode: VideoQualityMode = VideoQualityMode.AUTO,
+    onAnswerVideo: (() -> Unit)? = null,
+    onToggleLocalVideo: (() -> Unit)? = null,
+    onSelectWebcam: ((String) -> Unit)? = null,
+    onSelectVideoQualityMode: ((VideoQualityMode) -> Unit)? = null,
 ) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showQualityMenu by remember { mutableStateOf(false) }
@@ -294,6 +310,14 @@ fun SharedCallDetailPane(
                                     onClick = { showQualityMenu = false; onSelectProfile(profile) },
                                 )
                             }
+                            if (onSelectVideoQualityMode != null) {
+                                HorizontalDivider()
+                                VideoQualityMode.entries.forEach { vMode ->
+                                    val mark = if (vMode == selectedVideoQualityMode) "✓ " else ""
+                                    val lbl = if (vMode == VideoQualityMode.AUTO) tr("calls_video_quality_auto") else "${tr("calls_video_quality")}: ${vMode.code}"
+                                    SharedMenuActionItem(text = "$mark$lbl", onClick = { showQualityMenu = false; onSelectVideoQualityMode(vMode) })
+                                }
+                            }
                         }
                     }
                 }
@@ -303,18 +327,31 @@ fun SharedCallDetailPane(
                     Text(tr("calls_unknown_warning"), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            SharedRelaisAvatar(name = callerLabel.ifBlank { "?" }, size = 104.dp)
-            Spacer(Modifier.height(18.dp))
-            Text(callerLabel.ifBlank { tr("unknown_sender_badge") }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            val statusText = if (callSnapshot.state == LxstCallEngine.CallState.ACTIVE) {
-                "%02d:%02d".format(elapsedSec / 60L, elapsedSec % 60L)
+            val showVideoStage = callSnapshot.state == LxstCallEngine.CallState.ACTIVE && (videoSnapshot.localVideoEnabled || videoSnapshot.remoteVideoEnabled)
+            if (showVideoStage) {
+                Text(callerLabel.ifBlank { tr("unknown_sender_badge") }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("%02d:%02d".format(elapsedSec / 60L, elapsedSec % 60L), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                SharedVideoCallStage(
+                    callerLabel = callerLabel, videoSnapshot = videoSnapshot, remoteFrame = remoteVideoFrame, localFrame = localVideoFrame,
+                    availableWebcams = availableWebcams, selectedWebcamId = selectedWebcamId, onSelectWebcam = onSelectWebcam,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
             } else {
-                callSnapshot.statusDetail.ifBlank { callSnapshot.state.name }
+                Spacer(Modifier.height(20.dp))
+                SharedRelaisAvatar(name = callerLabel.ifBlank { "?" }, size = 104.dp)
+                Spacer(Modifier.height(18.dp))
+                Text(callerLabel.ifBlank { tr("unknown_sender_badge") }, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                val statusText = when {
+                    callSnapshot.state == LxstCallEngine.CallState.ACTIVE -> "%02d:%02d".format(elapsedSec / 60L, elapsedSec % 60L)
+                    callSnapshot.state == LxstCallEngine.CallState.INCOMING_RINGING && videoSnapshot.remoteRequestedVideoOnRing -> tr("calls_incoming_video")
+                    else -> callSnapshot.statusDetail.ifBlank { callSnapshot.state.name }
+                }
+                Text(statusText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
             }
-            Text(statusText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
 
             if (callSnapshot.state == LxstCallEngine.CallState.ACTIVE && isPttMode) {
                 Surface(
@@ -332,31 +369,23 @@ fun SharedCallDetailPane(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (callSnapshot.state == LxstCallEngine.CallState.INCOMING_RINGING) {
-                    FilledIconButton(
-                        onClick = onDecline,
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.size(64.dp).handCursor(),
-                    ) { Icon(Icons.Default.CallEnd, contentDescription = tr("calls_decline")) }
-                    FilledIconButton(
-                        onClick = onAnswer,
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFF1F9D55), contentColor = Color.White),
-                        modifier = Modifier.size(64.dp).handCursor(),
-                    ) { Icon(Icons.Default.Call, contentDescription = tr("calls_answer")) }
-                } else {
-                    FilledTonalIconToggleButton(checked = isMuted, onCheckedChange = { onToggleMute() }, modifier = Modifier.size(56.dp).handCursor()) {
-                        Icon(if (isMuted) Icons.Default.MicOff else Icons.Default.Mic, contentDescription = tr("calls_mute"))
-                    }
-                    FilledTonalIconToggleButton(checked = isPttMode, onCheckedChange = { onTogglePttMode() }, modifier = Modifier.size(56.dp).handCursor()) {
-                        Icon(Icons.Default.RecordVoiceOver, contentDescription = tr("calls_ptt"))
-                    }
-                    FilledIconButton(
-                        onClick = onHangup,
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        modifier = Modifier.size(64.dp).handCursor(),
-                    ) { Icon(Icons.Default.CallEnd, contentDescription = tr("calls_hangup")) }
-                }
+            if (callSnapshot.state == LxstCallEngine.CallState.INCOMING_RINGING) {
+                SharedIncomingCallActions(
+                    isVideoIncoming = videoSnapshot.remoteRequestedVideoOnRing,
+                    onDecline = onDecline,
+                    onAnswerAudio = onAnswer,
+                    onAnswerVideo = onAnswerVideo,
+                )
+            } else {
+                SharedActiveCallActions(
+                    isMuted = isMuted,
+                    isPttMode = isPttMode,
+                    isLocalVideoEnabled = videoSnapshot.localVideoEnabled,
+                    onToggleMute = onToggleMute,
+                    onTogglePttMode = onTogglePttMode,
+                    onHangup = onHangup,
+                    onToggleLocalVideo = onToggleLocalVideo,
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
