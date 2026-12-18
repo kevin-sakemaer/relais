@@ -115,6 +115,14 @@ class IdentityAndSettingsDao(private val db: RelaisDatabase) {
         }
     }
 
+    fun getAllSettings(): Map<String, String> {
+        val out = HashMap<String, String>()
+        db.readableDatabase.rawQuery("SELECT k, v FROM settings", null).use { c ->
+            while (c.moveToNext()) out[c.getString(0)] = c.getString(1)
+        }
+        return out
+    }
+
     fun putSetting(key: String, value: String) {
         val cv = ContentValues().apply {
             put("k", key)

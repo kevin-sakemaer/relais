@@ -2,6 +2,80 @@ package fr.sakemaer.relais.shared.core
 
 internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.29",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Full-Workspace Settings on Tablet & Desktop",
+            fr = "Paramètres pleine largeur sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Expanded Settings to use the full workspace beside the left navigation rail (hiding the middle conversation/call list and removing the redundant back arrow on the root Settings page).",
+                fr = "Affichage des Paramètres sur toute la largeur disponible à côté du rail de navigation gauche (masquage de la liste centrale et suppression de la flèche retour redondante).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.28",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Right-Aligned Close Button for Tablet Side Panel",
+            fr = "Bouton de fermeture à droite sur le panneau latéral tablette",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Replaced the left back arrow with a far-right close (×) button on Contact Details, Group Info, and Shared Media when opened in the Tablet/Desktop side inspector.",
+                fr = "Remplacement de la flèche retour par une croix (×) tout à droite sur les panneaux latéraux Fiche contact, Infos du groupe et Médias partagés sur tablette et bureau.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.27",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Note to Self Immediate Read Status",
+            fr = "Statut Lu immédiat dans Note à moi-même",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Marked Note to Self messages as Read immediately upon creation (with automatic backfill for existing notes).",
+                fr = "Les messages de Note à moi-même passent désormais immédiatement en statut Lu (avec mise à jour automatique des notes existantes).",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.26",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Refined Onboarding Card for Tablet & Desktop",
+            fr = "Onboarding centré sur Tablette & Bureau",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Centered the welcome and permission onboarding screens inside a 480dp Material 3 card on wide Tablet & Desktop displays instead of stretching across the entire screen.",
+                fr = "Affichage des écrans d’accueil et d’autorisations dans une carte centrée de 480dp sur tablette et bureau au lieu d’occuper toute la largeur de l’écran.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.25",
+        date = "2026-12-13",
+        title = SharedLocalizedText(
+            en = "Tablet & Desktop Multi-Pane Layout",
+            fr = "Interface Tablette & Bureau multi-colonnes",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a Signal-inspired multi-pane layout on wide screens (840dp+): left Messages/Calls rail, middle conversation or call list, main conversation pane, and side contact/group inspector panel on 1100dp+ displays.",
+                fr = "Ajout d’un affichage multi-colonnes inspiré de Signal sur grands écrans (840dp+) : barre Messages/Appels à gauche, liste des discussions ou appels, fil principal et panneau latéral Contact/Groupe sur écrans 1100dp+.",
+            ),
+            SharedLocalizedText(
+                en = "Integrated active and incoming voice calls directly into the detail pane with a live return-to-call banner when switching back to chats.",
+                fr = "Intégration des appels vocaux actifs et entrants dans le panneau principal avec bandeau d’appel en cours pour revenir à l’appel à tout moment.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.24",
         date = "2026-12-13",
         title = SharedLocalizedText(
@@ -316,64 +390,6 @@ internal val legacyOlderSharedChangelogReleases: List<SharedChangelogEntry> = li
             SharedLocalizedText(
                 en = "Eliminated layout jumps when opening or scrolling conversations with images and videos by using deterministic thumbnail dimensions, an in-memory LRU thumbnail cache, and clean initial scroll positioning.",
                 fr = "Suppression des sauts de mise en page à l’ouverture ou au défilement d’une conversation avec images ou vidéos grâce à des dimensions de vignettes fixes, un cache LRU en mémoire et un positionnement initial propre.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.5",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Upload Progress & Reaction Sync",
-            fr = "Barre d’envoi & synchro des réactions",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Added a live progress bar on outgoing file and media attachments of any size while uploading.",
-                fr = "Ajout d’une barre de progression en direct sur l’envoi des fichiers et médias de toute taille.",
-            ),
-            SharedLocalizedText(
-                en = "Removing a reaction now propagates silently over LXMF to the peer and updates their conversation.",
-                fr = "Le retrait d’une réaction est désormais synchronisé silencieusement via LXMF sur le téléphone du correspondant.",
-            ),
-            SharedLocalizedText(
-                en = "Disabled adding reactions to your own outgoing messages.",
-                fr = "Désactivation de l’ajout de réactions sur ses propres messages.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.4",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Large File & Direct APK Transfer Fix",
-            fr = "Correctif transfert de gros fichiers & APK",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Fixed a crash when sharing the Relais APK (~48 MB) directly to a contact by raising the LXMF file attachment codec limit from 8 MB to 80 MB.",
-                fr = "Correction du crash lors du partage direct de l’APK Relais (~48 Mo) à un contact en portant la limite du codec de pièces jointes LXMF de 8 Mo à 80 Mo.",
-            ),
-            SharedLocalizedText(
-                en = "Reduced memory allocations during large LXMF transfers, enabled largeHeap, and added in-flight deduplication plus crash-proof outbound error handling.",
-                fr = "Réduction de l’empreinte mémoire lors des gros transferts LXMF, activation de largeHeap, déduplication des envois en cours et gestion sécurisée des erreurs d’envoi.",
-            ),
-        ),
-    ),
-    SharedChangelogEntry(
-        version = "0.2.3",
-        date = "2026-12-12",
-        title = SharedLocalizedText(
-            en = "Unread Badge & Notification Fix",
-            fr = "Correctif pastille non lue & notifications",
-        ),
-        items = listOf(
-            SharedLocalizedText(
-                en = "Fixed a race condition where the unread badge could remain stuck at 1 after opening a conversation directly from a notification.",
-                fr = "Correction d’une race condition où la pastille de messages non lus pouvait rester bloquée à 1 après ouverture depuis une notification.",
-            ),
-            SharedLocalizedText(
-                en = "Reused the existing activity instance on notification tap (FLAG_ACTIVITY_SINGLE_TOP) and triggered immediate read marking for consecutive inbound messages.",
-                fr = "Réutilisation de l’activité au tap sur une notification (FLAG_ACTIVITY_SINGLE_TOP) et marquage immédiat lors de messages consécutifs.",
             ),
         ),
     ),

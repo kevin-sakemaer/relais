@@ -55,7 +55,7 @@ class JvmAutoInterface(
     override val txBytes: Long get() = txCounter.get()
     override val rxBytes: Long get() = rxCounter.get()
 
-    private val _incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 256)
+    private val _incoming = MutableSharedFlow<ByteArray>(extraBufferCapacity = 1024)
     override val incomingFrames: Flow<ByteArray> = _incoming.asSharedFlow()
 
     private val peers = ConcurrentHashMap<String, Pair<Inet6Address, Long>>()

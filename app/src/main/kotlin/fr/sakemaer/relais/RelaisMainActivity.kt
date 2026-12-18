@@ -308,6 +308,8 @@ class RelaisMainActivity : ComponentActivity() {
                 permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
             }
         },
+        onStartVideoCall = { dest, label -> startCallWithPermission(dest, label, withVideo = true) },
+        onRequestCameraPermission = { onGranted -> permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.CAMERA), onGranted = onGranted) },
     )
 
     private fun stageMediaUri(uri: Uri, cid: String, isGrp: Boolean, isDocumentFile: Boolean, deleteSourceFile: File? = null, prefillText: String? = null) {
@@ -346,12 +348,12 @@ class RelaisMainActivity : ComponentActivity() {
         }
     }
 
-    private fun startCallWithPermission(dest: String, label: String) {
+    private fun startCallWithPermission(dest: String, label: String, withVideo: Boolean = false) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.RECORD_AUDIO)) {
-                startCallWithPermission(dest, label)
-            }
-        } else if (!outboundGateway.startOutboundCall(dest, label)) {
+            permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.RECORD_AUDIO)) { startCallWithPermission(dest, label, withVideo) }
+        } else if (withVideo && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            permissionCoordinator.launchRuntime(arrayOf(Manifest.permission.CAMERA)) { startCallWithPermission(dest, label, true) }
+        } else if (!outboundGateway.startOutboundCall(dest, label, withVideo = withVideo)) {
             Toast.makeText(this, getString(R.string.call_no_key_toast), Toast.LENGTH_LONG).show()
         }
     }

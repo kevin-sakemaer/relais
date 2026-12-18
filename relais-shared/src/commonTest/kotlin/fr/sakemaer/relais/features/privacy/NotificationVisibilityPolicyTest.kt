@@ -69,10 +69,11 @@ class NotificationVisibilityPolicyTest {
         assertTrue(NotificationVisibilityPolicy.shouldShowIncomingCallNotification(appInForeground = false))
         assertFalse(NotificationVisibilityPolicy.shouldShowIncomingCallNotification(appInForeground = true))
         assertTrue(NotificationVisibilityPolicy.shouldShowOngoingCallNotification(appInForeground = false, callActive = true))
-        assertFalse(NotificationVisibilityPolicy.shouldShowOngoingCallNotification(appInForeground = true, callActive = true))
+        assertTrue(NotificationVisibilityPolicy.shouldShowOngoingCallNotification(appInForeground = true, callActive = true))
         assertFalse(NotificationVisibilityPolicy.shouldShowOngoingCallNotification(appInForeground = false, callActive = false))
 
-        assertEquals(CallNotificationAction.CANCEL, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = true, isIncomingRinging = true, isCallActive = true))
+        assertEquals(CallNotificationAction.SHOW_ONGOING, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = true, isIncomingRinging = true, isCallActive = true))
+        assertEquals(CallNotificationAction.CANCEL, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = true, isIncomingRinging = true, isCallActive = false))
         assertEquals(CallNotificationAction.SHOW_INCOMING, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = false, isIncomingRinging = true, isCallActive = false))
         assertEquals(CallNotificationAction.SHOW_ONGOING, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = false, isIncomingRinging = false, isCallActive = true))
         assertEquals(CallNotificationAction.CANCEL, NotificationVisibilityPolicy.callNotificationActionForForegroundChange(appInForeground = false, isIncomingRinging = false, isCallActive = false))

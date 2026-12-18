@@ -2,6 +2,64 @@ package fr.sakemaer.relais.shared.core
 
 internal val earlyLegacySharedChangelogReleases: List<SharedChangelogEntry> = listOf(
     SharedChangelogEntry(
+        version = "0.2.5",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Upload Progress & Reaction Sync",
+            fr = "Barre d’envoi & synchro des réactions",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Added a live progress bar on outgoing file and media attachments of any size while uploading.",
+                fr = "Ajout d’une barre de progression en direct sur l’envoi des fichiers et médias de toute taille.",
+            ),
+            SharedLocalizedText(
+                en = "Removing a reaction now propagates silently over LXMF to the peer and updates their conversation.",
+                fr = "Le retrait d’une réaction est désormais synchronisé silencieusement via LXMF sur le téléphone du correspondant.",
+            ),
+            SharedLocalizedText(
+                en = "Disabled adding reactions to your own outgoing messages.",
+                fr = "Désactivation de l’ajout de réactions sur ses propres messages.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.4",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Large File & Direct APK Transfer Fix",
+            fr = "Correctif transfert de gros fichiers & APK",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed a crash when sharing the Relais APK (~48 MB) directly to a contact by raising the LXMF file attachment codec limit from 8 MB to 80 MB.",
+                fr = "Correction du crash lors du partage direct de l’APK Relais (~48 Mo) à un contact en portant la limite du codec de pièces jointes LXMF de 8 Mo à 80 Mo.",
+            ),
+            SharedLocalizedText(
+                en = "Reduced memory allocations during large LXMF transfers, enabled largeHeap, and added in-flight deduplication plus crash-proof outbound error handling.",
+                fr = "Réduction de l’empreinte mémoire lors des gros transferts LXMF, activation de largeHeap, déduplication des envois en cours et gestion sécurisée des erreurs d’envoi.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
+        version = "0.2.3",
+        date = "2026-12-12",
+        title = SharedLocalizedText(
+            en = "Unread Badge & Notification Fix",
+            fr = "Correctif pastille non lue & notifications",
+        ),
+        items = listOf(
+            SharedLocalizedText(
+                en = "Fixed a race condition where the unread badge could remain stuck at 1 after opening a conversation directly from a notification.",
+                fr = "Correction d’une race condition où la pastille de messages non lus pouvait rester bloquée à 1 après ouverture depuis une notification.",
+            ),
+            SharedLocalizedText(
+                en = "Reused the existing activity instance on notification tap (FLAG_ACTIVITY_SINGLE_TOP) and triggered immediate read marking for consecutive inbound messages.",
+                fr = "Réutilisation de l’activité au tap sur une notification (FLAG_ACTIVITY_SINGLE_TOP) et marquage immédiat lors de messages consécutifs.",
+            ),
+        ),
+    ),
+    SharedChangelogEntry(
         version = "0.2.2",
         date = "2026-12-12",
         title = SharedLocalizedText(

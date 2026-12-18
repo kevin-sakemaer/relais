@@ -100,7 +100,6 @@ internal fun DesktopOverlayPane(
                 onRename = { controller.renameContact(c.destHash, it) },
                 onClearCustomName = { controller.renameContact(c.destHash, "") },
                 onCopyHash = { controller.platform.copyToClipboard(c.destHash); controller.showToast(copiedToast) },
-                onStartCall = { controller.startCall(c.destHash) },
                 onSeeTelemetry = { controller.openTelemetry(c.destHash) },
                 onOpenSharedMedia = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.SharedMedia(c.destHash, false))) },
                 onIntroduceTo = { otherDest, note -> controller.introduce(c.destHash, otherDest, note); controller.showToast(introSentToast) },

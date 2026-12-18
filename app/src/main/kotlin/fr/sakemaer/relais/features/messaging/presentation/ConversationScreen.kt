@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,11 +29,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.features.media.domain.EffectiveMediaProfile
 import fr.sakemaer.relais.features.media.domain.MediaQualityMode
 import fr.sakemaer.relais.features.media.domain.MediaQualityPolicy
@@ -40,6 +43,10 @@ import fr.sakemaer.relais.features.media.domain.repository.AttachmentContentRead
 import fr.sakemaer.relais.features.media.presentation.RelaisImageLightboxHost
 import fr.sakemaer.relais.features.media.presentation.VideoPlayerDialog
 import fr.sakemaer.relais.features.media.presentation.VoiceNotePlayerController
+import fr.sakemaer.relais.features.messaging.domain.ConversationCallEvent
+import fr.sakemaer.relais.features.messaging.domain.ConversationDateHeaderPolicy
+import fr.sakemaer.relais.features.messaging.domain.ConversationTimelineEntry
+import fr.sakemaer.relais.features.messaging.domain.ConversationTimelinePolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
 import fr.sakemaer.relais.features.messaging.domain.MessageUploadPolicy
 import fr.sakemaer.relais.features.messaging.domain.PendingAttachmentPolicy
@@ -53,12 +60,19 @@ import fr.sakemaer.relais.features.messaging.domain.model.MessageReactionModel
 import fr.sakemaer.relais.features.messaging.domain.model.PeerRouteInfo
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.features.messaging.domain.model.TypingKind
+import fr.sakemaer.relais.shared.ui.components.SharedConversationActiveCallBanner
 import fr.sakemaer.relais.shared.ui.components.SharedConversationAutoScrollEffect
+import fr.sakemaer.relais.shared.ui.components.SharedConversationCallBannerState
+import fr.sakemaer.relais.shared.ui.components.SharedConversationCallEventRow
+import fr.sakemaer.relais.shared.ui.components.SharedConversationDateDividerRow
+import fr.sakemaer.relais.shared.ui.components.SharedConversationFloatingDatePill
 import fr.sakemaer.relais.shared.ui.components.SharedConversationHeader
 import fr.sakemaer.relais.shared.ui.components.SharedDestructiveConfirmDialog
 import fr.sakemaer.relais.shared.ui.components.SharedLoraMediaConstraintsDialog
 import fr.sakemaer.relais.shared.ui.components.SharedPendingAttachment
+import fr.sakemaer.relais.shared.ui.components.formatConversationDateLabel
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
+import fr.sakemaer.relais.shared.ui.components.localCalendarDayOf
 import fr.sakemaer.relais.ui.navigation.relaisSharedAvatar
 import fr.sakemaer.relais.ui.navigation.relaisSharedTitle
 import kotlinx.coroutines.delay
@@ -72,6 +86,7 @@ fun ConversationScreen(
     isGroup: Boolean,
     myDestHash: String,
     messages: List<MessageModel>,
+    callEvents: List<ConversationCallEvent> = emptyList(),
     reactionsByMessage: Map<String, List<MessageReactionModel>>,
     uploadProgressByMessage: Map<String, Float?> = emptyMap(),
     senderNames: Map<String, String>,
@@ -103,6 +118,9 @@ fun ConversationScreen(
     onCopyText: (String) -> Unit,
     onOpenUrl: (String) -> Unit = {},
     onStartCall: (() -> Unit)?,
+    onStartVideoCall: (() -> Unit)? = null,
+    callActionsEnabled: Boolean = true,
+    activeCallBanner: SharedConversationCallBannerState? = null,
     onOpenHeaderInfo: () -> Unit,
     onBack: () -> Unit,
     showBackButton: Boolean = true,
@@ -119,6 +137,16 @@ fun ConversationScreen(
     val listState = rememberLazyListState()
     val voicePlayer = remember(attachmentReader, context) { VoiceNotePlayerController(context, attachmentReader, scope) }
     val messagesByHash = remember(messages) { messages.associateBy { it.messageHash.trim().lowercase() } }
+    val baseTimeline = remember(messages, callEvents) {
+        ConversationTimelinePolicy.buildReversedTimeline(messages, callEvents, { it.messageHash }, { it.timestampMs })
+    }
+    val timelineEntries = remember(baseTimeline) {
+        ConversationDateHeaderPolicy.withDayDividers(baseTimeline, ::localCalendarDayOf)
+    }
+    val timelineKeys = remember(timelineEntries) { timelineEntries.mapTo(HashSet()) { it.itemKey } }
+    val todayLabel = stringResource(R.string.date_today)
+    val yesterdayLabel = stringResource(R.string.date_yesterday)
+    val currentTodayDay = remember(timelineEntries.size) { localCalendarDayOf(System.currentTimeMillis()) }
 
     var localDraft by remember(conversationId) { mutableStateOf("") }
     val currentDraft = draft ?: localDraft
@@ -135,30 +163,25 @@ fun ConversationScreen(
     var highlightNonce by remember(conversationId) { mutableStateOf(0) }
 
     LaunchedEffect(highlightedMessageHash, highlightNonce) {
-        if (highlightedMessageHash != null) {
-            delay(1400L)
-            highlightedMessageHash = null
-        }
+        if (highlightedMessageHash != null) { delay(1400L); highlightedMessageHash = null }
     }
-
     LaunchedEffect(isRecordingVoice) {
         while (isRecordingVoice) {
             delay(TypingIndicatorPolicy.SEND_THROTTLE_MS)
-            if (isRecordingVoice) {
-                onLocalTypingActivity(TypingKind.VOICE)
-            }
+            if (isRecordingVoice) onLocalTypingActivity(TypingKind.VOICE)
         }
     }
 
-    val topMsg = messages.firstOrNull()
-    val lastTopMessageHash = remember(conversationId, topMsg?.messageHash) { topMsg?.messageHash }
+    val topEntry = timelineEntries.firstOrNull()
+    val lastTopMessageHash = remember(conversationId, topEntry?.itemKey) { topEntry?.itemKey }
+    val newestIsOutgoing = when (topEntry) {
+        is ConversationTimelineEntry.Message -> topEntry.message.outgoing
+        is ConversationTimelineEntry.Call -> topEntry.call.direction == CallHistoryRecordPolicy.DIR_OUTGOING
+        is ConversationTimelineEntry.DateDivider, null -> false
+    }
     SharedConversationAutoScrollEffect(
-        conversationKey = conversationId,
-        listState = listState,
-        newestMessageHash = lastTopMessageHash,
-        newestMessageIsOutgoing = topMsg?.outgoing == true,
-        knownMessageHashes = messagesByHash.keys,
-        hasTypingIndicator = typingSummary != null,
+        conversationKey = conversationId, listState = listState, newestMessageHash = lastTopMessageHash,
+        newestMessageIsOutgoing = newestIsOutgoing, knownMessageHashes = timelineKeys, hasTypingIndicator = typingSummary != null,
     )
 
     RelaisImageLightboxHost(
@@ -181,29 +204,15 @@ fun ConversationScreen(
                                     PeerTransportKind.OTHER -> R.string.route_transport_other
                                 },
                             )
-                            if (peerRoute.hops <= 1) {
-                                stringResource(R.string.conv_route_single_hop, transportLabel)
-                            } else {
-                                stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
-                            }
+                            if (peerRoute.hops <= 1) stringResource(R.string.conv_route_single_hop, transportLabel)
+                            else stringResource(R.string.conv_route_multi_hops, transportLabel, peerRoute.hops)
                         } else null
-                        val routeColor = if (peerRoute?.transportKind == PeerTransportKind.LOCAL) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        val routeColor = if (peerRoute?.transportKind == PeerTransportKind.LOCAL) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         SharedConversationHeader(
-                            conversationId = conversationId,
-                            title = title,
-                            isSelfNote = isSelfNote,
-                            isSharingLiveLocation = isSharingLiveLocation,
-                            liveLocationContentDescription = stringResource(R.string.location_sharing_badge_cd),
-                            routeSummary = routeText,
-                            routeSummaryColor = routeColor,
-                            avatarSize = 36.dp,
-                            onClick = onOpenHeaderInfo,
-                            avatarModifier = Modifier.relaisSharedAvatar(conversationId),
-                            titleModifier = Modifier.relaisSharedTitle(conversationId),
+                            conversationId = conversationId, title = title, isSelfNote = isSelfNote,
+                            isSharingLiveLocation = isSharingLiveLocation, liveLocationContentDescription = stringResource(R.string.location_sharing_badge_cd),
+                            routeSummary = routeText, routeSummaryColor = routeColor, avatarSize = 36.dp, onClick = onOpenHeaderInfo,
+                            avatarModifier = Modifier.relaisSharedAvatar(conversationId), titleModifier = Modifier.relaisSharedTitle(conversationId),
                         )
                     },
                     navigationIcon = {
@@ -215,8 +224,13 @@ fun ConversationScreen(
                 },
                 actions = {
                     if (onStartCall != null && !isGroup) {
-                        IconButton(onClick = onStartCall) {
+                        IconButton(onClick = onStartCall, enabled = callActionsEnabled) {
                             Icon(Icons.Default.Call, contentDescription = stringResource(R.string.contact_call))
+                        }
+                    }
+                    if (onStartVideoCall != null && !isGroup) {
+                        IconButton(onClick = onStartVideoCall, enabled = callActionsEnabled) {
+                            Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.calls_video_call))
                         }
                     }
                     IconButton(onClick = onOpenHeaderInfo) {
@@ -262,76 +276,73 @@ fun ConversationScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            if (activeCallBanner != null) {
+                SharedConversationActiveCallBanner(state = activeCallBanner)
+            }
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
-                    state = listState,
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize(),
                 ) {
                     if (typingSummary != null) {
-                        item(key = "typing_indicator") {
-                            TypingIndicatorBubble(summary = typingSummary)
+                        item(key = "typing_indicator") { TypingIndicatorBubble(summary = typingSummary) }
+                    }
+                    items(timelineEntries, key = { it.itemKey }) { entry ->
+                        when (entry) {
+                            is ConversationTimelineEntry.DateDivider -> SharedConversationDateDividerRow(
+                                label = formatConversationDateLabel(entry.day, currentTodayDay, todayLabel, yesterdayLabel),
+                            )
+                            is ConversationTimelineEntry.Call -> SharedConversationCallEventRow(call = entry.call)
+                            is ConversationTimelineEntry.Message -> {
+                                val msg = entry.message
+                                val senderKey = msg.senderDestHash.lowercase()
+                                val senderName = if (isGroup && !msg.outgoing) senderNames[senderKey] ?: senderKey.take(8) else null
+                                val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
+                                val quotedMsg = msg.replyToHash.trim().lowercase().takeIf { it.isNotEmpty() }?.let { messagesByHash[it] }
+                                MessageBubble(
+                                    message = msg, peerLabel = title, senderDisplayName = senderName,
+                                    isUnknownGroupMember = isUnknownMember, myDestHash = myDestHash,
+                                    reactions = reactionsByMessage[msg.messageHash].orEmpty(),
+                                    isUploading = msg.messageHash in uploadProgressByMessage,
+                                    uploadProgress = uploadProgressByMessage[msg.messageHash],
+                                    attachmentReader = attachmentReader,
+                                    isPlayingAudio = voicePlayer.playingMessageHash == msg.messageHash,
+                                    isContactAlreadyAdded = { dest -> dest.lowercase() in trustedDests },
+                                    onLongPress = { selectedMessage = it }, onToggleReaction = onToggleReaction,
+                                    onOpenImage = { lightboxMsg = it }, onOpenVideo = { videoMsg = it },
+                                    onToggleVoicePlay = { m ->
+                                        if (m.attachmentPath.isNotBlank()) voicePlayer.togglePlay(m.messageHash, m.attachmentPath, m.attachmentMime, m.attachmentName)
+                                    },
+                                    onSaveOrOpenFile = { onOpenFile(it) }, onOpenLocation = onOpenLocationViewer,
+                                    onAddSharedContact = onAddSharedContact, onOpenUrl = onOpenUrl,
+                                    quotedMessage = quotedMsg,
+                                    isPlayingQuotedAudio = quotedMsg != null && voicePlayer.playingMessageHash == quotedMsg.messageHash,
+                                    isHighlighted = highlightedMessageHash == msg.messageHash,
+                                    onJumpToReply = { replyHash, replyQuote ->
+                                        val hasLeading = typingSummary != null
+                                        val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
+                                            messages = timelineEntries, replyToHash = replyHash, replyQuote = replyQuote,
+                                            excludeHash = msg.messageHash, hasLeadingItem = hasLeading,
+                                            hashOf = { e -> if (e is ConversationTimelineEntry.Message) e.message.messageHash else e.itemKey },
+                                            bodyOf = { e -> if (e is ConversationTimelineEntry.Message) e.message.body else "" },
+                                            attachmentNameOf = { e -> if (e is ConversationTimelineEntry.Message) e.message.attachmentName else "" },
+                                        ) ?: return@MessageBubble
+                                        val listIdx = if (hasLeading) targetIdx - 1 else targetIdx
+                                        highlightedMessageHash = (timelineEntries.getOrNull(listIdx) as? ConversationTimelineEntry.Message)?.message?.messageHash
+                                        highlightNonce++
+                                        scope.launch { listState.animateScrollToItem(targetIdx) }
+                                    },
+                                    onSwipeReply = { replyTarget = it }, onCancelUpload = onCancelUpload,
+                                )
+                            }
                         }
                     }
-                    items(messages, key = { it.messageHash }) { msg ->
-                        val senderKey = msg.senderDestHash.lowercase()
-                        val senderName = if (isGroup && !msg.outgoing) {
-                            senderNames[senderKey] ?: senderKey.take(8)
-                        } else null
-                        val isUnknownMember = isGroup && !msg.outgoing && senderKey !in trustedDests
-                        val quotedMsg = msg.replyToHash.trim().lowercase().takeIf { it.isNotEmpty() }?.let { messagesByHash[it] }
-                        MessageBubble(
-                            message = msg,
-                            peerLabel = title,
-                            senderDisplayName = senderName,
-                            isUnknownGroupMember = isUnknownMember,
-                            myDestHash = myDestHash,
-                            reactions = reactionsByMessage[msg.messageHash].orEmpty(),
-                            isUploading = msg.messageHash in uploadProgressByMessage,
-                            uploadProgress = uploadProgressByMessage[msg.messageHash],
-                            attachmentReader = attachmentReader,
-                            isPlayingAudio = voicePlayer.playingMessageHash == msg.messageHash,
-                            isContactAlreadyAdded = { dest -> dest.lowercase() in trustedDests },
-                            onLongPress = { selectedMessage = it },
-                            onToggleReaction = onToggleReaction,
-                            onOpenImage = { lightboxMsg = it },
-                            onOpenVideo = { videoMsg = it },
-                            onToggleVoicePlay = { m ->
-                                if (m.attachmentPath.isNotBlank()) {
-                                    voicePlayer.togglePlay(m.messageHash, m.attachmentPath, m.attachmentMime, m.attachmentName)
-                                }
-                            },
-                            onSaveOrOpenFile = { onOpenFile(it) },
-                            onOpenLocation = onOpenLocationViewer,
-                            onAddSharedContact = onAddSharedContact,
-                            onOpenUrl = onOpenUrl,
-                            quotedMessage = quotedMsg,
-                            isPlayingQuotedAudio = quotedMsg != null && voicePlayer.playingMessageHash == quotedMsg.messageHash,
-                            isHighlighted = highlightedMessageHash == msg.messageHash,
-                            onJumpToReply = { replyHash, replyQuote ->
-                                val hasLeading = typingSummary != null
-                                val targetIdx = ReplyJumpPolicy.findTargetLazyIndex(
-                                    messages = messages,
-                                    replyToHash = replyHash,
-                                    replyQuote = replyQuote,
-                                    excludeHash = msg.messageHash,
-                                    hasLeadingItem = hasLeading,
-                                    hashOf = { it.messageHash },
-                                    bodyOf = { it.body },
-                                    attachmentNameOf = { it.attachmentName },
-                                ) ?: return@MessageBubble
-                                val listIdx = if (hasLeading) targetIdx - 1 else targetIdx
-                                highlightedMessageHash = messages.getOrNull(listIdx)?.messageHash
-                                highlightNonce++
-                                scope.launch { listState.animateScrollToItem(targetIdx) }
-                            },
-                            onSwipeReply = { replyTarget = it },
-                            onCancelUpload = onCancelUpload,
-                        )
-                    }
                 }
+                SharedConversationFloatingDatePill(
+                    conversationKey = conversationId, listState = listState, entries = timelineEntries,
+                    hasLeadingItem = typingSummary != null, todayLabel = todayLabel, yesterdayLabel = yesterdayLabel,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                )
             }
         }
         }
@@ -371,19 +382,10 @@ fun ConversationScreen(
 
     infoMsg?.let { snapshot ->
         val liveMsg = messages.firstOrNull { it.messageHash == snapshot.messageHash } ?: snapshot
-        MessageInfoDialog(
-            message = liveMsg, peerLabel = title, myDestHash = myDestHash,
-            reactions = reactionsByMessage[liveMsg.messageHash].orEmpty(),
-            senderNames = senderNames, peerSupportsReadReceipts = peerSupportsReadReceipts,
-            onCopyHash = onCopyText, onDismiss = { infoMsg = null },
-        )
+        MessageInfoDialog(liveMsg, title, myDestHash, reactionsByMessage[liveMsg.messageHash].orEmpty(), senderNames, peerSupportsReadReceipts, onCopyText) { infoMsg = null }
     }
 
     videoMsg?.let { vidMsg ->
-        VideoPlayerDialog(
-            attachmentPath = vidMsg.attachmentPath, attachmentReader = attachmentReader,
-            fileName = vidMsg.attachmentName, onSaveToDevice = { onSaveMediaToDevice(vidMsg) },
-            onDismiss = { videoMsg = null },
-        )
+        VideoPlayerDialog(vidMsg.attachmentPath, attachmentReader, vidMsg.attachmentName, { onSaveMediaToDevice(vidMsg) }) { videoMsg = null }
     }
 }

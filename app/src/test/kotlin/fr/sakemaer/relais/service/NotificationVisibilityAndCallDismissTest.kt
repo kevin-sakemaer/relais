@@ -74,6 +74,10 @@ class NotificationVisibilityAndCallDismissTest {
             "RelaisApplication must registerActivityLifecycleCallbacks(",
             appSrc.contains("registerActivityLifecycleCallbacks("),
         )
+        val helperSrc = File(mainSrc, "ui/RelaisConversationCallHelper.kt").readText()
+        val convScreenSrc = File(mainSrc, "features/messaging/presentation/ConversationScreen.kt").readText()
+        assertTrue("RelaisConversationCallHelper must check ongoing call match for conversation banner", helperSrc.contains("isOngoingCallForConversation("))
+        assertTrue("ConversationScreen must render SharedConversationActiveCallBanner and gate call buttons", convScreenSrc.contains("SharedConversationActiveCallBanner(") && convScreenSrc.contains("enabled = callActionsEnabled"))
     }
 
     @Test
@@ -124,7 +128,7 @@ class NotificationVisibilityAndCallDismissTest {
         assertFalse(NotificationVisibilityPolicy.shouldShowIncomingCallNotification(appInForeground = true))
         assertTrue(NotificationVisibilityPolicy.shouldShowIncomingCallNotification(appInForeground = false))
 
-        assertFalse(
+        assertTrue(
             NotificationVisibilityPolicy.shouldShowOngoingCallNotification(
                 appInForeground = true,
                 callActive = true,
@@ -152,7 +156,7 @@ class NotificationVisibilityAndCallDismissTest {
             ),
         )
         assertEquals(
-            CallNotificationAction.CANCEL,
+            CallNotificationAction.SHOW_ONGOING,
             NotificationVisibilityPolicy.callNotificationActionForForegroundChange(
                 appInForeground = true,
                 isIncomingRinging = false,

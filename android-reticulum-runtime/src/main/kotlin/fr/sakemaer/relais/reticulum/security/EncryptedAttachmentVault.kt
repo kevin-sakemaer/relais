@@ -24,23 +24,44 @@ class EncryptedAttachmentVault(
     private val vaultDir = File(appContext.filesDir, dirName).apply { mkdirs() }
     private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val legacyMigrated = AtomicBoolean(false)
+    private val keyLock = Any()
+
+    @Volatile
+    private var cachedMasterKey: ByteArray? = null
+
+    fun clearCachedKey() {
+        synchronized(keyLock) {
+            cachedMasterKey?.let { RelaisCryptoPrimitives.wipeBytes(it) }
+            cachedMasterKey = null
+        }
+    }
 
     private fun getOrCreateMasterKey32(): ByteArray? {
-        if (!vault.isVaultUnlocked(appContext)) return null
-        val wrapped = prefs.getString("wrapped_master_key", null)
-        if (!wrapped.isNullOrBlank()) {
-            val unwrapped = vault.decryptBytes(appContext, wrapped) ?: return null
-            if (unwrapped.size == 32) return unwrapped
-            RelaisCryptoPrimitives.wipeBytes(unwrapped)
+        if (!vault.isVaultUnlocked(appContext)) {
+            clearCachedKey()
             return null
         }
-        val key = RelaisCryptoPrimitives.randomBytes(32)
-        val sealed = vault.encryptBytes(appContext, key)
-        if (sealed == null || !prefs.edit().putString("wrapped_master_key", sealed).commit()) {
-            RelaisCryptoPrimitives.wipeBytes(key)
-            return null
+        synchronized(keyLock) {
+            cachedMasterKey?.let { return it.copyOf() }
+            val wrapped = prefs.getString("wrapped_master_key", null)
+            if (!wrapped.isNullOrBlank()) {
+                val unwrapped = vault.decryptBytes(appContext, wrapped) ?: return null
+                if (unwrapped.size == 32) {
+                    cachedMasterKey = unwrapped
+                    return unwrapped.copyOf()
+                }
+                RelaisCryptoPrimitives.wipeBytes(unwrapped)
+                return null
+            }
+            val key = RelaisCryptoPrimitives.randomBytes(32)
+            val sealed = vault.encryptBytes(appContext, key)
+            if (sealed == null || !prefs.edit().putString("wrapped_master_key", sealed).commit()) {
+                RelaisCryptoPrimitives.wipeBytes(key)
+                return null
+            }
+            cachedMasterKey = key
+            return key.copyOf()
         }
-        return key
     }
 
     fun storeBytes(extension: String, plainBytes: ByteArray): String? {

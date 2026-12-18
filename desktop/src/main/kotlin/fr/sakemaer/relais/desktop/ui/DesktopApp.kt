@@ -27,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.desktop.engine.DesktopAppController
 import fr.sakemaer.relais.desktop.engine.DesktopUiState
+import fr.sakemaer.relais.features.messaging.domain.ConversationCallEvent
 import fr.sakemaer.relais.features.messaging.domain.ConversationHeaderTitlePolicy
+import fr.sakemaer.relais.features.messaging.domain.ConversationTimelinePolicy
 import fr.sakemaer.relais.features.messaging.domain.ForwardTarget
 import fr.sakemaer.relais.features.messaging.domain.model.PeerTransportKind
 import fr.sakemaer.relais.shared.core.SharedConstants
@@ -36,7 +38,6 @@ import fr.sakemaer.relais.shared.core.SharedMessageKind
 import fr.sakemaer.relais.shared.i18n.SharedStringsCatalog
 import fr.sakemaer.relais.shared.ui.components.formatSharedReplyPreview
 import fr.sakemaer.relais.shared.ui.screens.SharedActiveCallReturnBanner
-import fr.sakemaer.relais.shared.ui.screens.SharedCallDetailPane
 import fr.sakemaer.relais.shared.ui.screens.SharedCallsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsListPane
 import fr.sakemaer.relais.shared.ui.screens.SharedChatsSearchPane
@@ -243,6 +244,7 @@ private fun DesktopSplitShell(
                             onNewCall = { controller.updateNavState(navState.copy(overlay = RelaisOverlayDestination.ContactsPicker(forCall = true))) },
                             onCallPeer = { dest, _ -> controller.startCall(dest) },
                             onOpenChat = { dest -> controller.openConversation(dest, false) },
+                            callActionsEnabled = !callOngoing,
                         )
                     }
                 }
@@ -297,6 +299,17 @@ private fun DesktopSplitShell(
                             initialTitle = convItem?.title,
                             isLoaded = snapshotMatches || state.chats.isNotEmpty() || state.trustedContacts.isNotEmpty(),
                         )
+                        val contactIdHash = remember(conv.id, state.trustedContacts, state.pendingContacts, state.blockedContacts) {
+                            (state.trustedContacts + state.pendingContacts + state.blockedContacts)
+                                .firstOrNull { it.destHash.equals(conv.id, true) }?.identityHash.orEmpty()
+                        }
+                        val convCalls = remember(conv.id, conv.isGroup, isSelf, contactIdHash, state.calls) {
+                            state.calls.filter {
+                                ConversationTimelinePolicy.matchesConversation(
+                                    conv.id, conv.isGroup, isSelf, contactIdHash, it.peerDestHash, it.peerIdentityHash,
+                                )
+                            }.map { ConversationCallEvent(it.id, it.direction, it.startedAtMs, it.durationSec, it.hasVideo) }
+                        }
                         key(conv.id, conv.isGroup) {
                             SharedConversationPane(
                                 conversationId = conv.id,
@@ -307,6 +320,7 @@ private fun DesktopSplitShell(
                                 routeSummaryColor = routeColor,
                                 isSharingLiveLocation = false,
                                 messages = if (snapshotMatches) state.activeMessages else emptyList(),
+                                callEvents = if (snapshotMatches) convCalls else emptyList(),
                                 myDestHash = state.runtime.lxmfDestHex,
                                 peerSupportsReadReceipts = peerSupportsReadReceipts,
                                 senderNameResolver = controller::resolveSenderName,
@@ -317,6 +331,8 @@ private fun DesktopSplitShell(
                                 videoThumbLoader = controller.media::loadVaultVideoThumbnailBitmap,
                                 cachedVideoThumbLoader = controller.media::getCachedVideoThumbnailBitmap,
                                 onStartCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id) } } else null,
+                                onStartVideoCall = if (!conv.isGroup && !isSelf) { { controller.startCall(conv.id, withVideo = true) } } else null,
+                                callActionsEnabled = !callOngoing,
                                 onOpenInfo = {
                                     controller.updateNavState(SharedLayoutPolicy.toggleHeaderInfo(navState, conv.id, conv.isGroup, isSelf, windowMode))
                                 },
@@ -355,21 +371,7 @@ private fun DesktopSplitShell(
                         }
                     }
                     when (detailContent) {
-                        SharedSplitDetailContent.ACTIVE_CALL -> Surface(modifier = Modifier.fillMaxSize()) {
-                            SharedCallDetailPane(
-                                callerLabel = state.runtime.activeCallLabel,
-                                isUnknownCaller = state.runtime.activeCallIsUnknown,
-                                callSnapshot = state.runtime.callSnapshot,
-                                isMuted = state.runtime.isCallMuted,
-                                onAnswer = controller::answerCall,
-                                onDecline = controller::hangupCall,
-                                onHangup = controller::hangupCall,
-                                onToggleMute = controller::toggleMute,
-                                onTogglePttMode = controller::togglePtt,
-                                onPttPressedChanged = controller::setPttTalking,
-                                onSelectProfile = controller::selectCallProfile,
-                            )
-                        }
+                        SharedSplitDetailContent.ACTIVE_CALL -> DesktopCallDetailHost(state = state, controller = controller)
                         SharedSplitDetailContent.GLOBAL_OVERLAY,
                         SharedSplitDetailContent.INSPECTOR_ONLY,
                         -> DesktopOverlayPane(state = state, controller = controller, isSideInspector = false, onOpenVideo = onOpenVideo)

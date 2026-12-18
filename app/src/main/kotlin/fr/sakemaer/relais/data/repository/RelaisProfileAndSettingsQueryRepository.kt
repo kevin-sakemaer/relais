@@ -277,23 +277,37 @@ class RelaisProfileAndSettingsQueryRepository(
 
     private fun readSettingsSnapshot(): AppSettingsSnapshot {
         val local = identityDao.getLocalIdentityRow()
+        val settings = identityDao.getAllSettings()
+        val allowUnknownMessages = settings[IdentityAndSettingsDao.KEY_ALLOW_UNKNOWN_MESSAGES] == "1"
+        val allowUnknownCalls = settings[IdentityAndSettingsDao.KEY_ALLOW_UNKNOWN_CALLS] == "1"
+        val typingEnabled = settings[IdentityAndSettingsDao.KEY_TYPING_INDICATORS] != "0"
+        val liveInterval = LiveLocationInterval.fromSeconds(
+            settings[IdentityAndSettingsDao.KEY_LIVE_LOCATION_INTERVAL_SEC]?.toIntOrNull(),
+        )
+        val mediaQuality = fr.sakemaer.relais.features.media.domain.MediaQualityMode.fromCode(
+            settings[fr.sakemaer.relais.features.media.domain.MediaQualityPolicy.SETTING_KEY],
+        )
         return AppSettingsSnapshot(
             displayName = local?.displayName ?: "Relais",
             lxmfDestHash = local?.lxmfDestHash.orEmpty(),
             identityHash = local?.identityHash.orEmpty(),
             publicKeyHex = local?.publicKeyHex.orEmpty(),
             onboardingDone = local?.onboardingDone == true,
-            themeModeCode = identityDao.getThemeMode().code,
-            dynamicColors = identityDao.isDynamicColorsEnabled(),
-            liveLocationInterval = identityDao.getLiveLocationInterval(),
-            mediaQualityMode = identityDao.getMediaQualityMode(),
-            privacySettings = identityDao.getPrivacySettings(),
-            ecoEnergyMode = identityDao.isEcoEnergyMode(),
-            propagationMode = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_MODE, "auto"),
-            propagationNode = identityDao.getSetting(IdentityAndSettingsDao.KEY_PROPAGATION_NODE),
-            callModeId = identityDao.getSetting(IdentityAndSettingsDao.KEY_CALL_MODE).toIntOrNull()
+            themeModeCode = ThemeMode.fromCode(settings[IdentityAndSettingsDao.KEY_THEME_MODE] ?: ThemeMode.SYSTEM.code).code,
+            dynamicColors = (settings[IdentityAndSettingsDao.KEY_DYNAMIC_COLORS] ?: "1") == "1",
+            liveLocationInterval = liveInterval,
+            mediaQualityMode = mediaQuality,
+            privacySettings = fr.sakemaer.relais.features.privacy.domain.model.PrivacySettings(
+                allowUnknownMessages = allowUnknownMessages,
+                allowUnknownCalls = allowUnknownCalls,
+                typingIndicatorsEnabled = typingEnabled,
+            ),
+            ecoEnergyMode = settings[IdentityAndSettingsDao.KEY_ENERGY_MODE] == "eco",
+            propagationMode = settings[IdentityAndSettingsDao.KEY_PROPAGATION_MODE] ?: "auto",
+            propagationNode = settings[IdentityAndSettingsDao.KEY_PROPAGATION_NODE].orEmpty(),
+            callModeId = settings[IdentityAndSettingsDao.KEY_CALL_MODE]?.toIntOrNull()
                 ?: LxstCallMode.DEFAULT.id,
-            callProfileId = identityDao.getSetting(IdentityAndSettingsDao.KEY_CALL_PROFILE).toIntOrNull()
+            callProfileId = settings[IdentityAndSettingsDao.KEY_CALL_PROFILE]?.toIntOrNull()
                 ?: LxstCallProfile.DEFAULT.id,
         )
     }

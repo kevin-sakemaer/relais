@@ -9,6 +9,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Surface
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -19,11 +20,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.sakemaer.relais.R
+import fr.sakemaer.relais.features.calls.domain.VideoCallSessionPolicy
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.lxst.LxstCallMode
-import fr.sakemaer.relais.R
 import fr.sakemaer.relais.ui.RelaisMediaPickerHelper
 import fr.sakemaer.relais.ui.theme.RelaisTheme
 import fr.sakemaer.relais.ui.theme.ThemeMode
@@ -39,20 +42,42 @@ class RelaisCallActivity : ComponentActivity() {
     private var isSpeakerOn by mutableStateOf(false)
     private var isBluetoothOn by mutableStateOf(false)
     private var pendingAutoAnswer = false
+    private var pendingAutoAnswerVideo = false
+    private var pendingEnableVideoAfterPerm = false
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
             if (pendingAutoAnswer) {
+                val withVid = pendingAutoAnswerVideo
                 pendingAutoAnswer = false
-                viewModel.answerCall()
+                pendingAutoAnswerVideo = false
+                if (withVid) answerVideoWithCameraCheck() else viewModel.answerCall(false)
             }
         } else {
             pendingAutoAnswer = false
+            pendingAutoAnswerVideo = false
             if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
                 Toast.makeText(this, getString(R.string.perm_open_settings_toast), Toast.LENGTH_LONG).show()
                 RelaisMediaPickerHelper.openAppLocationSettings(this)
+            }
+        }
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (pendingEnableVideoAfterPerm) {
+            pendingEnableVideoAfterPerm = false
+            if (granted) {
+                if (viewModel.callSnapshot.value.state == LxstCallEngine.CallState.INCOMING_RINGING) {
+                    viewModel.answerCall(withVideo = true)
+                } else {
+                    viewModel.setLocalVideoEnabled(true)
+                }
+            } else if (viewModel.callSnapshot.value.state == LxstCallEngine.CallState.INCOMING_RINGING) {
+                viewModel.answerCall(withVideo = false)
             }
         }
     }
@@ -79,9 +104,25 @@ class RelaisCallActivity : ComponentActivity() {
         readIntent(intent)
         setContent {
             val snap by viewModel.callSnapshot.collectAsStateWithLifecycle()
+            val videoSnap by viewModel.videoSnapshot.collectAsStateWithLifecycle()
+            var selectedVideoMode by remember { mutableStateOf(viewModel.readVideoQualityMode()) }
+            var autoSpeakerApplied by remember { mutableStateOf(false) }
+
             LaunchedEffect(snap.state) {
-                if (snap.state == LxstCallEngine.CallState.IDLE || snap.state == LxstCallEngine.CallState.ENDED) {
-                    if (snap.state == LxstCallEngine.CallState.IDLE) finishAndRemoveTask()
+                if (snap.state == LxstCallEngine.CallState.IDLE) finishAndRemoveTask()
+                if (snap.state == LxstCallEngine.CallState.ACTIVE && (isSpeakerOn || isBluetoothOn)) {
+                    applyAudioRouting()
+                }
+            }
+            LaunchedEffect(snap.state, videoSnap.localVideoEnabled, videoSnap.remoteVideoEnabled) {
+                val vidActive = snap.state == LxstCallEngine.CallState.ACTIVE &&
+                    (videoSnap.localVideoEnabled || videoSnap.remoteVideoEnabled)
+                if (vidActive && !autoSpeakerApplied && !isBluetoothOn && !isWiredHeadsetConnected()) {
+                    if (VideoCallSessionPolicy.shouldAutoEnableSpeaker(true, isBluetoothOn, false)) {
+                        isSpeakerOn = true
+                        applyAudioRouting()
+                        autoSpeakerApplied = true
+                    }
                 }
             }
             RelaisTheme(
@@ -92,10 +133,12 @@ class RelaisCallActivity : ComponentActivity() {
                     callerLabel = callerLabel.ifBlank { "Relais" },
                     isUnknownCaller = isUnknownCaller,
                     callSnapshot = snap,
+                    videoSnapshot = videoSnap,
+                    selectedVideoQualityMode = selectedVideoMode,
                     isMuted = isMuted,
                     isSpeakerOn = isSpeakerOn,
                     isBluetoothOn = isBluetoothOn,
-                    onAnswer = { answerWithPermissionCheck() },
+                    onAnswer = { withVideo -> answerWithPermissionCheck(withVideo) },
                     onDecline = {
                         viewModel.hangupCall()
                         finishAndRemoveTask()
@@ -138,6 +181,24 @@ class RelaisCallActivity : ComponentActivity() {
                     onSelectProfile = { profile ->
                         viewModel.switchProfile(profile)
                     },
+                    onToggleLocalVideo = {
+                        if (videoSnap.localVideoEnabled) {
+                            viewModel.setLocalVideoEnabled(false)
+                        } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            viewModel.setLocalVideoEnabled(true)
+                        } else {
+                            pendingEnableVideoAfterPerm = true
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    },
+                    onSwitchCamera = { viewModel.switchCamera() },
+                    onSelectVideoQualityMode = { mode ->
+                        selectedVideoMode = mode
+                        viewModel.selectVideoQualityMode(mode)
+                    },
+                    onAttachRemoteSurface = { s: Surface? -> viewModel.attachRemoteVideoSurface(s) },
+                    onAttachLocalPreviewSurface = { s: Surface? -> viewModel.attachLocalPreviewSurface(s) },
+                    onMinimize = { finish() },
                 )
             }
         }
@@ -171,16 +232,35 @@ class RelaisCallActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    private fun answerWithPermissionCheck() {
+    private fun answerWithPermissionCheck(withVideo: Boolean = false) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            viewModel.answerCall()
+            if (withVideo) answerVideoWithCameraCheck() else viewModel.answerCall(false)
         } else {
             val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             if (km?.isKeyguardLocked == true) {
                 km.requestDismissKeyguard(this, null)
             }
             pendingAutoAnswer = true
+            pendingAutoAnswerVideo = withVideo
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun answerVideoWithCameraCheck() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            viewModel.answerCall(withVideo = true)
+        } else {
+            pendingEnableVideoAfterPerm = true
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun isWiredHeadsetConnected(): Boolean {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET
         }
     }
 
@@ -199,6 +279,17 @@ class RelaisCallActivity : ComponentActivity() {
             am.isBluetoothScoOn = isBluetoothOn
             am.isSpeakerphoneOn = isSpeakerOn
         }
+        viewModel.setSpeakerphoneActive(isSpeakerOn && !isBluetoothOn)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            viewModel.setSpeakerphoneActive(false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { (getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.clearCommunicationDevice() }
+            }
+        }
+        super.onDestroy()
     }
 
     companion object {

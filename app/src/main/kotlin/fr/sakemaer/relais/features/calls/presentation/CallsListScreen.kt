@@ -54,6 +54,7 @@ fun CallsListScreen(
     onCallPeer: (destHash: String, label: String) -> Unit,
     onOpenChat: (destHash: String) -> Unit,
     modifier: Modifier = Modifier,
+    callActionsEnabled: Boolean = true,
     permissionStatusReader: PermissionStatusReader = koinInject(),
 ) {
     val context = LocalContext.current
@@ -133,12 +134,14 @@ fun CallsListScreen(
                     durationSec = call.durationSec,
                     statusReason = call.statusReason,
                     isRead = call.isRead,
+                    hasVideo = call.hasVideo,
                 )
             }
             SharedCallHistoryRow(
                 call = sharedCall,
                 onCallPeer = onCallPeer,
                 onOpenChat = onOpenChat,
+                callActionsEnabled = callActionsEnabled,
             )
         }
     }

@@ -250,22 +250,22 @@ class DesktopIdentityNetworkDao(
         out
     }
 
-    fun insertCall(peerDest: String, peerId: String, label: String, direction: String, startedAtMs: Long, durationSec: Int, reason: String, isRead: Boolean) = db.withDb { conn ->
-        conn.prepareStatement("INSERT INTO call_history(peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read) VALUES(?,?,?,?,?,?,?,?)").use { ps ->
+    fun insertCall(peerDest: String, peerId: String, label: String, direction: String, startedAtMs: Long, durationSec: Int, reason: String, isRead: Boolean, hasVideo: Boolean = false) = db.withDb { conn ->
+        conn.prepareStatement("INSERT INTO call_history(peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read, has_video) VALUES(?,?,?,?,?,?,?,?,?)").use { ps ->
             ps.setString(1, peerDest); ps.setString(2, peerId); ps.setString(3, label)
             ps.setString(4, direction); ps.setLong(5, startedAtMs); ps.setInt(6, durationSec)
-            ps.setString(7, reason); ps.setInt(8, if (isRead) 1 else 0)
+            ps.setString(7, reason); ps.setInt(8, if (isRead) 1 else 0); ps.setInt(9, if (hasVideo) 1 else 0)
             ps.executeUpdate()
         }
     }
 
     fun listCalls(limit: Int = 200): List<SharedCallRecord> = db.withDb { conn ->
         val out = ArrayList<SharedCallRecord>()
-        conn.prepareStatement("SELECT id, peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read FROM call_history ORDER BY started_at_ms DESC, id DESC LIMIT ?").use { ps ->
+        conn.prepareStatement("SELECT id, peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read, has_video FROM call_history ORDER BY started_at_ms DESC, id DESC LIMIT ?").use { ps ->
             ps.setInt(1, limit)
             ps.executeQuery().use { rs ->
                 while (rs.next()) {
-                    out += SharedCallRecord(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getLong(6), rs.getInt(7), rs.getString(8), rs.getInt(9) != 0)
+                    out += SharedCallRecord(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getLong(6), rs.getInt(7), rs.getString(8), rs.getInt(9) != 0, rs.getInt(10) != 0)
                 }
             }
         }

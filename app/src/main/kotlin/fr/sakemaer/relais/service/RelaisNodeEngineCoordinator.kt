@@ -60,7 +60,7 @@ class RelaisNodeEngineCoordinator(
     @Volatile var lxmfRouter: LxmfRouter? = null; private set
     @Volatile var localIdentity: RnsIdentity? = null; private set
     val isForegroundUi: Boolean get() = foregroundTracker.isAppInForeground
-    @Volatile private var micActiveForCall: Boolean = false
+    @Volatile private var micActiveForCall: Boolean = false; @Volatile private var cameraActiveForCall: Boolean = false
     @Volatile private var locationActiveForLive: Boolean = false
     @Volatile private var lastNotifiedReady: Boolean? = null
     @Volatile private var lastAnnounceMs: Long = 0L
@@ -124,9 +124,8 @@ class RelaisNodeEngineCoordinator(
         transport = t
         lxmfRouter = router
 
-        callCoordinator.start(t, id, nScope) { micNeeded ->
-            micActiveForCall = micNeeded
-            refreshForegroundNotification()
+        callCoordinator.start(t, id, nScope) { micNeeded, cameraNeeded ->
+            micActiveForCall = micNeeded; cameraActiveForCall = cameraNeeded; refreshForegroundNotification()
         }
 
         liveLocationCoordinator.attach(
@@ -325,7 +324,7 @@ class RelaisNodeEngineCoordinator(
         notificationPresenter.startOrUpdateForeground(
             service = srv, subtitle = subtitle,
             includeConnectedDevice = driversManager.hasConnectedDeviceInterfacesEnabled(),
-            includeLocation = locationActiveForLive, includeMicrophone = micActiveForCall,
+            includeLocation = locationActiveForLive, includeMicrophone = micActiveForCall, includeCamera = cameraActiveForCall,
         )
     }
 

@@ -150,6 +150,15 @@ jobs:
             "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x "${{ runner.temp }}/appimagetool"
 
+      - name: Build native VP8 JNI library (Linux x86_64)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc cmake pkg-config libvpx-dev
+          cmake -S native/relais-vpx -B build-vpx -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vpx -j"$(nproc)"
+          mkdir -p desktop/build/relais-vpx-resources/natives/linux-x86_64
+          cp build-vpx/librelais_vpx.so desktop/build/relais-vpx-resources/natives/linux-x86_64/librelais_vpx.so
+
       - name: Package Linux tarball and AppImage
         run: |
           VERSION="${{ needs.detect-version.outputs.version }}"
@@ -183,6 +192,17 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Build native VP8 JNI library (macOS)
+        run: |
+          brew install cmake libvpx pkg-config
+          ARCH="$(uname -m)"
+          MAC_ARCH=$([ "$ARCH" = "arm64" ] && echo "arm64" || echo "x86_64")
+          cmake -S native/relais-vpx -B build-vpx -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix libvpx)"
+          cmake --build build-vpx -j"$(sysctl -n hw.ncpu)"
+          otool -L build-vpx/librelais_vpx.dylib
+          mkdir -p "desktop/build/relais-vpx-resources/natives/macos-${MAC_ARCH}"
+          cp build-vpx/librelais_vpx.dylib "desktop/build/relais-vpx-resources/natives/macos-${MAC_ARCH}/librelais_vpx.dylib"
+
       - name: Package macOS DMG
         run: ./gradlew :desktop:packageDmg --no-daemon --console=plain
 
@@ -215,6 +235,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Build native VP8 JNI library (Windows x86_64)
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install libvpx:x64-windows-static
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S native/relais-vpx -B build-vpx -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build-vpx --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path "desktop/build/relais-vpx-resources/natives/windows-x86_64" | Out-Null
+          Copy-Item "build-vpx/Release/relais_vpx.dll" "desktop/build/relais-vpx-resources/natives/windows-x86_64/relais_vpx.dll"
 
       - name: Ensure WiX Toolset is available
         shell: pwsh

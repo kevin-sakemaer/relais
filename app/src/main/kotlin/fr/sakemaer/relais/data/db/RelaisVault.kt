@@ -3,6 +3,7 @@ package fr.sakemaer.relais.data.db
 import android.content.Context
 import fr.sakemaer.relais.reticulum.security.AndroidKeystoreVault
 import fr.sakemaer.relais.reticulum.security.EncryptedAttachmentVault
+import fr.sakemaer.relais.reticulum.security.EnvelopeTextVault
 
 /**
  * Dedicated AFU-compatible Keystore vault and encrypted attachment store for Relais.
@@ -18,6 +19,11 @@ class RelaisVault(context: Context) {
         requireUnlockedDevice = false,
     )
 
+    val textEnvelope = EnvelopeTextVault(
+        context = appContext,
+        keystoreVault = cipher,
+    )
+
     val attachments = EncryptedAttachmentVault(
         context = appContext,
         vault = cipher,
@@ -25,9 +31,9 @@ class RelaisVault(context: Context) {
         prefsName = "relais_attachment_key_v1",
     )
 
-    fun encryptText(plain: String): String? = cipher.encryptTextForStorage(appContext, plain)
+    fun encryptText(plain: String): String? = textEnvelope.encryptText(plain)
 
-    fun decryptText(encoded: String?): String? = cipher.decryptText(appContext, encoded)
+    fun decryptText(encoded: String?): String? = textEnvelope.decryptText(encoded)
 
     fun encryptBytes(plain: ByteArray): String? = cipher.encryptBytes(appContext, plain)
 

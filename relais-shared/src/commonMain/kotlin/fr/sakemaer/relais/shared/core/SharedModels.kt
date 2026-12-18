@@ -135,6 +135,7 @@ data class SharedCallRecord(
     val durationSec: Int,
     val statusReason: String,
     val isRead: Boolean,
+    val hasVideo: Boolean = false,
 )
 
 data class SharedInterfaceConfig(

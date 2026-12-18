@@ -121,6 +121,7 @@ class NetworkAndCallsDao(private val db: RelaisDatabase) {
             put("duration_sec", row.durationSec)
             put("status_reason", row.statusReason)
             put("is_read", if (row.isRead) 1 else 0)
+            put("has_video", if (row.hasVideo) 1 else 0)
         }
         db.writableDatabase.insert("call_history", null, cv)
         db.notifyChanged("calls")
@@ -129,7 +130,7 @@ class NetworkAndCallsDao(private val db: RelaisDatabase) {
     fun listCallHistory(limit: Int = 100): List<CallHistoryRow> {
         val out = ArrayList<CallHistoryRow>()
         db.readableDatabase.rawQuery(
-            "SELECT id, peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read FROM call_history ORDER BY started_at_ms DESC, id DESC LIMIT ?",
+            "SELECT id, peer_dest_hash, peer_identity_hash, contact_label, direction, started_at_ms, duration_sec, status_reason, is_read, has_video FROM call_history ORDER BY started_at_ms DESC, id DESC LIMIT ?",
             arrayOf(limit.toString()),
         ).use { c ->
             while (c.moveToNext()) {
@@ -144,6 +145,7 @@ class NetworkAndCallsDao(private val db: RelaisDatabase) {
                         durationSec = c.getInt(6),
                         statusReason = c.getString(7),
                         isRead = c.getInt(8) == 1,
+                        hasVideo = c.getInt(9) == 1,
                     ),
                 )
             }

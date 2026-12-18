@@ -20,6 +20,11 @@ kotlin {
     }
 }
 
+val generatedVpxResourcesDir = layout.buildDirectory.dir("relais-vpx-resources")
+sourceSets.main {
+    resources.srcDir(generatedVpxResourcesDir)
+}
+
 dependencies {
     implementation(project(":relais-shared"))
     implementation(project(":reticulum-core"))
@@ -33,6 +38,7 @@ dependencies {
     implementation(libs.koin.core)
     implementation(libs.sqlite.jdbc)
     implementation(libs.zxing.core)
+    implementation(libs.openpnp.capture)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.junit)
@@ -84,6 +90,8 @@ compose.desktop {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
                         <string>Relais uses the microphone for encrypted voice notes and LXST voice calls.</string>
+                        <key>NSCameraUsageDescription</key>
+                        <string>Relais uses the camera for encrypted 1-to-1 video calls.</string>
                     """.trimIndent()
                 }
             }

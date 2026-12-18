@@ -158,7 +158,8 @@ class DesktopDatabase(private val dirs: DesktopAppDirs) : AutoCloseable {
                     started_at_ms INTEGER NOT NULL,
                     duration_sec INTEGER NOT NULL DEFAULT 0,
                     status_reason TEXT NOT NULL DEFAULT '',
-                    is_read INTEGER NOT NULL DEFAULT 1
+                    is_read INTEGER NOT NULL DEFAULT 1,
+                    has_video INTEGER NOT NULL DEFAULT 0
                 )
                 """.trimIndent(),
             )
@@ -235,6 +236,7 @@ class DesktopDatabase(private val dirs: DesktopAppDirs) : AutoCloseable {
             )
             st.execute("CREATE INDEX IF NOT EXISTS idx_known_transient_seen ON known_transient_ids(seen_at_ms)")
             st.execute("DELETE FROM known_transient_ids WHERE seen_at_ms < ${System.currentTimeMillis() - 35L * 86_400_000L}")
+            runCatching { st.execute("ALTER TABLE call_history ADD COLUMN has_video INTEGER NOT NULL DEFAULT 0") }
         }
     }
 

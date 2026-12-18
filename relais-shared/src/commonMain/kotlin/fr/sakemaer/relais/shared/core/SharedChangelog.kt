@@ -1,25 +1,82 @@
 package fr.sakemaer.relais.shared.core
 
-import java.util.Locale
-
-data class SharedLocalizedText(
-    val en: String,
-    val fr: String,
-) {
-    fun resolve(languageTag: String? = Locale.getDefault().language): String =
-        if (languageTag?.trim()?.lowercase(Locale.ROOT)?.startsWith("fr") == true) fr else en
-}
-
-data class SharedChangelogEntry(
-    val version: String,
-    val date: String,
-    val title: SharedLocalizedText,
-    val items: List<SharedLocalizedText>,
-)
-
 object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
+        SharedChangelogEntry(
+            version = "0.5.0",
+            date = "2026-12-18",
+            title = SharedLocalizedText(
+                en = "Encrypted Video Calls, Call Experience & Faster Conversations",
+                fr = "Appels vidéo chiffrés, confort d'appel et discussions plus rapides",
+            ),
+            sections = listOf(
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.CALLS,
+                    heading = SharedLocalizedText(en = "Calls & Video", fr = "Appels & Visio"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Encrypted 1-to-1 video calls on Android and Desktop (H.264 / VP8) with strict audio priority, camera or webcam switching, PiP preview, and adaptive quality up to 720p on Wi-Fi or fast links (with automatic audio fallback under congestion and LoRa/BLE guard).",
+                            fr = "Appels vidéo chiffrés 1-à-1 sur Android et Bureau (H.264 / VP8) avec priorité stricte à l'audio, choix caméra/webcam, aperçu PiP et qualité adaptative jusqu'en 720p sur Wi-Fi ou lien rapide (avec repli audio automatique et blocage LoRa/BLE).",
+                        ),
+                        SharedLocalizedText(
+                            en = "Complete call controls: 3-way incoming answer (Decline / Audio / Video), live mid-call camera toggle, automatic speakerphone routing, and acoustic echo suppression across Android and Desktop.",
+                            fr = "Contrôles d'appel complets : réponse à 3 choix (Refuser / Audio / Vidéo), activation caméra en direct, passage automatique en haut-parleur et atténuation d'écho sur Android et Bureau.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Seamless in-call navigation: persistent Android call notification with live timer and hangup, Back button on the call screen to return to your chat without hanging up, active-call banner inside the conversation, and disabled call buttons while a call is already active.",
+                            fr = "Navigation fluide en appel : notification Android persistante avec chrono et raccrochage, bouton Retour sur l'écran d'appel pour revenir au fil sans raccrocher, bandeau d'appel en cours dans la conversation et boutons appel/visio désactivés si un appel est déjà actif.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Smoother Android-to-Android video: fixed mobile camera rotation and aspect ratios, and hardened H.264 transport and decoding to eliminate remote image freezes.",
+                            fr = "Visio Android-à-Android fiabilisée : rotation caméra et ratios corrigés, et transport/décodage H.264 renforcés pour éviter tout gel d'image.",
+                        ),
+                    ),
+                ),
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.CONVERSATIONS,
+                    heading = SharedLocalizedText(en = "Conversations", fr = "Conversations"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Inline call history: voice and video calls (incoming, outgoing, missed, time, and duration) appear chronologically between messages in 1-to-1 chats, with video badges in Call History.",
+                            fr = "Appels dans le fil : les appels vocaux et vidéo (heure, direction et durée) s'affichent chronologiquement entre les messages dans les discussions 1-à-1, avec badge vidéo dans l'onglet Appels.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Day separators & floating date pill: messages are grouped by day (Today, Yesterday, weekday name over the last 7 days, then date) with an auto-hiding date pill at the top while scrolling past days.",
+                            fr = "Séparateurs de jours & pastille de date : les messages sont séparés par jour (Aujourd'hui, Hier, nom du jour sur les 7 derniers jours, puis date) avec une pastille flottante qui apparaît en haut au défilement et s'efface ensuite.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Faster conversation opening: chats load nearly instantaneously thanks to optimized hardware-backed local encryption, progressive loading, and batched database queries.",
+                            fr = "Ouverture des discussions accélérée : chargement quasi instantané grâce au chiffrement matériel optimisé, à l'affichage progressif et aux requêtes groupées.",
+                        ),
+                    ),
+                ),
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.CONTACTS,
+                    heading = SharedLocalizedText(en = "Contacts", fr = "Contacts"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Cleaner Contact Details: removed the redundant Call button from Contact Details on Android and Desktop (calls start directly from conversations or the Calls tab).",
+                            fr = "Fiche contact épurée : suppression du bouton d'appel redondant sur la fiche contact Android et Bureau (lancement direct depuis la conversation ou l'onglet Appels).",
+                        ),
+                    ),
+                ),
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.GENERAL,
+                    heading = SharedLocalizedText(en = "Misc", fr = "Divers"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Portrait-only mode on Android: locked the Android app to portrait orientation to prevent accidental landscape flips.",
+                            fr = "Mode portrait sur Android : verrouillage de l'application Android en mode portrait pour éviter les bascules involontaires en paysage.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Grouped What's New screen: organized changelog entries into clear app sections so changes are easier to read at a glance.",
+                            fr = "Nouveautés structurées : regroupement des évolutions par zone de l'application pour une lecture plus claire.",
+                        ),
+                    ),
+                ),
+            ),
+        ),
         SharedChangelogEntry(
             version = "0.4.17",
             date = "2026-12-16",
@@ -291,80 +348,6 @@ object SharedChangelog {
                 SharedLocalizedText(
                     en = "Fixed Desktop video opening (off-EDT streaming decryption into a private export cache, sanitized filenames with fallback extensions, Linux xdg-open priority, and clickable videos in Shared Media) and preserved original aspect ratios on image and video thumbnails across Android and Desktop.",
                     fr = "Correction de l’ouverture des vidéos sur Bureau (déchiffrement en streaming hors thread UI dans un cache privé, noms assainis avec extension de secours, priorité xdg-open sous Linux et lecture depuis Médias partagés) et conservation du ratio d’origine des vignettes image et vidéo sur Android et Bureau.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.2",
-            date = "2026-12-15",
-            title = SharedLocalizedText(
-                en = "Desktop Reaction Alignment & Reliable Chat Auto-Scroll",
-                fr = "Alignement des réactions Bureau & défilement automatique fiable",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Aligned Desktop reaction pills directly onto the bottom corner of message bubbles just like Android by removing Material 3's hidden 48 dp touch-box expansion.",
-                    fr = "Alignement exact des pastilles de réaction sur Bureau sur le coin inférieur des bulles comme sur Android en supprimant l’agrandissement caché de 48 dp de Material 3.",
-                ),
-                SharedLocalizedText(
-                    en = "Fixed chat auto-scroll across Android and Desktop so typing indicators scroll smoothly into view when pinned at the bottom (including in empty Desktop threads, with automatic TTL expiry) without ever resetting your scroll position while reading earlier messages.",
-                    fr = "Correction du défilement automatique sur Android et Bureau : l’indicateur de frappe reste visible tout en bas (y compris dans un fil Bureau vide avec expiration automatique) sans jamais réinitialiser votre position lorsque vous lisez l’historique.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.1",
-            date = "2026-12-14",
-            title = SharedLocalizedText(
-                en = "macOS Microphone Permission & In-App License Notice",
-                fr = "Permission microphone macOS & notice de licence",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Added NSMicrophoneUsageDescription to the macOS desktop app bundle so macOS allows microphone access for encrypted voice notes and LXST voice calls.",
-                    fr = "Ajout de NSMicrophoneUsageDescription au paquet macOS afin que macOS autorise l'accès au microphone pour les notes vocales chiffrées et les appels vocaux LXST.",
-                ),
-                SharedLocalizedText(
-                    en = "Refined the LXST (0.6.2) telephony wire-interoperability notice displayed in Settings -> Open-source licenses.",
-                    fr = "Précision de la mention d'interopérabilité filaire LXST (0.6.2) affichée dans Paramètres -> Licences open source.",
-                ),
-            ),
-        ),
-        SharedChangelogEntry(
-            version = "0.4.0",
-            date = "2026-12-14",
-            title = SharedLocalizedText(
-                en = "RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2 Conformance and Routing Fixes",
-                fr = "Conformité RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2 et correctifs de routage",
-            ),
-            items = listOf(
-                SharedLocalizedText(
-                    en = "Breaking field alignment: moved Relais extension LXMF fields (read receipts, contact cards, capabilities, explicit location pins, reaction removals, typing indicators) from legacy 0x41..0x46 into 0x5201..0x5206 so official LXMF 1.3.2 FIELD_COMMENT (0x41) and FIELD_CONTINUATION (0x42) no longer collide. Both peers should upgrade to 0.4.0+ for receipts, reactions, typing, contact cards, and location pins.",
-                    fr = "Migration de rupture des champs LXMF : déplacement des extensions Relais (accusés de lecture, fiches contact, capacités, épingles de position, retraits de réaction, saisie) de 0x41..0x46 vers 0x5201..0x5206 afin de libérer les champs officiels LXMF 1.3.2 FIELD_COMMENT (0x41) et FIELD_CONTINUATION (0x42). Les deux pairs doivent être en 0.4.0+ pour ces fonctions.",
-                ),
-                SharedLocalizedText(
-                    en = "Fixed multi-hop RNS 1.6.2 routing and file transfers: preserved relay nextHop when HEADER_1 LRPROOF arrives without transportId, switched Resource advertisement retries to 4 rounds before failure, answered incoming PATH_REQUEST packets with CONTEXT_PATH_RESPONSE across delivery, propagation, and lxst.telephony destinations, pruned routes tied to disabled or detached interfaces, and increased TCP outbound channel buffering.",
-                    fr = "Correction du routage multi-sauts RNS 1.6.2 et des transferts de fichiers : préservation du nextHop relais lors de la réception d'un LRPROOF HEADER_1, réémission de l'annonce Resource jusqu'à 4 fois, réponses CONTEXT_PATH_RESPONSE sur PATH_REQUEST pour LXMF et lxst.telephony, purge des routes d'interfaces désactivées et augmentation du buffer TCP sortant.",
-                ),
-                SharedLocalizedText(
-                    en = "Aligned LXMF 1.3.2 fractional stamp costs, Propagation Node announce metadata validation, and LXST 0.6.2 streaming profiles (0x90/0xA0) verified against upstream Python rns==1.6.2, lxmf==1.3.2, and lxst==0.6.2.",
-                    fr = "Alignement des coûts de timbre fractionnaires LXMF 1.3.2, validation des annonces de nœud de propagation et profils LXST 0.6.2 (0x90/0xA0) validés face à Python rns==1.6.2, lxmf==1.3.2 et lxst==0.6.2.",
-                ),
-                SharedLocalizedText(
-                    en = "Added an inline cancel cross (×) button on active and queued file/media uploads across Android and Desktop, immediately cancelling RNS Resource transfers via CONTEXT_RESOURCE_ICL (0x06) and closing stalled links, plus a Retry action in the message options menu for failed sends.",
-                    fr = "Ajout d'un bouton croix (×) sur les envois de fichiers/médias actifs ou en attente sur Android et Bureau afin d'annuler immédiatement le transfert RNS Resource via CONTEXT_RESOURCE_ICL (0x06) et libérer le lien, ainsi qu'une option Réessayer dans le menu du message en cas d'échec d'envoi.",
-                ),
-                SharedLocalizedText(
-                    en = "Updated licensing and notices under the Reticulum License (LICENSE and NOTICE), split open-source protocol attribution cleanly, and clarified pre-1.0 / unaudited / experimental LoRa status across documentation and website metadata.",
-                    fr = "Mise à jour de la licence sous Reticulum License (LICENSE et NOTICE), séparation claire des attributions protocolaires open-source et précision du statut pré-1.0 / non audité / LoRa expérimental dans les notices et la documentation.",
-                ),
-                SharedLocalizedText(
-                    en = "Started backward-compatible local vault migration from BLKVAULT1 to RELVAULT1: new attachments and .relaisbackup exports write RELVAULT1 headers while legacy BLKVAULT1 files and backups remain readable and upgrade atomically in-place.",
-                    fr = "Début de la migration rétrocompatible du coffre local de BLKVAULT1 vers RELVAULT1 : les nouvelles pièces jointes et sauvegardes .relaisbackup utilisent l'en-tête RELVAULT1 tout en gardant la lecture transparente et la migration automatique des anciens fichiers BLKVAULT1.",
-                ),
-                SharedLocalizedText(
-                    en = "Accelerated IFAC and Reticulum transfers: added runtime-verified native JCA/Conscrypt Ed25519 signing/verification with cached expanded keys and enabled RNS 1.6.2 Link MTU Discovery (16 KB over TCP, 1,196 B over Wi-Fi LAN with interface clamping), speeding up multi-megabyte transfers over IFAC relays while staying 100% RNS 1.6.2 compliant.",
-                    fr = "Accélération des transferts IFAC et Reticulum : ajout de l'accélération native JCA/Conscrypt pour Ed25519 (vérifiée RFC 8032) avec mise en cache des clés et activation du Link MTU Discovery RNS 1.6.2 (16 Ko sur TCP, 1 196 o sur Wi-Fi LAN avec plafonnement par interface), accélérant fortement les envois de gros fichiers sur relais IFAC tout en restant 100 % conforme RNS 1.6.2.",
                 ),
             ),
         ),

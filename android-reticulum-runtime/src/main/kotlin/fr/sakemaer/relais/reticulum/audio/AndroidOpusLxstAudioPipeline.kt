@@ -3,20 +3,19 @@ package fr.sakemaer.relais.reticulum.audio
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.media.MediaRecorder
-import android.media.audiofx.AcousticEchoCanceler
-import android.media.audiofx.NoiseSuppressor
 import android.util.Log
 import fr.sakemaer.relais.reticulum.features.calls.domain.audio.LxstPcmAudioConverter
 import fr.sakemaer.relais.reticulum.lxst.LxstCallProfile
 import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.reticulum.lxst.OpusFrameRepacker
+import fr.sakemaer.relais.reticulum.lxst.VoiceEchoSuppressor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,8 +51,21 @@ class AndroidOpusLxstAudioPipeline(
     private var playbackJob: Job? = null
     private var rxQueue: Channel<Pair<Int, ByteArray>>? = null
 
-    @Volatile
-    private var audioTrack: AudioTrack? = null
+    @Volatile private var audioTrack: AudioTrack? = null
+    @Volatile private var audioFocusRequest: AudioFocusRequest? = null
+
+    private val echoSuppressor = VoiceEchoSuppressor(
+        echoFloorGain = 0.08f,
+        initialCouplingGain = 0.30f,
+        minCouplingGain = 0.10f,
+        maxCouplingGain = 0.90f,
+        windowFrames = 16,
+    ).apply { setEnabled(false) }
+
+    fun setSpeakerphoneActive(active: Boolean) {
+        echoSuppressor.setEnabled(active)
+        Log.i(TAG, "Speakerphone residual echo suppressor enabled=$active")
+    }
 
     fun updateProfile(profile: LxstCallProfile) {
         if (activeProfile != profile) {
@@ -72,42 +84,45 @@ class AndroidOpusLxstAudioPipeline(
     @SuppressLint("MissingPermission")
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        runCatching {
-            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            am?.mode = AudioManager.MODE_IN_COMMUNICATION
-        }
+        echoSuppressor.reset()
+        audioFocusRequest = AndroidCallAudioEffects.acquireVoipSession(appContext)
         val playMin = AudioTrack.getMinBufferSize(
             SAMPLE_RATE_HZ,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(FRAME_PCM_BYTES * 4)
+        ).coerceAtLeast(FRAME_PCM_BYTES * 2)
 
-        val track = runCatching {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(SAMPLE_RATE_HZ)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build(),
-                )
-                .setBufferSizeInBytes(playMin * 2)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
-                .also { it.play() }
-        }.getOrNull()
+        val track = buildLowLatencyAudioTrack(playMin)
         audioTrack = track
 
-        val queue = Channel<Pair<Int, ByteArray>>(capacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        val queue = Channel<Pair<Int, ByteArray>>(capacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         rxQueue = queue
         playbackJob = scope.launch(Dispatchers.IO) { runDecoderLoop(queue, track) }
         captureJob = scope.launch(Dispatchers.IO) { runCaptureAndEncodeLoop() }
+    }
+
+    private fun buildLowLatencyAudioTrack(playMin: Int): AudioTrack? {
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val fmt = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(SAMPLE_RATE_HZ)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val lowLatency = runCatching {
+            AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(fmt)
+                .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+                .setBufferSizeInBytes(playMin).setTransferMode(AudioTrack.MODE_STREAM)
+                .build().also { it.play() }
+        }.getOrNull()
+        if (lowLatency != null) return lowLatency
+        return runCatching {
+            AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(fmt)
+                .setBufferSizeInBytes(playMin * 2).setTransferMode(AudioTrack.MODE_STREAM)
+                .build().also { it.play() }
+        }.getOrNull()
     }
 
     fun playRemoteFrame(codecId: Int, frameBytes: ByteArray) {
@@ -126,12 +141,11 @@ class AndroidOpusLxstAudioPipeline(
         audioTrack = null
         runCatching { t?.stop() }
         runCatching { t?.release() }
-        runCatching {
-            val am = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            @Suppress("DEPRECATION")
-            am?.isSpeakerphoneOn = false
-            am?.mode = AudioManager.MODE_NORMAL
-        }
+        echoSuppressor.reset()
+        echoSuppressor.setEnabled(false)
+        val req = audioFocusRequest
+        audioFocusRequest = null
+        AndroidCallAudioEffects.releaseVoipSession(appContext, req)
     }
 
     @SuppressLint("MissingPermission")
@@ -140,28 +154,10 @@ class AndroidOpusLxstAudioPipeline(
             SAMPLE_RATE_HZ,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT,
-        ).coerceAtLeast(FRAME_PCM_BYTES * 4)
+        ).coerceAtLeast(FRAME_PCM_BYTES * 2)
 
-        val recorder = runCatching {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                SAMPLE_RATE_HZ,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                recMin * 2,
-            )
-        }.onFailure { Log.e(TAG, "AudioRecord constructor failed: ${it.message}") }.getOrNull() ?: return
-
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            return
-        }
-        val aec = if (AcousticEchoCanceler.isAvailable()) {
-            runCatching { AcousticEchoCanceler.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        } else null
-        val ns = if (NoiseSuppressor.isAvailable()) {
-            runCatching { NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = true } }.getOrNull()
-        } else null
+        val recorder = buildVoiceRecorder(recMin) ?: return
+        val fx = AndroidCallAudioEffects.attachCaptureEffects(recorder.audioSessionId, TAG)
 
         var currentEpoch = configEpoch.get()
         var currentProfile = activeProfile
@@ -179,6 +175,7 @@ class AndroidOpusLxstAudioPipeline(
         try {
             while (isActive && running.get()) {
                 if (!readExactFrame(recorder, pcmFrame)) break
+                echoSuppressor.processNearEndInPlace(pcmFrame)
                 val latestEpoch = configEpoch.get()
                 if (latestEpoch != currentEpoch) {
                     currentEpoch = latestEpoch
@@ -211,11 +208,31 @@ class AndroidOpusLxstAudioPipeline(
             repacker.reset()
             runCatching { mcEncoder?.stop() }
             runCatching { mcEncoder?.release() }
-            runCatching { aec?.release() }
-            runCatching { ns?.release() }
+            fx.release()
             runCatching { recorder.stop() }
             runCatching { recorder.release() }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun buildVoiceRecorder(recMin: Int): AudioRecord? {
+        val fmt = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setSampleRate(SAMPLE_RATE_HZ)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .build()
+        for (bufBytes in intArrayOf(recMin, recMin * 2)) {
+            val rec = runCatching {
+                AudioRecord.Builder()
+                    .setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+                    .setAudioFormat(fmt)
+                    .setBufferSizeInBytes(bufBytes)
+                    .build()
+            }.onFailure { Log.w(TAG, "AudioRecord build($bufBytes) failed: ${it.message}") }.getOrNull()
+            if (rec != null && rec.state == AudioRecord.STATE_INITIALIZED) return rec
+            runCatching { rec?.release() }
+        }
+        return null
     }
 
     private suspend fun encodeWithMediaCodec(
@@ -297,12 +314,12 @@ class AndroidOpusLxstAudioPipeline(
                         } else {
                             val sw = swDecoder ?: ConcentusOpusCodec.StreamDecoder(SAMPLE_RATE_HZ, 1).also { swDecoder = it }
                             val mono = sw.decodePacketToMonoPcm16(frameBytes)
-                            if (mono != null && mono.isNotEmpty()) runCatching { track.write(mono, 0, mono.size) }
+                            if (mono != null && mono.isNotEmpty()) writeToSpeaker(track, mono)
                         }
                     }
                     LxstConstants.CODEC_RAW -> {
                         val mono = LxstPcmAudioConverter.decodeLxstRawToMonoPcm16(frameBytes)
-                        if (mono != null && mono.isNotEmpty()) runCatching { track.write(mono, 0, mono.size) }
+                        if (mono != null && mono.isNotEmpty()) writeToSpeaker(track, mono)
                     }
                 }
             }
@@ -344,7 +361,7 @@ class AndroidOpusLxstAudioPipeline(
                         outBuf.position(info.offset)
                         outBuf.get(pcm)
                         val mono = if (ch >= 2) LxstPcmAudioConverter.downmixInterleavedToMonoPcm16(pcm, ch) else pcm
-                        if (mono.isNotEmpty()) runCatching { track.write(mono, 0, mono.size) }
+                        if (mono.isNotEmpty()) writeToSpeaker(track, mono)
                     }
                     dec.releaseOutputBuffer(outIdx, false)
                 }
@@ -355,6 +372,11 @@ class AndroidOpusLxstAudioPipeline(
             }
         }
         return nextPts to ch
+    }
+
+    private fun writeToSpeaker(track: AudioTrack, mono: ByteArray) {
+        echoSuppressor.onFarEndPlayed(mono)
+        runCatching { track.write(mono, 0, mono.size) }
     }
 
     companion object {

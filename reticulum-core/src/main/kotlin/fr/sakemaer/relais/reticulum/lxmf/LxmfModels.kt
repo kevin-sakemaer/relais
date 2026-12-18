@@ -77,7 +77,8 @@ object LxmfConstants {
     const val FIELD_CLIENT_CAPABILITIES = 0x5203
     const val CAP_READ_RECEIPTS = 1
     const val CAP_TYPING_INDICATOR = 2
-    const val CAP_DEFAULT_MASK = CAP_READ_RECEIPTS or CAP_TYPING_INDICATOR
+    const val CAP_VIDEO_CALL = 4
+    const val CAP_DEFAULT_MASK = CAP_READ_RECEIPTS or CAP_TYPING_INDICATOR or CAP_VIDEO_CALL
 
     // Explicit chat location pin marker (`1` / `true`), distinguishing intentional in-chat pins
     // from silent live telemetry or Sideband piggybacked telemetry. Non-Relais peers ignore unknown keys.

@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.service
 
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
+import fr.sakemaer.relais.reticulum.lxst.video.VideoCallSnapshot
 import fr.sakemaer.relais.reticulum.rns.PeerLinkMetricsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +44,9 @@ object RelaisRuntimeState {
         val lastSyncMs: Long = 0L,
         val interfaceStatuses: List<InterfaceStatus> = emptyList(),
         val callSnapshot: LxstCallEngine.CallSnapshot = LxstCallEngine.CallSnapshot(),
+        val videoCallSnapshot: VideoCallSnapshot = VideoCallSnapshot(),
         val activeCallLabel: String = "",
+        val activeCallDestHash: String = "",
         val activeCallIsUnknown: Boolean = false,
         val inboundMessageSeq: Long = 0L,
     ) {

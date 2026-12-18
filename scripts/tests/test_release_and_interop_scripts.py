@@ -51,6 +51,21 @@ class ReleaseMetadataAndSemverTests(unittest.TestCase):
         )
         self.assertEqual("false", res_older.stdout.strip())
 
+    def test_extracts_grouped_english_release_notes_without_french_leaks(self) -> None:
+        mod = load_extract_module()
+        entry = mod.find_changelog_entry("0.5.0")
+        self.assertIsNotNone(entry)
+        self.assertGreaterEqual(len(entry["sections"]), 4)
+        notes = mod.format_release_notes("0.5.0", 71, entry)
+        errors = mod.validate_english_notes(entry, notes)
+        self.assertEqual([], errors)
+        self.assertIn("#### Calls & Video", notes)
+        self.assertIn("#### Conversations", notes)
+        self.assertIn("#### Contacts", notes)
+        self.assertIn("#### Misc", notes)
+        self.assertNotIn("Appels & Visio", notes)
+        self.assertNotIn("Divers", notes)
+
 
 class InteropHarnessHardeningTests(unittest.TestCase):
     def test_python_interop_harness_avoids_pow_starvation_and_stale_snapshot(self) -> None:

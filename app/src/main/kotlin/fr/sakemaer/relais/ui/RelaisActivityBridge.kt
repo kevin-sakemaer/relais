@@ -14,4 +14,6 @@ data class RelaisActivityBridge(
     val onImportBackup: (passphrase: String, onResult: (Boolean) -> Unit) -> Unit,
     val onOpenBatterySettings: () -> Unit,
     val onRequestNotificationPermission: () -> Unit = {},
+    val onStartVideoCall: (destHash: String, label: String) -> Unit = { _, _ -> },
+    val onRequestCameraPermission: (onGranted: () -> Unit) -> Unit = {},
 )

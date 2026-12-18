@@ -137,7 +137,7 @@ class DesktopNodeEngine(
                 val durSec = CallHistoryRecordPolicy.resolveDurationSec(done.answered, done.answeredAtMs, done.endedAtMs)
                 val dir = CallHistoryRecordPolicy.resolveDirection(done.incoming, done.answered)
                 val isRead = CallHistoryRecordPolicy.isInitiallyRead(dir)
-                identityDao.insertCall(dest, done.peerIdentityHex, lbl, dir, done.startedAtMs, durSec, done.reason, isRead)
+                identityDao.insertCall(dest, done.peerIdentityHex, lbl, dir, done.startedAtMs, durSec, done.reason, isRead, done.hasVideo)
                 onStateUpdated?.invoke()
             }
         }

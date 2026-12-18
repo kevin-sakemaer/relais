@@ -98,19 +98,43 @@ def find_changelog_entry(version: str) -> dict | None:
             title_en, title_fr = parse_localized_text(title_block)
 
             items: list[tuple[str, str]] = []
+            sections: list[tuple[str, str, list[tuple[str, str]]]] = []
             scan = after_title
-            while True:
-                item_idx = block.find("SharedLocalizedText(", scan)
-                if item_idx == -1:
-                    break
-                item_block, scan = extract_balanced(block, item_idx + len("SharedLocalizedText"))
-                items.append(parse_localized_text(item_block))
+            if "SharedChangelogSection(" in block[after_title:]:
+                while True:
+                    sec_idx = block.find("SharedChangelogSection(", scan)
+                    if sec_idx == -1:
+                        break
+                    sec_block, scan = extract_balanced(block, sec_idx + len("SharedChangelogSection"))
+                    hd_idx = sec_block.find("SharedLocalizedText(")
+                    if hd_idx == -1:
+                        continue
+                    hd_block, sec_scan = extract_balanced(sec_block, hd_idx + len("SharedLocalizedText"))
+                    head_en, head_fr = parse_localized_text(hd_block)
+                    sec_items: list[tuple[str, str]] = []
+                    while True:
+                        it_idx = sec_block.find("SharedLocalizedText(", sec_scan)
+                        if it_idx == -1:
+                            break
+                        it_block, sec_scan = extract_balanced(sec_block, it_idx + len("SharedLocalizedText"))
+                        pair = parse_localized_text(it_block)
+                        sec_items.append(pair)
+                        items.append(pair)
+                    sections.append((head_en, head_fr, sec_items))
+            else:
+                while True:
+                    item_idx = block.find("SharedLocalizedText(", scan)
+                    if item_idx == -1:
+                        break
+                    item_block, scan = extract_balanced(block, item_idx + len("SharedLocalizedText"))
+                    items.append(parse_localized_text(item_block))
 
             return {
                 "version": version,
                 "date": date_m.group(1).strip() if date_m else "",
                 "title_en": title_en,
                 "title_fr": title_fr,
+                "sections": sections,
                 "items": items,
             }
     return None
@@ -122,8 +146,15 @@ def format_release_notes(version: str, version_code: int, entry: dict | None) ->
         lines.append(f"## Relais v{version} (`versionCode {version_code}` — {entry['date']})")
         lines.append("")
         lines.append(f"### {entry['title_en']}")
-        for en_txt, _ in entry["items"]:
-            lines.append(f"- {en_txt}")
+        if entry.get("sections"):
+            for head_en, _, sec_items in entry["sections"]:
+                lines.append("")
+                lines.append(f"#### {head_en}")
+                for en_txt, _ in sec_items:
+                    lines.append(f"- {en_txt}")
+        else:
+            for en_txt, _ in entry["items"]:
+                lines.append(f"- {en_txt}")
     else:
         lines.append(f"## Relais v{version} (`versionCode {version_code}`)")
         lines.append("")
@@ -159,6 +190,13 @@ def validate_english_notes(entry: dict, notes: str) -> list[str]:
             errors.append(f"Generated release notes contain non-English boilerplate: '{forbidden}'")
     if title_fr and title_fr != title_en and title_fr in notes:
         errors.append("Generated release notes leaked French changelog title")
+    for head_en, head_fr, sec_items in entry.get("sections", []):
+        if not head_en.strip():
+            errors.append("SharedChangelog.kt section missing English heading")
+        if not sec_items:
+            errors.append(f"SharedChangelog.kt section '{head_en}' has empty items list")
+        if head_fr.strip() and head_fr.strip() != head_en.strip() and head_fr.strip() in notes:
+            errors.append(f"Generated release notes leaked French section heading '{head_fr}'")
     return errors
 
 

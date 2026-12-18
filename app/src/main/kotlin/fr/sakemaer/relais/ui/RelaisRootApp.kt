@@ -21,8 +21,10 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -268,6 +270,8 @@ fun RelaisRootApp(
                     )
                 }
                 else -> {
+                    val callOngoing = RelaisAdaptiveLayoutPolicy.isCallOngoing(runtime.callSnapshot.state)
+                    val fabBlockedForCall = screenNav.selectedTab == RelaisMainTab.CALLS && callOngoing
                     Scaffold(
                         topBar = {
                             TopAppBar(
@@ -293,10 +297,12 @@ fun RelaisRootApp(
                         floatingActionButton = {
                             FloatingActionButton(
                                 onClick = {
-                                    navState = navState.openOverlay(
-                                        RelaisOverlayDestination.ContactsPicker(forCall = screenNav.selectedTab == RelaisMainTab.CALLS),
-                                    )
+                                    if (!fabBlockedForCall) {
+                                        navState = navState.openOverlay(RelaisOverlayDestination.ContactsPicker(forCall = screenNav.selectedTab == RelaisMainTab.CALLS))
+                                    }
                                 },
+                                containerColor = if (fabBlockedForCall) MaterialTheme.colorScheme.surfaceVariant else FloatingActionButtonDefaults.containerColor,
+                                contentColor = if (fabBlockedForCall) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onPrimaryContainer,
                             ) {
                                 Icon(
                                     imageVector = if (screenNav.selectedTab == RelaisMainTab.MESSAGES) Icons.Default.Add else Icons.Default.Call,
@@ -360,6 +366,7 @@ fun RelaisRootApp(
                                     calls = homeState.callHistory,
                                     onCallPeer = onStartCall,
                                     onOpenChat = { dest -> navState = navState.copy(selectedTab = RelaisMainTab.MESSAGES).openConversation(dest, false) },
+                                    callActionsEnabled = !callOngoing,
                                     modifier = Modifier.padding(innerPadding),
                                 )
                             }
