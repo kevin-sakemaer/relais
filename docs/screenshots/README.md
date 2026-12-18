@@ -17,6 +17,9 @@ Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Android Tablet
 ### Encrypted Voice Calls
 ![Relais Desktop Voice Calls](desktop-calls.png)
 
+### Encrypted 1-to-1 Video Calls
+![Relais Desktop Video Calls](desktop-video.png)
+
 ### Identity Sharing & QR Scanner
 ![Relais Desktop QR Code](desktop-qr.png)
 
@@ -41,10 +44,12 @@ Visual tour of **Relais** across Desktop (Linux, macOS, Windows), Android Tablet
   <tr>
     <td align="center"><strong>Chats List (Dark Theme)</strong></td>
     <td align="center"><strong>Conversation Thread (Light Theme)</strong></td>
+    <td align="center"><strong>Video Call (Dark Theme)</strong></td>
   </tr>
   <tr>
-    <td align="center"><img src="mobile-chats-dark.png" alt="Android Phone Chats List Dark Theme" width="320"></td>
-    <td align="center"><img src="mobile-conversation-light.png" alt="Android Phone Conversation Light Theme" width="320"></td>
+    <td align="center"><img src="mobile-chats-dark.png" alt="Android Phone Chats List Dark Theme" width="260"></td>
+    <td align="center"><img src="mobile-conversation-light.png" alt="Android Phone Conversation Light Theme" width="260"></td>
+    <td align="center"><img src="mobile-video-dark.png" alt="Android Phone Video Call Dark Theme" width="260"></td>
   </tr>
 </table>
 

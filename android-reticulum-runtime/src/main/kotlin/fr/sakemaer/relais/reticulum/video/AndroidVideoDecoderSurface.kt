@@ -34,6 +34,8 @@ class AndroidVideoDecoderSurface(
     @Volatile private var activeH264Params: H264RtpPacketizer.ParamSets? = null
     @Volatile private var preferSoftwareDecoder = false
     @Volatile private var lastRxFrameMs = 0L
+    @Volatile private var surfaceAttachedAtMs = 0L
+    @Volatile private var lastRenderedFrameMs = 0L
 
     private var consecutiveHwStalls = 0
     private var framesQueuedSinceOutput = 0
@@ -43,6 +45,7 @@ class AndroidVideoDecoderSurface(
     fun attachSurface(surface: Surface?) {
         val changed = renderSurface !== surface
         renderSurface = surface
+        surfaceAttachedAtMs = if (surface != null) System.currentTimeMillis() else 0L
         if (changed && running.get()) {
             synchronized(lock) {
                 releaseDecoderLocked()
@@ -63,6 +66,7 @@ class AndroidVideoDecoderSurface(
         preferSoftwareDecoder = false
         consecutiveHwStalls = 0
         lastRxFrameMs = System.currentTimeMillis()
+        lastRenderedFrameMs = 0L
         frameQueue.clear()
         running.set(true)
         workerThread = Thread({ decodeLoop() }, "RelaisVideoDec").apply {
@@ -119,6 +123,8 @@ class AndroidVideoDecoderSurface(
             preferSoftwareDecoder = false
             consecutiveHwStalls = 0
             lastRxFrameMs = 0L
+            surfaceAttachedAtMs = 0L
+            lastRenderedFrameMs = 0L
             resetWatchdogLocked()
             awaitingKeyframe = true
         }
@@ -198,6 +204,7 @@ class AndroidVideoDecoderSurface(
                         framesQueuedSinceOutput += 1
                         val rendered = drainOutputsLocked(dec, info, OUTPUT_DRAIN_US)
                         if (rendered > 0) {
+                            lastRenderedFrameMs = now
                             resetWatchdogLocked()
                             consecutiveHwStalls = 0
                         } else if (framesQueuedSinceOutput >= STALL_FRAME_THRESHOLD &&
@@ -230,6 +237,7 @@ class AndroidVideoDecoderSurface(
             if (dec != null) {
                 val rendered = runCatching { drainOutputsLocked(dec, info, 0L) }.getOrDefault(0)
                 if (rendered > 0) {
+                    lastRenderedFrameMs = System.currentTimeMillis()
                     resetWatchdogLocked()
                     consecutiveHwStalls = 0
                 } else if (framesQueuedSinceOutput > 0 &&
@@ -241,8 +249,11 @@ class AndroidVideoDecoderSurface(
                 }
             }
         }
-        val staleStream = lastRxFrameMs > 0L && System.currentTimeMillis() - lastRxFrameMs >= STALL_TIMEOUT_MS
-        if (stalledWithoutOutput || awaitingKeyframe || staleStream) {
+        val now = System.currentTimeMillis()
+        val staleStream = lastRxFrameMs > 0L && now - lastRxFrameMs >= STALL_TIMEOUT_MS
+        val waitingInitial = surfaceAttachedAtMs > 0L && lastRenderedFrameMs < surfaceAttachedAtMs && now - surfaceAttachedAtMs >= INITIAL_PLI_RETRY_MS
+        val staleRender = lastRenderedFrameMs > 0L && now - lastRenderedFrameMs >= STALL_TIMEOUT_MS
+        if (stalledWithoutOutput || awaitingKeyframe || staleStream || waitingInitial || staleRender) {
             onRequestKeyframe()
         }
     }
@@ -285,14 +296,10 @@ class AndroidVideoDecoderSurface(
     private fun notifyOutputFormatSize(fmt: MediaFormat) {
         val w = if (fmt.containsKey("crop-right") && fmt.containsKey("crop-left")) {
             fmt.getInteger("crop-right") - fmt.getInteger("crop-left") + 1
-        } else if (fmt.containsKey(MediaFormat.KEY_WIDTH)) {
-            fmt.getInteger(MediaFormat.KEY_WIDTH)
-        } else 0
+        } else if (fmt.containsKey(MediaFormat.KEY_WIDTH)) fmt.getInteger(MediaFormat.KEY_WIDTH) else 0
         val h = if (fmt.containsKey("crop-bottom") && fmt.containsKey("crop-top")) {
             fmt.getInteger("crop-bottom") - fmt.getInteger("crop-top") + 1
-        } else if (fmt.containsKey(MediaFormat.KEY_HEIGHT)) {
-            fmt.getInteger(MediaFormat.KEY_HEIGHT)
-        } else 0
+        } else if (fmt.containsKey(MediaFormat.KEY_HEIGHT)) fmt.getInteger(MediaFormat.KEY_HEIGHT) else 0
         if (w > 0 && h > 0) onVideoSizeChanged(w, h)
     }
 
@@ -313,6 +320,16 @@ class AndroidVideoDecoderSurface(
                 return retryMc
             }
             runCatching { retryMc?.release() }
+        }
+        if (!preferSoftwareDecoder) {
+            Log.w(TAG, "HW video decoder unavailable for ${codec.label}, switching to software decoder")
+            preferSoftwareDecoder = true
+            val swMc = createDecoderInstance(codec, forceSoftware = true)
+            if (swMc != null && configureAndStartDecoder(swMc, codec, surface, params, lowLatency = false)) {
+                decoder = swMc
+                return swMc
+            }
+            runCatching { swMc?.release() }
         }
         return null
     }
@@ -372,6 +389,7 @@ class AndroidVideoDecoderSurface(
         private const val OUTPUT_DRAIN_US = 4_000L
         private const val STALL_FRAME_THRESHOLD = 12
         private const val STALL_TIMEOUT_MS = 1_800L
+        private const val INITIAL_PLI_RETRY_MS = 800L
         private val ANNEX_B_START = byteArrayOf(0, 0, 0, 1)
     }
 }

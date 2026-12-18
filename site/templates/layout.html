@@ -45,6 +45,10 @@
         if (saved === "light" || saved === "dark") {
           document.documentElement.setAttribute("data-theme", saved);
         }
+        var ua = (navigator.userAgent || "").toLowerCase();
+        var isMobileUa = /android|iphone|ipad|ipod|mobile/.test(ua);
+        var isNarrow = window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
+        document.documentElement.setAttribute("data-device", (isMobileUa || isNarrow) ? "mobile" : "desktop");
       } catch (_) {}
     })();
   </script>

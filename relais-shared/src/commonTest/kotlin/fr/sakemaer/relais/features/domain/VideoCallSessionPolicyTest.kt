@@ -1,5 +1,6 @@
 package fr.sakemaer.relais.features.domain
 
+import fr.sakemaer.relais.features.calls.domain.VideoBlockReason
 import fr.sakemaer.relais.features.calls.domain.VideoCallSessionPolicy
 import fr.sakemaer.relais.reticulum.lxst.video.VideoCodec
 import kotlin.test.Test
@@ -52,5 +53,10 @@ class VideoCallSessionPolicyTest {
         assertFalse(VideoCallSessionPolicy.resolveAnswerWithVideo(false, hasCameraPermission = true, isVideoBlocked = false))
         assertFalse(VideoCallSessionPolicy.resolveAnswerWithVideo(true, hasCameraPermission = false, isVideoBlocked = false))
         assertFalse(VideoCallSessionPolicy.resolveAnswerWithVideo(true, hasCameraPermission = true, isVideoBlocked = true))
+
+        assertFalse(VideoCallSessionPolicy.isHardVideoBlock(""))
+        assertFalse(VideoCallSessionPolicy.isHardVideoBlock(VideoBlockReason.CONGESTION_AUDIO_FALLBACK.code))
+        assertTrue(VideoCallSessionPolicy.isHardVideoBlock(VideoBlockReason.LORA_OR_BLE_LINK.code))
+        assertTrue(VideoCallSessionPolicy.isHardVideoBlock(VideoBlockReason.SLOW_LINK_METRIC.code))
     }
 }

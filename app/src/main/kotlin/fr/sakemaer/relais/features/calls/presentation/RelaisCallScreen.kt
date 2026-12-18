@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.sakemaer.relais.R
 import fr.sakemaer.relais.features.calls.domain.VideoQualityMode
@@ -106,7 +108,7 @@ fun RelaisCallScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -245,20 +247,25 @@ fun RelaisCallScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 28.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         FilledIconButton(
                             onClick = onDecline,
-                            modifier = Modifier.size(72.dp),
+                            modifier = Modifier.size(68.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFD92D20)),
                         ) {
-                            Icon(Icons.Default.CallEnd, contentDescription = stringResource(R.string.calls_decline), tint = Color.White, modifier = Modifier.size(30.dp))
+                            Icon(Icons.Default.CallEnd, contentDescription = stringResource(R.string.calls_decline), tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(stringResource(R.string.calls_decline))
+                        Text(
+                            text = stringResource(R.string.calls_decline),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         FilledIconButton(
                             onClick = { onAnswer(false) },
                             modifier = Modifier.size(68.dp),
@@ -267,10 +274,15 @@ fun RelaisCallScreen(
                             Icon(Icons.Default.Call, contentDescription = stringResource(R.string.calls_answer_audio), tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(stringResource(if (videoSnapshot.remoteRequestedVideoOnRing) R.string.calls_answer_audio else R.string.calls_answer))
+                        Text(
+                            text = stringResource(if (videoSnapshot.remoteRequestedVideoOnRing) R.string.calls_answer_audio else R.string.calls_answer),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     if (videoSnapshot.remoteRequestedVideoOnRing) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             FilledIconButton(
                                 onClick = { onAnswer(true) },
                                 modifier = Modifier.size(68.dp),
@@ -279,44 +291,54 @@ fun RelaisCallScreen(
                                 Icon(Icons.Default.Videocam, contentDescription = stringResource(R.string.calls_answer_video), tint = Color.White, modifier = Modifier.size(28.dp))
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(stringResource(R.string.calls_answer_video))
+                            Text(
+                                text = stringResource(R.string.calls_answer_video),
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     CallToggleTile(
                         checked = isMuted,
                         icon = if (isMuted) Icons.Default.MicOff else Icons.Default.Mic,
                         label = stringResource(R.string.calls_mute),
                         onClick = onToggleMute,
+                        modifier = Modifier.weight(1f),
                     )
                     CallToggleTile(
                         checked = videoSnapshot.localVideoEnabled,
                         icon = if (videoSnapshot.localVideoEnabled) Icons.Default.Videocam else Icons.Default.VideocamOff,
                         label = stringResource(if (videoSnapshot.localVideoEnabled) R.string.calls_camera_on else R.string.calls_camera_off),
                         onClick = onToggleLocalVideo,
+                        modifier = Modifier.weight(1f),
                     )
                     CallToggleTile(
                         checked = isSpeakerOn,
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         label = stringResource(R.string.calls_speaker),
                         onClick = onToggleSpeaker,
+                        modifier = Modifier.weight(1f),
                     )
                     CallToggleTile(
                         checked = isBluetoothOn,
                         icon = Icons.Default.BluetoothAudio,
                         label = stringResource(R.string.calls_bluetooth),
                         onClick = onToggleBluetooth,
+                        modifier = Modifier.weight(1f),
                     )
                     CallToggleTile(
                         checked = isPttMode,
                         icon = Icons.Default.RecordVoiceOver,
                         label = stringResource(R.string.calls_ptt),
                         onClick = onTogglePttMode,
+                        modifier = Modifier.weight(1f),
                     )
                 }
                 Spacer(Modifier.height(28.dp))
@@ -339,8 +361,9 @@ private fun CallToggleTile(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalIconToggleButton(
             checked = checked,
             onCheckedChange = { onClick() },
@@ -349,6 +372,12 @@ private fun CallToggleTile(
             Icon(icon, contentDescription = label)
         }
         Spacer(Modifier.height(4.dp))
-        Text(text = label, style = MaterialTheme.typography.labelSmall)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -30,25 +30,58 @@
     });
   }
 
-  // Showcase screen switcher
-  const screenImg = document.getElementById("showcase-img");
-  const screenTabs = document.querySelectorAll("[data-screen-src]");
-  screenTabs.forEach((btn) => {
+  // Device showcase mode switcher (Desktop | Mobile)
+  const deviceSwitchBtns = document.querySelectorAll("[data-device-switch]");
+  function syncDeviceButtons(mode) {
+    deviceSwitchBtns.forEach((btn) => {
+      const active = btn.getAttribute("data-device-switch") === mode;
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+  const initialDevice = root.getAttribute("data-device") === "mobile" ? "mobile" : "desktop";
+  syncDeviceButtons(initialDevice);
+  deviceSwitchBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (!screenImg) return;
-      screenTabs.forEach((b) => b.setAttribute("aria-selected", "false"));
-      btn.setAttribute("aria-selected", "true");
-      const nextSrcset = btn.getAttribute("data-screen-srcset");
-      if (nextSrcset) screenImg.srcset = nextSrcset;
-      else screenImg.removeAttribute("srcset");
-      screenImg.src = btn.getAttribute("data-screen-src");
-      screenImg.alt = btn.getAttribute("data-screen-alt") || screenImg.alt;
+      const next = btn.getAttribute("data-device-switch") === "mobile" ? "mobile" : "desktop";
+      root.setAttribute("data-device", next);
+      syncDeviceButtons(next);
+    });
+  });
+
+  // Showcase screen switcher (scoped per Desktop / Mobile panel)
+  document.querySelectorAll(".showcase-panel").forEach((panel) => {
+    const screenImg = panel.querySelector(".showcase-img");
+    const screenTabs = panel.querySelectorAll("[data-screen-src]");
+    screenTabs.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!screenImg) return;
+        screenTabs.forEach((b) => b.setAttribute("aria-selected", "false"));
+        btn.setAttribute("aria-selected", "true");
+        const nextSrcset = btn.getAttribute("data-screen-srcset");
+        if (nextSrcset) screenImg.srcset = nextSrcset;
+        else screenImg.removeAttribute("srcset");
+        screenImg.src = btn.getAttribute("data-screen-src");
+        screenImg.alt = btn.getAttribute("data-screen-alt") || screenImg.alt;
+      });
+    });
+  });
+
+  // Open & scroll to unsigned install notes disclosure when clicking card anchor links
+  document.querySelectorAll("[data-open-install-notes]").forEach((link) => {
+    link.addEventListener("click", (e) => {
+      const target = document.getElementById("install-notes");
+      if (target) {
+        e.preventDefault();
+        target.open = true;
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     });
   });
 
   // OS detection for hero CTA + download card highlight
   function detectOs() {
     const ua = (navigator.userAgent || "").toLowerCase();
+    if (/iphone|ipad|ipod/.test(ua)) return "ios";
     if (ua.includes("android")) return "android";
     if (ua.includes("mac os") || ua.includes("macintosh")) return "macos";
     if (ua.includes("windows")) return "windows";

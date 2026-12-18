@@ -4,6 +4,30 @@ object SharedChangelog {
 
     val releases: List<SharedChangelogEntry> = listOf(
         SharedChangelogEntry(
+            version = "0.5.1",
+            date = "2026-12-18",
+            title = SharedLocalizedText(
+                en = "Call Button Alignment & Self-Healing Video Recovery",
+                fr = "Alignement des boutons d'appel et reprise vidéo automatique",
+            ),
+            sections = listOf(
+                SharedChangelogSection(
+                    category = SharedChangelogCategory.CALLS,
+                    heading = SharedLocalizedText(en = "Calls & Video", fr = "Appels & Visio"),
+                    items = listOf(
+                        SharedLocalizedText(
+                            en = "Uniform call button spacing on Android: aligned in-call and incoming-call action buttons into equal-width centered columns across French and English labels.",
+                            fr = "Espacement uniforme des boutons d'appel sur Android : alignement des boutons en appel et à la réception sur des colonnes égales et centrées en français comme en anglais.",
+                        ),
+                        SharedLocalizedText(
+                            en = "Self-healing video calls: fixed video freezes when calling with video and answering audio-only, eliminated keyframe queue deadlocks on 500-byte links, added automatic video recovery out of temporary audio fallback, and added Android camera/decoder stall watchdogs with software-decoder fallback.",
+                            fr = "Visio auto-réparatrice : correction du gel vidéo lorsque l'appelant lance la visio et que l'appelé décroche en audio seul, suppression des blocages de file sur les images clés, reprise automatique après un repli audio temporaire et ajout de garde-fous caméra/décodeur avec repli logiciel sur Android.",
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        SharedChangelogEntry(
             version = "0.5.0",
             date = "2026-12-18",
             title = SharedLocalizedText(
