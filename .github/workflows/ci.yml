@@ -5,7 +5,19 @@ on:
     branches:
       - main
   workflow_call:
+    inputs:
+      full_suite:
+        description: "Force running the full verification suite regardless of changed paths"
+        type: boolean
+        required: false
+        default: true
   workflow_dispatch:
+    inputs:
+      full_suite:
+        description: "Force running the full verification suite regardless of changed paths"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
@@ -15,23 +27,84 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify (Tests, Architecture & Kover)
+  changes:
+    name: Detect Changed CI Scope
     runs-on: ubuntu-latest
+    outputs:
+      run_scripts: ${{ steps.select.outputs.run_scripts }}
+      run_release_info: ${{ steps.select.outputs.run_release_info }}
+      run_site_verify: ${{ steps.select.outputs.run_site_verify }}
+      run_script_tests: ${{ steps.select.outputs.run_script_tests }}
+      run_shell_syntax: ${{ steps.select.outputs.run_shell_syntax }}
+      run_vpx: ${{ steps.select.outputs.run_vpx }}
+      run_gradle: ${{ steps.select.outputs.run_gradle }}
+      gradle_tasks: ${{ steps.select.outputs.gradle_tasks }}
+      run_interop: ${{ steps.select.outputs.run_interop }}
+      reason: ${{ steps.select.outputs.reason }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Select impacted CI checks
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FULL_SUITE: ${{ inputs.full_suite }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          python3 scripts/select-ci-checks.py \
+            --event-name "$EVENT_NAME" \
+            --full-suite "$FULL_SUITE" \
+            --pr-base "$PR_BASE" \
+            --pr-head "$PR_HEAD" \
+            --push-before "$PUSH_BEFORE" \
+            --head-sha "$HEAD_SHA" \
+            --github-output "$GITHUB_OUTPUT" \
+            --step-summary "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    name: Verify (Tests, Architecture & Kover)
+    needs: [changes]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log CI verification scope
+        env:
+          REASON: ${{ needs.changes.outputs.reason }}
+          RUN_SCRIPTS: ${{ needs.changes.outputs.run_scripts }}
+          RUN_VPX: ${{ needs.changes.outputs.run_vpx }}
+          RUN_GRADLE: ${{ needs.changes.outputs.run_gradle }}
+          GRADLE_TASKS: ${{ needs.changes.outputs.gradle_tasks }}
+          RUN_INTEROP: ${{ needs.changes.outputs.run_interop }}
+        run: |
+          echo "Scope reason: $REASON"
+          echo "run_scripts=$RUN_SCRIPTS"
+          echo "run_vpx=$RUN_VPX"
+          echo "run_gradle=$RUN_GRADLE"
+          echo "gradle_tasks=$GRADLE_TASKS"
+          echo "run_interop=$RUN_INTEROP"
+
+      - name: Checkout repository
+        if: needs.changes.outputs.run_scripts == 'true' || needs.changes.outputs.run_gradle == 'true'
+        uses: actions/checkout@v7
 
       - name: Set up JDK 17
+        if: needs.changes.outputs.run_gradle == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
+        if: needs.changes.outputs.run_gradle == 'true'
         uses: gradle/actions/setup-gradle@v6
 
       - name: Build native VP8 JNI library (librelais_vpx)
+        if: needs.changes.outputs.run_vpx == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc cmake pkg-config libvpx-dev
@@ -40,32 +113,53 @@ jobs:
           mkdir -p desktop/build/relais-vpx-resources/natives/linux-x86_64
           cp build-vpx/librelais_vpx.so desktop/build/relais-vpx-resources/natives/linux-x86_64/librelais_vpx.so
 
-      - name: Verify version sync, SEO & Linux packaging scripts
+      - name: Verify version sync, SEO, Python tests & shell scripts
+        if: needs.changes.outputs.run_scripts == 'true'
+        env:
+          RUN_RELEASE_INFO: ${{ needs.changes.outputs.run_release_info }}
+          RUN_SITE_VERIFY: ${{ needs.changes.outputs.run_site_verify }}
+          RUN_SCRIPT_TESTS: ${{ needs.changes.outputs.run_script_tests }}
+          RUN_SHELL_SYNTAX: ${{ needs.changes.outputs.run_shell_syntax }}
         run: |
-          python3 scripts/extract-release-info.py --check
-          python3 scripts/build-and-verify-site.py --verify
-          python3 -m unittest discover -s scripts/tests -v
-          python3 -m py_compile scripts/extract-release-info.py scripts/build-and-verify-site.py scripts/interop/run-live-python-interop.py
-          bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh scripts/watch-pr-checks.sh scripts/build-release-apk.sh
+          if [ "$RUN_RELEASE_INFO" = "true" ]; then
+            python3 scripts/extract-release-info.py --check
+          fi
+          if [ "$RUN_SITE_VERIFY" = "true" ]; then
+            python3 scripts/build-and-verify-site.py --verify
+          fi
+          if [ "$RUN_SCRIPT_TESTS" = "true" ]; then
+            python3 -m unittest discover -s scripts/tests -v
+            python3 -m py_compile \
+              scripts/extract-release-info.py \
+              scripts/build-and-verify-site.py \
+              scripts/select-ci-checks.py \
+              scripts/interop/run-live-python-interop.py
+          fi
+          if [ "$RUN_SHELL_SYNTAX" = "true" ]; then
+            bash -n \
+              packaging/linux/build-tarball.sh \
+              packaging/linux/build-appimage.sh \
+              scripts/watch-pr-checks.sh \
+              scripts/build-release-apk.sh \
+              native/relais-vpx/build-linux-podman.sh
+          fi
 
-      - name: Run multi-module tests, architecture invariants & Kover 100%
+      - name: Run affected Gradle tests, architecture invariants & Kover 100%
+        if: needs.changes.outputs.run_gradle == 'true'
+        env:
+          GRADLE_TASKS: ${{ needs.changes.outputs.gradle_tasks }}
         run: |
-          ./gradlew \
-            :relais-core:test \
-            :relais-core:koverVerify \
-            :reticulum-core:test \
-            :relais-shared:desktopTest \
-            :relais-shared:testDebugUnitTest \
-            :relais-shared:koverVerify \
-            :android-reticulum-runtime:testDebugUnitTest \
-            :android-reticulum-runtime:koverVerify \
-            :app:testDebugUnitTest \
-            :app:koverVerify \
-            :desktop:test \
-            --no-daemon --console=plain
+          read -r -a TASKS <<< "$GRADLE_TASKS"
+          if [ "${#TASKS[@]}" -eq 0 ]; then
+            echo "No Gradle tasks selected."
+            exit 0
+          fi
+          ./gradlew "${TASKS[@]}" --no-daemon --console=plain
 
   protocol-interop:
     name: Protocol Interop (RNS 1.6.2 · LXMF 1.3.2 · LXST 0.6.2)
+    needs: [changes]
+    if: needs.changes.outputs.run_interop == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
