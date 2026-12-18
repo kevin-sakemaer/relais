@@ -126,7 +126,7 @@ class DesktopVideoCallBridge(
     }
 
     fun answerCall(withVideo: Boolean) {
-        val blocked = controller.snapshot.value.videoBlockedReason.isNotEmpty()
+        val blocked = VideoCallSessionPolicy.isHardVideoBlock(controller.snapshot.value.videoBlockedReason)
         val effective = VideoCallSessionPolicy.resolveAnswerWithVideo(
             userChoseVideo = withVideo,
             hasCameraPermission = DesktopVpxJni.isAvailable,
@@ -189,21 +189,22 @@ class DesktopVideoCallBridge(
             while (isActive) {
                 delay(1_000L)
                 val snap = controller.snapshot.value
-                if (snap.negotiatedCodec == null || snap.videoBlockedReason.isNotEmpty()) continue
+                if (snap.negotiatedCodec == null || VideoCallSessionPolicy.isHardVideoBlock(snap.videoBlockedReason)) continue
                 val metric = activeTransport?.linkMetrics?.get(activeCallDestHex)
+                val dropPressured = controller.consumeTxDropPressure()
                 val res = VideoCallQualityPolicy.stepAdaptivePlan(
                     mode = selectedMode,
                     currentProfile = snap.activeProfile,
                     lossPermille = snap.lossPermille,
                     rttMs = controller.liveLinkRttMs() ?: metric?.rttMs ?: 60L,
-                    txCongested = txCongested,
+                    txCongested = txCongested || dropPressured,
                     consecutiveStableWindows = stableWin,
                     consecutiveCongestedWindows = congWin,
                 )
                 stableWin = res.nextStableWindows
                 congWin = res.nextCongestedWindows
-                val fallbackReason = if (res.audioFallbackActive) "audio_fallback" else snap.videoBlockedReason
-                controller.updateActiveProfile(res.profile, fallbackReason, res.audioFallbackActive)
+                val blockedReason = if (VideoCallSessionPolicy.isHardVideoBlock(snap.videoBlockedReason)) snap.videoBlockedReason else ""
+                controller.updateActiveProfile(res.profile, blockedReason, res.audioFallbackActive)
             }
         }
     }

@@ -314,4 +314,81 @@ class LxstVideoNegotiationAndInteropTest {
         engA.hangup()
         scope.cancel()
     }
+
+    @Test
+    fun callerVideoWithAudioOnlyAnswerPromotesRemoteVideoAndRecoversFromAudioFallback() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val pipeA = MemoryPipeIface("pipeAsymA")
+        val pipeB = MemoryPipeIface("pipeAsymB")
+        pipeA.peer = pipeB
+        pipeB.peer = pipeA
+
+        val idA = RnsIdentity.generate()
+        val idB = RnsIdentity.generate()
+        val tA = RnsTransport(scope = scope).apply { registerInterface(pipeA) }
+        val tB = RnsTransport(scope = scope).apply { registerInterface(pipeB) }
+
+        val engA = LxstCallEngine(tA, idA) { true }
+        val engB = LxstCallEngine(tB, idB) { true }
+        val vidA = attachVideo(engA, listOf(VideoCodec.H264, VideoCodec.VP8), scope)
+        val vidB = attachVideo(engB, listOf(VideoCodec.H264, VideoCodec.VP8), scope)
+
+        val rxFramesOnB = ArrayList<EncodedVideoFrame>()
+        var localKfRequestedOnA = 0
+        vidB.onRemoteVideoFrame = { rxFramesOnB += it }
+        vidA.onLocalKeyframeRequested = { localKfRequestedOnA += 1 }
+
+        tB.registerLocalDestination(
+            RnsTransport.LocalDestinationHandler(
+                destHash = engB.telephonyDestHash,
+                identity = idB,
+                onData = {},
+                onLinkRequest = { req, iface ->
+                    RnsLink.acceptInbound(tB, req, idB, iface) { link -> engB.attachIncomingLink(link) }
+                },
+                onPathRequest = { iface -> engB.handleLocalPathRequest(iface) },
+            ),
+        )
+        engB.announceTelephony()
+        delay(100)
+
+        vidA.prepareOutboundCall(wantVideo = true, peerKnownSupportsVideo = true)
+        engA.prepareOutboundCall(idB.hexHash)
+        engA.startOutboundCall(engB.telephonyDestHash, idB)
+
+        var waited = 0
+        while (waited < 4_000 && !vidB.snapshot.value.remoteRequestedVideoOnRing) {
+            delay(40)
+            waited += 40
+        }
+        assertTrue(vidB.snapshot.value.remoteRequestedVideoOnRing)
+
+        // Callee answers AUDIO-ONLY while Caller started VIDEO -> Callee still prepares to display Caller's video
+        engB.answerIncomingCall()
+        vidB.answerWithVideo(withVideo = false)
+        assertTrue("Callee must enable remoteVideoEnabled when caller offered video", vidB.snapshot.value.remoteVideoEnabled)
+        assertFalse(vidB.snapshot.value.localVideoEnabled)
+        delay(200)
+
+        val idr = byteArrayOf(0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1E, 0, 0, 0, 1, 0x68, 0xCE.toByte()) +
+            byteArrayOf(0, 0, 0, 1) + ByteArray(1_600) { i -> if (i == 0) 0x65 else (i and 0x7F).toByte() }
+        assertTrue(vidA.sendEncodedVideoFrame(EncodedVideoFrame(VideoCodec.H264, idr, 90_000L, isKeyFrame = true)))
+        delay(200)
+        assertTrue("Callee must receive caller IDR video frame after audio-only answer", rxFramesOnB.isNotEmpty())
+
+        // Temporary audio fallback turns local video off without setting a permanent hard block, then auto-recovers
+        val kfBefore = localKfRequestedOnA
+        vidA.updateActiveProfile(VideoCallProfile.ECO_240P, blockedReason = "audio_fallback", audioFallback = true)
+        assertFalse(vidA.snapshot.value.localVideoEnabled)
+        assertTrue(vidA.snapshot.value.isAudioFallbackActive)
+        assertEquals("", vidA.snapshot.value.videoBlockedReason)
+
+        vidA.updateActiveProfile(VideoCallProfile.ECO_240P, blockedReason = "", audioFallback = false)
+        assertTrue("Local video must auto-resume when temporary congestion clears", vidA.snapshot.value.localVideoEnabled)
+        assertFalse(vidA.snapshot.value.isAudioFallbackActive)
+        assertTrue("Recovery must request a fresh local IDR keyframe", localKfRequestedOnA > kfBefore)
+
+        engA.hangup()
+        scope.cancel()
+    }
 }

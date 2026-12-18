@@ -44,4 +44,8 @@ object VideoCallSessionPolicy {
         hasCameraPermission: Boolean,
         isVideoBlocked: Boolean,
     ): Boolean = userChoseVideo && hasCameraPermission && !isVideoBlocked
+
+    fun isHardVideoBlock(videoBlockedReason: String): Boolean =
+        videoBlockedReason.isNotEmpty() &&
+            videoBlockedReason != VideoBlockReason.CONGESTION_AUDIO_FALLBACK.code
 }

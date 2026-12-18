@@ -5,10 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCaptureSession
-import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
-import android.hardware.camera2.CameraManager
-import android.hardware.camera2.CaptureRequest
 import android.media.MediaCodec
 import android.os.Bundle
 import android.os.Handler
@@ -22,15 +19,13 @@ import fr.sakemaer.relais.reticulum.lxst.video.VideoCallProfile
 import fr.sakemaer.relais.reticulum.lxst.video.VideoCodec
 import fr.sakemaer.relais.reticulum.lxst.video.VideoProtocolConstants
 import fr.sakemaer.relais.reticulum.lxst.video.Vp8RtpPacketizer
-import fr.sakemaer.relais.reticulum.qr.domain.CameraPreviewGeometry
-import fr.sakemaer.relais.reticulum.qr.domain.CameraSize
-import fr.sakemaer.relais.reticulum.video.domain.AndroidVideoViewportGeometry
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Zero-copy Camera2 -> `MediaCodec.createInputSurface()` real-time video encoder
- * with optional simultaneous local preview [Surface] and front/back camera switching.
+ * with optional simultaneous local preview [Surface], front/back camera switching,
+ * and automatic stall/disconnect recovery.
  */
 class AndroidCameraVideoEncoder(
     context: Context,
@@ -60,17 +55,53 @@ class AndroidCameraVideoEncoder(
     @Volatile private var cachedConfigBytes: ByteArray? = null
     @Volatile private var targetFpsRange: Range<Int>? = null
     @Volatile private var lastKeyframeRequestNs: Long = Long.MIN_VALUE / 2
+    @Volatile private var lastEncodedFrameMs: Long = 0L
+    @Volatile private var sessionStartedAtMs: Long = 0L
+    @Volatile private var autoRecoveryCount: Int = 0
     private val pendingKeyframeRequest = AtomicBoolean(false)
 
-    fun setLocalPreviewSurface(surface: Surface?) {
-        previewSurface = surface
-        if (running.get()) {
-            bgHandler?.post { reconfigureSessionOutputs() }
+    private val watchdogTick: Runnable = object : Runnable {
+        override fun run() {
+            if (!running.get()) return
+            val now = System.currentTimeMillis()
+            val lastActivity = if (lastEncodedFrameMs > 0L) lastEncodedFrameMs else sessionStartedAtMs
+            if (lastEncodedFrameMs > 0L && sessionStartedAtMs > 0L && now - sessionStartedAtMs >= STABLE_RESET_MS) {
+                autoRecoveryCount = 0
+            }
+            if (lastActivity > 0L && now - lastActivity >= ENCODER_STALL_TIMEOUT_MS &&
+                autoRecoveryCount < MAX_AUTO_RECOVERIES
+            ) {
+                autoRecoveryCount += 1
+                Log.w(TAG, "Encoder/camera stall (${now - lastActivity}ms), restarting ($autoRecoveryCount/$MAX_AUTO_RECOVERIES)")
+                startInternal(activeCodec, activeProfile, useFrontCamera, preserveRecoveryCount = true)
+                return
+            }
+            bgHandler?.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
 
-    @SuppressLint("MissingPermission")
+    fun setLocalPreviewSurface(surface: Surface?) {
+        if (previewSurface === surface) return
+        previewSurface = surface
+        if (running.get()) {
+            bgHandler?.post {
+                reconfigureSessionOutputs()
+                bgHandler?.postDelayed({ if (running.get()) triggerSyncFrame() }, 150L)
+            }
+        }
+    }
+
     fun start(codec: VideoCodec, profile: VideoCallProfile, frontCamera: Boolean = useFrontCamera) {
+        startInternal(codec, profile, frontCamera, preserveRecoveryCount = false)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startInternal(
+        codec: VideoCodec,
+        profile: VideoCallProfile,
+        frontCamera: Boolean,
+        preserveRecoveryCount: Boolean,
+    ) {
         if (appContext.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             onCameraError("Missing CAMERA permission")
             return
@@ -80,6 +111,9 @@ class AndroidCameraVideoEncoder(
         activeProfile = profile
         useFrontCamera = frontCamera
         cachedConfigBytes = null
+        lastEncodedFrameMs = 0L
+        sessionStartedAtMs = System.currentTimeMillis()
+        if (!preserveRecoveryCount) autoRecoveryCount = 0
         running.set(true)
 
         val thread = HandlerThread("RelaisVideoCam").apply { start() }
@@ -93,6 +127,7 @@ class AndroidCameraVideoEncoder(
             return
         }
         openCamera(handler)
+        handler.postDelayed(watchdogTick, WATCHDOG_INTERVAL_MS)
     }
 
     fun switchCamera() {
@@ -136,6 +171,7 @@ class AndroidCameraVideoEncoder(
     fun stop() {
         running.set(false)
         val dt = synchronized(lock) {
+            bgHandler?.removeCallbacks(watchdogTick)
             runCatching { captureSession?.close() }
             captureSession = null
             runCatching { cameraDevice?.close() }
@@ -152,6 +188,8 @@ class AndroidCameraVideoEncoder(
             bgThread = null
             bgHandler = null
             cachedConfigBytes = null
+            lastEncodedFrameMs = 0L
+            sessionStartedAtMs = 0L
             t
         }
         if (dt != null && Thread.currentThread() !== dt) {
@@ -232,6 +270,7 @@ class AndroidCameraVideoEncoder(
                         if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                             cachedConfigBytes = bytes
                         } else {
+                            lastEncodedFrameMs = System.currentTimeMillis()
                             val isKey = (info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0 ||
                                 (codec == VideoCodec.H264 && H264RtpPacketizer.isH264KeyFrame(bytes)) ||
                                 (codec == VideoCodec.VP8 && Vp8RtpPacketizer.isVp8KeyFrame(bytes))
@@ -270,66 +309,35 @@ class AndroidCameraVideoEncoder(
         return out.toByteArray()
     }
 
-    @SuppressLint("MissingPermission")
     private fun openCamera(handler: Handler) {
-        runCatching {
-            val mgr = appContext.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: run {
-                onCameraError("Camera service unavailable")
-                return
-            }
-            val wantedFacing = if (useFrontCamera) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
-            val camId = mgr.cameraIdList.firstOrNull {
-                mgr.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == wantedFacing
-            } ?: mgr.cameraIdList.firstOrNull() ?: run {
-                onCameraError("No camera device found")
-                return
-            }
-
-            val chars = mgr.getCameraCharacteristics(camId)
-            sensorOrientationDeg = chars.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 270
-            targetFpsRange = AndroidVideoEncoderConfig.chooseCameraFpsRange(
-                chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES),
-                activeProfile.fps,
-            )
-            val uprightDeg = AndroidVideoViewportGeometry.computeUprightRotationDeg(
-                sensorOrientationDeg = sensorOrientationDeg,
-                isFrontCamera = useFrontCamera,
-                displayRotationDeg = 0,
-            )
-            onLocalGeometryChanged(activeEncWidth, activeEncHeight, uprightDeg)
-            val map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-            val sizes = map?.getOutputSizes(MediaCodec::class.java)?.map { CameraSize(it.width, it.height) }.orEmpty()
-            if (sizes.isNotEmpty()) {
-                CameraPreviewGeometry.chooseSupportedSize(sizes, activeProfile.width, activeProfile.height)
-            }
-
-            mgr.openCamera(
-                camId,
-                object : CameraDevice.StateCallback() {
-                    override fun onOpened(camera: CameraDevice) {
-                        if (!running.get()) {
-                            runCatching { camera.close() }
-                            return
-                        }
-                        synchronized(lock) { cameraDevice = camera }
-                        createSession(camera)
-                    }
-
-                    override fun onDisconnected(camera: CameraDevice) {
-                        runCatching { camera.close() }
-                    }
-
-                    override fun onError(camera: CameraDevice, error: Int) {
-                        runCatching { camera.close() }
-                        onCameraError("Camera error $error")
-                    }
-                },
-                handler,
-            )
-        }.onFailure { err ->
-            Log.e(TAG, "openCamera failed: ${err.message}", err)
-            onCameraError("Camera open failed: ${err.message}")
-        }
+        AndroidCameraCaptureSessionHelper.openCamera(
+            appContext = appContext,
+            useFrontCamera = useFrontCamera,
+            profile = activeProfile,
+            handler = handler,
+            isRunning = { running.get() },
+            onMetadataReady = { meta ->
+                sensorOrientationDeg = meta.sensorOrientationDeg
+                targetFpsRange = meta.targetFpsRange
+                onLocalGeometryChanged(activeEncWidth, activeEncHeight, meta.uprightRotationDeg)
+            },
+            onOpened = { camera ->
+                synchronized(lock) { cameraDevice = camera }
+                createSession(camera)
+            },
+            onDisconnected = { camera ->
+                runCatching { camera.close() }
+                if (running.get() && autoRecoveryCount < MAX_AUTO_RECOVERIES) {
+                    autoRecoveryCount += 1
+                    Log.w(TAG, "Camera disconnected unexpectedly, restarting ($autoRecoveryCount/$MAX_AUTO_RECOVERIES)")
+                    bgHandler?.postDelayed(
+                        { if (running.get()) startInternal(activeCodec, activeProfile, useFrontCamera, preserveRecoveryCount = true) },
+                        DISCONNECT_RECOVERY_DELAY_MS,
+                    )
+                }
+            },
+            onError = onCameraError,
+        )
     }
 
     private fun reconfigureSessionOutputs() {
@@ -340,56 +348,36 @@ class AndroidCameraVideoEncoder(
     private fun createSession(camera: CameraDevice) {
         val (handler, encSurf) = synchronized(lock) {
             if (!running.get()) return
-            val h = bgHandler
-            val s = encoderInputSurface
-            h to s
+            bgHandler to encoderInputSurface
         }
         if (handler == null || encSurf == null || !encSurf.isValid) return
-        val targets = ArrayList<Surface>(2).apply {
-            add(encSurf)
-            previewSurface?.takeIf { it.isValid }?.let(::add)
-        }
         synchronized(lock) {
             runCatching { captureSession?.close() }
             captureSession = null
         }
-        @Suppress("DEPRECATION")
-        runCatching {
-            camera.createCaptureSession(
-                targets,
-                object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(session: CameraCaptureSession) {
-                        if (!running.get()) {
-                            runCatching { session.close() }
-                            return
-                        }
-                        synchronized(lock) { captureSession = session }
-                        runCatching {
-                            val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
-                                for (s in targets) addTarget(s)
-                                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
-                                targetFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
-                            }
-                            session.setRepeatingRequest(req.build(), null, handler)
-                            if (pendingKeyframeRequest.getAndSet(false)) triggerSyncFrame()
-                            else handler.postDelayed({ if (running.get()) triggerSyncFrame() }, 200L)
-                        }.onFailure { Log.w(TAG, "Repeating capture request failed: ${it.message}") }
-                    }
-
-                    override fun onConfigureFailed(session: CameraCaptureSession) {
-                        onCameraError("Camera capture session configuration failed")
-                    }
-                },
-                handler,
-            )
-        }.onFailure { err ->
-            Log.e(TAG, "createCaptureSession failed: ${err.message}", err)
-            onCameraError("Camera session failed: ${err.message}")
-        }
+        AndroidCameraCaptureSessionHelper.createCaptureSession(
+            camera = camera,
+            encoderSurface = encSurf,
+            previewSurface = previewSurface,
+            targetFpsRange = targetFpsRange,
+            handler = handler,
+            isRunning = { running.get() },
+            onConfigured = { session -> synchronized(lock) { captureSession = session } },
+            onFirstFrameSync = {
+                if (pendingKeyframeRequest.getAndSet(false)) triggerSyncFrame()
+                else handler.postDelayed({ if (running.get()) triggerSyncFrame() }, 200L)
+            },
+            onError = onCameraError,
+        )
     }
 
     companion object {
         private const val TAG = "RelaisVideoEnc"
         private const val KEYFRAME_REQUEST_MIN_INTERVAL_NS = 500_000_000L
+        private const val WATCHDOG_INTERVAL_MS = 1_500L
+        private const val ENCODER_STALL_TIMEOUT_MS = 3_500L
+        private const val STABLE_RESET_MS = 5_000L
+        private const val DISCONNECT_RECOVERY_DELAY_MS = 600L
+        private const val MAX_AUTO_RECOVERIES = 3
     }
 }

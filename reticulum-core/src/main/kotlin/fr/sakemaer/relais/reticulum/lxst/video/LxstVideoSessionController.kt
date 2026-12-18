@@ -4,7 +4,9 @@ import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.rns.RnsLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +43,9 @@ class LxstVideoSessionController(
     @Volatile private var pendingEarlyControl: Pair<RnsLink, VideoControlMessage>? = null
     @Volatile private var localRotationDeg: Int = 0
     @Volatile private var remoteMaxPayloadBytes: Int = 14_000
+    @Volatile private var desiredLocalVideoEnabled: Boolean = false
+    @Volatile private var lastRemoteExplicitOffMs: Long = Long.MIN_VALUE / 2
+    private var stateHeartbeatJob: Job? = null
 
     @Volatile var onRemoteVideoFrame: ((EncodedVideoFrame) -> Unit)? = null
     @Volatile var onLocalKeyframeRequested: (() -> Unit)? = null
@@ -49,19 +54,18 @@ class LxstVideoSessionController(
     @Volatile var onSessionMarkedVideo: (() -> Unit)? = null
     @Volatile var onLog: ((String) -> Unit)? = null
 
-    fun prepareOutboundCall(wantVideo: Boolean, peerKnownSupportsVideo: Boolean) {
-        synchronized(lock) {
-            pendingOutboundVideoRequest = wantVideo; peerKnownVideoCapable = peerKnownSupportsVideo
-            isCallActive = false; offerSentForLink = false; ringingEarlyLink = null; pendingEarlyControl = null
-            _snapshot.value = VideoCallSnapshot(peerSupportsVideo = peerKnownSupportsVideo, localVideoEnabled = wantVideo, hasHadVideoInSession = wantVideo)
-        }
-    }
+    fun prepareOutboundCall(wantVideo: Boolean, peerKnownSupportsVideo: Boolean) =
+        resetForCall(wantVideo = wantVideo, peerKnownSupportsVideo = peerKnownSupportsVideo)
 
-    fun prepareIncomingCall(peerKnownSupportsVideo: Boolean) {
+    fun prepareIncomingCall(peerKnownSupportsVideo: Boolean) =
+        resetForCall(wantVideo = false, peerKnownSupportsVideo = peerKnownSupportsVideo)
+
+    private fun resetForCall(wantVideo: Boolean, peerKnownSupportsVideo: Boolean) {
         synchronized(lock) {
-            pendingOutboundVideoRequest = false; peerKnownVideoCapable = peerKnownSupportsVideo
+            pendingOutboundVideoRequest = wantVideo; peerKnownVideoCapable = peerKnownSupportsVideo; desiredLocalVideoEnabled = wantVideo
             isCallActive = false; offerSentForLink = false; ringingEarlyLink = null; pendingEarlyControl = null
-            _snapshot.value = VideoCallSnapshot(peerSupportsVideo = peerKnownSupportsVideo)
+            lastRemoteExplicitOffMs = Long.MIN_VALUE / 2
+            _snapshot.value = VideoCallSnapshot(peerSupportsVideo = peerKnownSupportsVideo, localVideoEnabled = wantVideo, hasHadVideoInSession = wantVideo)
         }
     }
 
@@ -123,16 +127,8 @@ class LxstVideoSessionController(
                 }
                 LxstCallEngine.CallState.IDLE,
                 LxstCallEngine.CallState.ENDED -> {
-                    val wasInCall = prevState != LxstCallEngine.CallState.IDLE &&
-                        prevState != LxstCallEngine.CallState.ENDED
-                    if (wasInCall || activeLink != null) {
-                        teardownMediaLocked()
-                        activeLink = null
-                        ringingEarlyLink = null
-                        pendingEarlyControl = null
-                        pendingOutboundVideoRequest = false
-                        _snapshot.value = VideoCallSnapshot()
-                    }
+                    val wasInCall = prevState != LxstCallEngine.CallState.IDLE && prevState != LxstCallEngine.CallState.ENDED
+                    if (wasInCall || activeLink != null) clearSessionLocked(resetCallState = false)
                     return
                 }
             }
@@ -147,17 +143,26 @@ class LxstVideoSessionController(
             if (ringingEarlyLink === link) ringingEarlyLink = null
             if (pendingEarlyControl?.first === link) pendingEarlyControl = null
             if (activeLink !== link) return
-            teardownMediaLocked()
-            activeLink = null
-            isCallActive = false
-            lastCallState = LxstCallEngine.CallState.IDLE
-            pendingOutboundVideoRequest = false
-            _snapshot.value = VideoCallSnapshot()
+            clearSessionLocked(resetCallState = true)
         }
     }
 
-    fun enqueueAudio(wireBytes: ByteArray): Boolean =
-        txScheduler?.enqueueAudio(wireBytes) ?: false
+    private fun clearSessionLocked(resetCallState: Boolean) {
+        teardownMediaLocked()
+        activeLink = null
+        ringingEarlyLink = null
+        pendingEarlyControl = null
+        pendingOutboundVideoRequest = false
+        desiredLocalVideoEnabled = false
+        lastRemoteExplicitOffMs = Long.MIN_VALUE / 2
+        if (resetCallState) {
+            isCallActive = false
+            lastCallState = LxstCallEngine.CallState.IDLE
+        }
+        _snapshot.value = VideoCallSnapshot()
+    }
+
+    fun enqueueAudio(wireBytes: ByteArray): Boolean = txScheduler?.enqueueAudio(wireBytes) ?: false
 
     fun answerWithVideo(withVideo: Boolean, rotationDeg: Int? = null) {
         val link: RnsLink?; val codec: VideoCodec?; val profile: VideoCallProfile; val remoteOffered: Boolean
@@ -165,7 +170,13 @@ class LxstVideoSessionController(
             if (rotationDeg != null) localRotationDeg = ((rotationDeg % 360) + 360) % 360
             isCallActive = true
             _snapshot.update { cur ->
-                cur.copy(localVideoEnabled = withVideo && cur.videoBlockedReason.isEmpty(), hasHadVideoInSession = cur.hasHadVideoInSession || withVideo)
+                val effective = withVideo && !isHardBlocked(cur.videoBlockedReason) && !cur.isAudioFallbackActive
+                desiredLocalVideoEnabled = effective
+                cur.copy(
+                    localVideoEnabled = effective,
+                    remoteVideoEnabled = cur.remoteVideoEnabled || cur.remoteRequestedVideoOnRing,
+                    hasHadVideoInSession = cur.hasHadVideoInSession || effective || cur.remoteRequestedVideoOnRing,
+                )
             }
             link = activeLink; codec = _snapshot.value.negotiatedCodec
             profile = _snapshot.value.activeProfile; remoteOffered = _snapshot.value.peerSupportsVideo
@@ -187,11 +198,11 @@ class LxstVideoSessionController(
         val link: RnsLink?; val needOffer: Boolean; val codec: VideoCodec?
         synchronized(lock) {
             localRotationDeg = rotationDeg
-            val blocked = _snapshot.value.videoBlockedReason.isNotEmpty()
-            val effective = enabled && !blocked && !_snapshot.value.isAudioFallbackActive
+            desiredLocalVideoEnabled = enabled && !isHardBlocked(_snapshot.value.videoBlockedReason)
+            val effective = desiredLocalVideoEnabled && !_snapshot.value.isAudioFallbackActive
             _snapshot.update { it.copy(localVideoEnabled = effective, hasHadVideoInSession = it.hasHadVideoInSession || effective) }
             link = activeLink; codec = _snapshot.value.negotiatedCodec
-            needOffer = effective && link != null && codec == null && !offerSentForLink
+            needOffer = desiredLocalVideoEnabled && link != null && codec == null && !offerSentForLink
             if (needOffer) offerSentForLink = true
         }
         if (enabled) onSessionMarkedVideo?.invoke()
@@ -204,20 +215,27 @@ class LxstVideoSessionController(
     }
 
     fun updateActiveProfile(profile: VideoCallProfile, blockedReason: String = "", audioFallback: Boolean = false) {
-        val link: RnsLink?; val changed: Boolean
+        val link: RnsLink?; val changed: Boolean; val restoredLocal: Boolean
         synchronized(lock) {
             val prev = _snapshot.value
-            val forcedOff = blockedReason.isNotEmpty() || audioFallback
-            val nextLocal = if (forcedOff) false else prev.localVideoEnabled
-            changed = prev.activeProfile != profile || prev.videoBlockedReason != blockedReason ||
+            val hardBlocked = isHardBlocked(blockedReason)
+            val effectiveBlocked = if (hardBlocked) blockedReason else ""
+            val nextLocal = when {
+                hardBlocked || audioFallback -> false
+                prev.isAudioFallbackActive && !audioFallback -> desiredLocalVideoEnabled
+                else -> prev.localVideoEnabled
+            }
+            restoredLocal = !prev.localVideoEnabled && nextLocal
+            changed = prev.activeProfile != profile || prev.videoBlockedReason != effectiveBlocked ||
                 prev.isAudioFallbackActive != audioFallback || prev.localVideoEnabled != nextLocal
-            _snapshot.value = prev.copy(activeProfile = profile, videoBlockedReason = blockedReason, isAudioFallbackActive = audioFallback, localVideoEnabled = nextLocal)
+            _snapshot.value = prev.copy(activeProfile = profile, videoBlockedReason = effectiveBlocked, isAudioFallbackActive = audioFallback, localVideoEnabled = nextLocal)
             link = activeLink
         }
-        if (changed && link != null && isCallActive && _snapshot.value.negotiatedCodec != null) {
-            scope.launch { sendState(link) }
-        }
+        if (restoredLocal) onLocalKeyframeRequested?.invoke()
+        if (changed && link != null && isCallActive && _snapshot.value.negotiatedCodec != null) scope.launch { sendState(link) }
     }
+
+    private fun isHardBlocked(reason: String): Boolean = reason.isNotEmpty() && reason != "audio_fallback"
 
     fun updateLocalVideoGeometry(width: Int, height: Int, rotationDeg: Int) {
         val normRot = ((rotationDeg % 360) + 360) % 360
@@ -236,22 +254,15 @@ class LxstVideoSessionController(
 
     fun updateRemoteVideoSize(width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
-        _snapshot.update { cur ->
-            if (cur.remoteVideoWidth == width && cur.remoteVideoHeight == height) cur
-            else cur.copy(remoteVideoWidth = width, remoteVideoHeight = height)
-        }
+        _snapshot.update { cur -> if (cur.remoteVideoWidth == width && cur.remoteVideoHeight == height) cur else cur.copy(remoteVideoWidth = width, remoteVideoHeight = height) }
     }
 
-    fun liveLinkRttMs(): Long? =
-        activeLink?.rttSeconds?.takeIf { it > 0.0 }?.let { (it * 1000.0).toLong().coerceIn(1L, 60_000L) }
+    fun liveLinkRttMs(): Long? = activeLink?.rttSeconds?.takeIf { it > 0.0 }?.let { (it * 1000.0).toLong().coerceIn(1L, 60_000L) }
 
     fun sendEncodedVideoFrame(frame: EncodedVideoFrame): Boolean {
         val snap = _snapshot.value
-        if (!isCallActive || !snap.localVideoEnabled || snap.isAudioFallbackActive) return false
-        val negotiated = snap.negotiatedCodec ?: return false
-        if (frame.codec != negotiated) return false
-        val transport = mediaTransport ?: return false
-        return transport.sendFrame(frame)
+        if (!isCallActive || !snap.localVideoEnabled || snap.isAudioFallbackActive || snap.negotiatedCodec != frame.codec) return false
+        return mediaTransport?.sendFrame(frame) ?: false
     }
 
     fun requestRemoteKeyframe() {
@@ -262,22 +273,15 @@ class LxstVideoSessionController(
     }
 
     suspend fun handleChannelMessage(link: RnsLink, msg: RnsLink.ChannelMessage) {
-        val currentActive = activeLink
-        if (currentActive !== link) {
-            if (currentActive == null && msg.msgType == VideoProtocolConstants.MSG_VIDEO_CONTROL) {
+        if (activeLink !== link) {
+            if (activeLink == null && msg.msgType == VideoProtocolConstants.MSG_VIDEO_CONTROL) {
                 VideoControlCodec.decodeControl(msg.payload)?.let { pendingEarlyControl = link to it }
             }
             return
         }
         when (msg.msgType) {
-            VideoProtocolConstants.MSG_VIDEO_CONTROL -> {
-                val ctrl = VideoControlCodec.decodeControl(msg.payload) ?: return
-                handleControlMessage(link, ctrl)
-            }
-            VideoProtocolConstants.MSG_VIDEO_RTP,
-            VideoProtocolConstants.MSG_VIDEO_FEEDBACK -> {
-                mediaTransport?.onInboundChannelMessage(msg)
-            }
+            VideoProtocolConstants.MSG_VIDEO_CONTROL -> VideoControlCodec.decodeControl(msg.payload)?.let { handleControlMessage(link, it) }
+            VideoProtocolConstants.MSG_VIDEO_RTP, VideoProtocolConstants.MSG_VIDEO_FEEDBACK -> mediaTransport?.onInboundChannelMessage(msg)
         }
     }
 
@@ -311,7 +315,9 @@ class LxstVideoSessionController(
             }
             is VideoControlMessage.State -> {
                 synchronized(lock) {
-                    _snapshot.update { it.copy(remoteVideoEnabled = msg.sendingVideo && !msg.cameraMuted, remoteRotationDeg = msg.rotationDeg, hasHadVideoInSession = it.hasHadVideoInSession || msg.sendingVideo) }
+                    val activeRemote = msg.sendingVideo && !msg.cameraMuted
+                    if (!activeRemote) lastRemoteExplicitOffMs = System.currentTimeMillis()
+                    _snapshot.update { it.copy(remoteVideoEnabled = activeRemote, remoteRotationDeg = msg.rotationDeg, hasHadVideoInSession = it.hasHadVideoInSession || msg.sendingVideo) }
                 }
                 if (msg.sendingVideo) onSessionMarkedVideo?.invoke()
             }
@@ -324,20 +330,43 @@ class LxstVideoSessionController(
         if (mediaTransport != null) return
         val maxPay = minOf(remoteMaxPayloadBytes, RnsLinkRtpVideoTransport.computeMaxRtpPacketBytes(link))
         val t = transportFactory().apply {
-            onFrameReceived = { frame -> onRemoteVideoFrame?.invoke(frame) }
+            onFrameReceived = { frame ->
+                if (isCallActive && !_snapshot.value.remoteVideoEnabled &&
+                    System.currentTimeMillis() - lastRemoteExplicitOffMs >= REMOTE_OFF_GUARD_MS
+                ) {
+                    _snapshot.update { it.copy(remoteVideoEnabled = true, hasHadVideoInSession = true) }
+                    onSessionMarkedVideo?.invoke()
+                }
+                onRemoteVideoFrame?.invoke(frame)
+            }
             onFeedbackReceived = { report ->
                 _snapshot.update { it.copy(lossPermille = report.lossPermille) }
-                if (report.requestKeyFrame) onLocalKeyframeRequested?.invoke()
+                if (report.requestKeyFrame) {
+                    onLocalKeyframeRequested?.invoke()
+                    if (isCallActive && _snapshot.value.localVideoEnabled) scope.launch { sendState(link) }
+                }
                 onFeedbackReceived?.invoke(report)
             }
             onTxCongestionChanged = { congested, avgMs -> onTxCongestionChanged?.invoke(congested, avgMs) }
             if (this is RnsLinkRtpVideoTransport) {
                 onLocalKeyframeNeeded = { onLocalKeyframeRequested?.invoke() }
+                onLog = { msg -> this@LxstVideoSessionController.onLog?.invoke(msg) }
             }
             start(link, codec, maxPay, sched)
         }
         mediaTransport = t
+        stateHeartbeatJob?.cancel()
+        stateHeartbeatJob = scope.launch {
+            while (activeLink === link && mediaTransport === t) {
+                delay(STATE_HEARTBEAT_MS)
+                if (isCallActive && _snapshot.value.negotiatedCodec != null && _snapshot.value.localVideoEnabled) {
+                    sendState(link)
+                }
+            }
+        }
     }
+
+    fun consumeTxDropPressure(): Boolean = (mediaTransport as? RnsLinkRtpVideoTransport)?.consumeTxDropPressure() ?: false
 
     private suspend fun sendOffer(link: RnsLink, initialVideoRequested: Boolean) {
         val maxPay = RnsLinkRtpVideoTransport.computeMaxRtpPacketBytes(link)
@@ -349,19 +378,19 @@ class LxstVideoSessionController(
         sendControl(link, VideoControlMessage.State(snap.localVideoEnabled && isCallActive, !snap.localVideoEnabled, localRotationDeg, snap.activeProfile.id))
     }
 
-    private suspend fun sendControl(link: RnsLink, msg: VideoControlMessage): Boolean {
-        if (link.state != RnsLink.State.ACTIVE) return false
-        return link.sendChannelMessage(VideoProtocolConstants.MSG_VIDEO_CONTROL, VideoControlCodec.encodeControl(msg))
-    }
+    private suspend fun sendControl(link: RnsLink, msg: VideoControlMessage): Boolean =
+        if (link.state == RnsLink.State.ACTIVE) link.sendChannelMessage(VideoProtocolConstants.MSG_VIDEO_CONTROL, VideoControlCodec.encodeControl(msg)) else false
 
     private fun teardownMediaLocked() {
-        mediaTransport?.stop()
-        mediaTransport = null
-        txScheduler?.stop()
-        txScheduler = null
+        stateHeartbeatJob?.cancel(); stateHeartbeatJob = null
+        mediaTransport?.stop(); mediaTransport = null
+        txScheduler?.stop(); txScheduler = null
     }
 
     companion object {
+        private const val REMOTE_OFF_GUARD_MS = 1_000L
+        private const val STATE_HEARTBEAT_MS = 2_500L
+
         fun selectCommonCodec(local: List<VideoCodec>, remote: List<VideoCodec>): VideoCodec? {
             if (VideoCodec.H264 in local && VideoCodec.H264 in remote) return VideoCodec.H264
             if (VideoCodec.VP8 in local && VideoCodec.VP8 in remote) return VideoCodec.VP8

@@ -37,14 +37,52 @@ def esc(val: object) -> str:
 
 
 SHOWCASE_SIZES = "(max-width: 768px) calc(100vw - 54px), min(994px, calc(100vw - 64px))"
+MOBILE_SHOWCASE_SIZES = "(max-width: 768px) 280px, 310px"
 
 
-def build_responsive_srcset(src: str) -> str:
+def build_responsive_srcset(src: str, mobile: bool = False) -> str:
     if not src.endswith(".webp"):
         return ""
     stem = src[:-5]
+    if mobile:
+        return f"{stem}-360.webp 360w, {src} 540w"
     candidates = [f"{stem}-640.webp 640w", f"{stem}-960.webp 960w", f"{src} 1280w"]
     return ", ".join(candidates)
+
+
+def render_os_icon(os_key: str) -> str:
+    icons = {
+        "android": (
+            '<svg class="dl-os-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="M5 10v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path>'
+            '<path d="M7 10a5 5 0 0 1 10 0Z"></path>'
+            '<path d="M8.5 5.5 7 3M15.5 5.5 17 3"></path>'
+            '<circle cx="10" cy="8" r="0.6" fill="currentColor"></circle>'
+            '<circle cx="14" cy="8" r="0.6" fill="currentColor"></circle></svg>'
+        ),
+        "linux": (
+            '<svg class="dl-os-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<rect x="3" y="4" width="18" height="16" rx="3"></rect>'
+            '<path d="m7 9 3 3-3 3M12 15h5"></path></svg>'
+        ),
+        "macos": (
+            '<svg class="dl-os-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<rect x="3" y="4" width="18" height="12" rx="2.5"></rect>'
+            '<path d="M2 20h20M9 16l-.5 4M15 16l.5 4"></path></svg>'
+        ),
+        "windows": (
+            '<svg class="dl-os-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" '
+            'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<rect x="3" y="3" width="8" height="8" rx="1"></rect>'
+            '<rect x="13" y="3" width="8" height="8" rx="1"></rect>'
+            '<rect x="3" y="13" width="8" height="8" rx="1"></rect>'
+            '<rect x="13" y="13" width="8" height="8" rx="1"></rect></svg>'
+        ),
+    }
+    return icons.get(os_key, "")
 
 
 def minify_css(raw: str) -> str:
@@ -125,6 +163,13 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
         for i, t in enumerate(h["screen_tabs"])
     )
     first_screen = h["screen_tabs"][0]
+    mobile_tabs_html = "".join(
+        f'<button class="tab-btn" type="button" role="tab" aria-selected="{"true" if i == 0 else "false"}" '
+        f'data-screen-src="{esc(t["src"])}" data-screen-srcset="{esc(build_responsive_srcset(t["src"], mobile=True))}" '
+        f'data-screen-alt="{esc(t["alt"])}">{esc(t["label"])}</button>'
+        for i, t in enumerate(h["mobile_screen_tabs"])
+    )
+    first_mobile_screen = h["mobile_screen_tabs"][0]
     trust_html = "".join(
         f'<div class="trust-card"><h2>{esc(t["title"])}</h2><p>{esc(t["body"])}</p></div>'
         for t in h["trust_items"]
@@ -171,16 +216,38 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
         f"</a>"
     )
 
-    dl_cards_html = "".join(
-        f'<article class="dl-card" data-os-card="{esc(c["os"])}">'
-        f'<div class="dl-head"><h3>{esc(c["name"])}</h3><span class="dl-os-tag">{esc(h["dl_detected"])}</span></div>'
-        f'<p class="dl-meta">{esc(sub_version(c["desc"], version))}</p>'
-        f'<div class="dl-actions">'
-        f'<a class="btn btn-primary btn-sm" data-dl-primary href="{esc(sub_version(c["primary_url"], version))}" target="_blank" rel="noopener">{esc(c["primary_label"])}</a>'
-        f'<a class="dl-sublink" href="{esc(sub_version(c["secondary_url"], version))}" target="_blank" rel="noopener">{esc(c["secondary_label"])} &rarr;</a>'
-        f"</div></article>"
-        for c in h["dl_cards"]
-    )
+    dl_cards_parts = []
+    for c in h["dl_cards"]:
+        tone = c.get("status_tone", "tested")
+        if tone not in ("tested", "experimental"):
+            tone = "tested"
+        specs_html = "".join(f'<span class="dl-spec-pill">{esc(sp)}</span>' for sp in c["specs"])
+        sec_url = sub_version(c["secondary_url"], version)
+        if c.get("secondary_is_anchor"):
+            sec_link = (
+                f'<a class="dl-sublink" href="{esc(sec_url)}" data-open-install-notes>'
+                f'{esc(c["secondary_label"])} &darr;</a>'
+            )
+        else:
+            sec_link = (
+                f'<a class="dl-sublink" href="{esc(sec_url)}" target="_blank" rel="noopener">'
+                f'{esc(c["secondary_label"])} &rarr;</a>'
+            )
+        dl_cards_parts.append(
+            f'<article class="dl-card" data-os-card="{esc(c["os"])}">'
+            f'<div class="dl-recommended-bar">{esc(h["dl_detected"])}</div>'
+            f'<div class="dl-head">'
+            f'<div class="dl-title-group">{render_os_icon(c["os"])}<h3>{esc(c["name"])}</h3></div>'
+            f'<span class="dl-status dl-status--{tone}">{esc(c["status_label"])}</span>'
+            f'</div>'
+            f'<div class="dl-specs">{specs_html}</div>'
+            f'<p class="dl-meta">{esc(sub_version(c["desc"], version))}</p>'
+            f'<div class="dl-actions">'
+            f'<a class="btn btn-primary btn-sm" data-dl-primary href="{esc(sub_version(c["primary_url"], version))}" target="_blank" rel="noopener">{esc(c["primary_label"])}</a>'
+            f'{sec_link}'
+            f'</div></article>'
+        )
+    dl_cards_html = "".join(dl_cards_parts)
 
     return f"""
     <section class="hero">
@@ -207,15 +274,49 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
           <a class="btn btn-secondary btn-lg" href="{esc(site["how_it_works_href"])}">{esc(h["cta_secondary"])} &rarr;</a>
         </div>
         <div class="hero-metrics">{metrics_html}</div>
+        <div class="showcase-mode-bar">
+          <div class="device-switch" role="group" aria-label="{esc(h["showcase_device_label"])}">
+            <button class="device-switch-btn" type="button" data-device-switch="desktop" aria-pressed="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                <path d="M8 21h8M12 17v4"></path>
+              </svg>
+              <span>{esc(h["showcase_desktop_label"])}</span>
+            </button>
+            <button class="device-switch-btn" type="button" data-device-switch="mobile" aria-pressed="false">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="2.5"></rect>
+                <line x1="12" y1="18" x2="12.01" y2="18"></line>
+              </svg>
+              <span>{esc(h["showcase_mobile_label"])}</span>
+            </button>
+          </div>
+        </div>
         <div class="showcase-shell">
-          <div class="showcase-frame">
-            <div class="showcase-toolbar">
-              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-              <div class="showcase-tabs" role="tablist" aria-label="App previews">{screen_tabs_html}</div>
-              <span class="mono" style="font-size:0.75rem;color:var(--muted);">v{esc(version)}</span>
+          <div class="showcase-panel showcase-panel--desktop">
+            <div class="showcase-frame">
+              <div class="showcase-toolbar">
+                <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="showcase-tabs" role="tablist" aria-label="{esc(h["showcase_desktop_label"])}">{screen_tabs_html}</div>
+                <span class="mono" style="font-size:0.75rem;color:var(--muted);">v{esc(version)}</span>
+              </div>
+              <div class="showcase-viewport">
+                <img class="showcase-img" src="{esc(first_screen["src"])}" srcset="{esc(build_responsive_srcset(first_screen["src"]))}" sizes="{esc(SHOWCASE_SIZES)}" alt="{esc(first_screen["alt"])}" width="1280" height="800" fetchpriority="high">
+              </div>
             </div>
-            <div class="showcase-viewport">
-              <img id="showcase-img" src="{esc(first_screen["src"])}" srcset="{esc(build_responsive_srcset(first_screen["src"]))}" sizes="{esc(SHOWCASE_SIZES)}" alt="{esc(first_screen["alt"])}" width="1280" height="800" fetchpriority="high">
+          </div>
+          <div class="showcase-panel showcase-panel--mobile">
+            <div class="showcase-frame showcase-frame--mobile">
+              <div class="showcase-toolbar">
+                <div class="showcase-tabs" role="tablist" aria-label="{esc(h["showcase_mobile_label"])}">{mobile_tabs_html}</div>
+                <span class="mono" style="font-size:0.75rem;color:var(--muted);">v{esc(version)}</span>
+              </div>
+              <div class="showcase-viewport showcase-viewport--mobile">
+                <div class="phone-bezel">
+                  <div class="phone-notch" aria-hidden="true"></div>
+                  <img class="showcase-img" src="{esc(first_mobile_screen["src"])}" srcset="{esc(build_responsive_srcset(first_mobile_screen["src"], mobile=True))}" sizes="{esc(MOBILE_SHOWCASE_SIZES)}" alt="{esc(first_mobile_screen["alt"])}" width="540" height="1200" decoding="async">
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -271,8 +372,26 @@ def render_home_content(site: dict, cmp_data: dict, version: str) -> str:
             <strong style="display:block;font-size:0.9rem;margin-bottom:4px;">{esc(h["verify_label"])}</strong>
             <code class="verify-cmd">sha256sum -c SHA256SUMS.txt</code>
           </div>
-          <button class="btn btn-secondary btn-sm" type="button" data-copy-text="sha256sum -c SHA256SUMS.txt" data-copied-label="{esc(h["verify_copied"])}">{esc(h["verify_copy"])}</button>
+          <div class="verify-actions">
+            <a class="dl-sublink" href="{esc(sub_version(h["verify_all_checksums_url"], version))}" target="_blank" rel="noopener">{esc(h["verify_all_checksums_label"])}</a>
+            <a class="dl-sublink" href="{esc(sub_version(h["verify_all_releases_url"], version))}" target="_blank" rel="noopener">{esc(h["verify_all_releases_label"])}</a>
+            <button class="btn btn-secondary btn-sm" type="button" data-copy-text="sha256sum -c SHA256SUMS.txt" data-copied-label="{esc(h["verify_copied"])}">{esc(h["verify_copy"])}</button>
+          </div>
         </div>
+        <details id="install-notes" class="install-notes-box">
+          <summary>
+            <span>{esc(h["install_notes_summary"])}</span>
+            <svg class="faq-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </summary>
+          <div class="install-notes-body">
+            <p>{h["install_notes_macos"]}</p>
+            <div class="install-cmd-row">
+              <code class="verify-cmd">xattr -cr /Applications/Relais.app</code>
+              <button class="btn btn-secondary btn-sm" type="button" data-copy-text="xattr -cr /Applications/Relais.app" data-copied-label="{esc(h["verify_copied"])}">{esc(h["verify_copy"])}</button>
+            </div>
+            <p style="margin-top:12px;">{h["install_notes_windows"]}</p>
+          </div>
+        </details>
       </div>
     </section>
 
@@ -1034,9 +1153,12 @@ def build() -> str:
             h["faq_items"],
         )
         preload = (
-            '  <link rel="preload" as="image" href="/assets/img/desktop-chat.webp" '
+            '  <link rel="preload" as="image" media="(min-width: 769px)" href="/assets/img/desktop-chat.webp" '
             f'imagesrcset="{esc(build_responsive_srcset("/assets/img/desktop-chat.webp"))}" '
-            f'imagesizes="{esc(SHOWCASE_SIZES)}" fetchpriority="high">'
+            f'imagesizes="{esc(SHOWCASE_SIZES)}" fetchpriority="high">\n'
+            '  <link rel="preload" as="image" media="(max-width: 768px)" href="/assets/img/mobile-chats.webp" '
+            f'imagesrcset="{esc(build_responsive_srcset("/assets/img/mobile-chats.webp", mobile=True))}" '
+            f'imagesizes="{esc(MOBILE_SHOWCASE_SIZES)}" fetchpriority="high">'
         )
         render_page(
             layout,
@@ -1180,7 +1302,7 @@ def build() -> str:
     )
 
     manifest = {
-        "name": "Relais: Private Messaging & Calls",
+        "name": "Relais: Encrypted Chat, Voice & Video",
         "short_name": "Relais",
         "start_url": "/",
         "display": "standalone",

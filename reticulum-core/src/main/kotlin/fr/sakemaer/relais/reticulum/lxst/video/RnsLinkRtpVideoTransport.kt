@@ -19,6 +19,7 @@ class RnsLinkRtpVideoTransport(
     override var onFeedbackReceived: ((VideoFeedbackReport) -> Unit)? = null
     override var onTxCongestionChanged: ((congested: Boolean, avgSendMs: Long) -> Unit)? = null
     var onLocalKeyframeNeeded: (() -> Unit)? = null
+    var onLog: ((String) -> Unit)? = null
 
     private val running = AtomicBoolean(false)
     private val seqCounter = AtomicInteger(Random.nextInt(0, 65_536))
@@ -33,14 +34,18 @@ class RnsLinkRtpVideoTransport(
     private val h264Depacketizer = H264RtpPacketizer.Depacketizer()
 
     private val rxLock = Any()
+    private val txLock = Any()
     private var lastRxSeq = -1
     private var windowReceived = 0
     private var windowLost = 0
     private var windowStartMs = 0L
     private var lastPliSentMs = Long.MIN_VALUE / 2
     private var lastFeedbackSentMs = 0L
-    private var awaitingTxKeyframeAfterDrop = false
+    @Volatile private var awaitingTxKeyframeAfterDrop = false
+    private var awaitingTxKeyframeSinceMs = 0L
     private var lastTxDropKfMs = Long.MIN_VALUE / 2
+    private var txDropCountSincePoll = 0
+    private var txOversizedKeyframeSincePoll = false
 
     @Volatile var lastAudioTsMs: Long = 0L
 
@@ -66,8 +71,13 @@ class RnsLinkRtpVideoTransport(
             windowStartMs = clockMs()
             lastPliSentMs = Long.MIN_VALUE / 2
             lastFeedbackSentMs = 0L
+        }
+        synchronized(txLock) {
             awaitingTxKeyframeAfterDrop = false
+            awaitingTxKeyframeSinceMs = 0L
             lastTxDropKfMs = Long.MIN_VALUE / 2
+            txDropCountSincePoll = 0
+            txOversizedKeyframeSincePoll = false
         }
         running.set(true)
     }
@@ -77,7 +87,15 @@ class RnsLinkRtpVideoTransport(
         val sched = scheduler ?: return false
         val link = activeLink ?: return false
         if (link.state != RnsLink.State.ACTIVE || frame.data.isEmpty()) return false
-        if (!frame.isKeyFrame && awaitingTxKeyframeAfterDrop) return false
+        if (!frame.isKeyFrame && awaitingTxKeyframeAfterDrop) {
+            val stalledWaitingKf = synchronized(txLock) {
+                val stalled = awaitingTxKeyframeAfterDrop && clockMs() - awaitingTxKeyframeSinceMs >= KEYFRAME_RECOVERY_TIMEOUT_MS
+                if (stalled) txDropCountSincePoll += 1
+                stalled
+            }
+            if (stalledWaitingKf) requestLocalKeyframeDebounced()
+            return false
+        }
 
         val payloadLimit = (maxRtpPayloadBytes - RtpPacketCodec.HEADER_BYTES).coerceAtLeast(120)
         val fragments = when (frame.codec) {
@@ -89,7 +107,7 @@ class RnsLinkRtpVideoTransport(
         if (fragments.isEmpty()) return false
 
         if (!frame.isKeyFrame && !sched.canAcceptVideoPFrame(fragments.size)) {
-            onTxFrameDropped()
+            onTxFrameDropped(oversizedKeyframe = false, packetCount = fragments.size)
             return false
         }
 
@@ -109,11 +127,21 @@ class RnsLinkRtpVideoTransport(
         }
         val accepted = sched.enqueueVideoFrame(rtpPackets, isKeyFrame = frame.isKeyFrame)
         if (accepted && frame.isKeyFrame) {
-            awaitingTxKeyframeAfterDrop = false
-        } else if (!accepted && !frame.isKeyFrame) {
-            onTxFrameDropped()
+            synchronized(txLock) {
+                awaitingTxKeyframeAfterDrop = false
+                awaitingTxKeyframeSinceMs = 0L
+            }
+        } else if (!accepted) {
+            onTxFrameDropped(oversizedKeyframe = frame.isKeyFrame, packetCount = rtpPackets.size)
         }
         return accepted
+    }
+
+    fun consumeTxDropPressure(): Boolean = synchronized(txLock) {
+        val pressured = txOversizedKeyframeSincePoll || txDropCountSincePoll >= 2
+        txDropCountSincePoll = 0
+        txOversizedKeyframeSincePoll = false
+        pressured
     }
 
     override fun sendFeedback(feedback: VideoFeedbackReport): Boolean {
@@ -132,12 +160,23 @@ class RnsLinkRtpVideoTransport(
         )
     }
 
-    private fun onTxFrameDropped() {
-        awaitingTxKeyframeAfterDrop = true
+    private fun onTxFrameDropped(oversizedKeyframe: Boolean, packetCount: Int) {
+        synchronized(txLock) {
+            if (!awaitingTxKeyframeAfterDrop) awaitingTxKeyframeSinceMs = clockMs()
+            awaitingTxKeyframeAfterDrop = true
+            txDropCountSincePoll += 1
+            if (oversizedKeyframe) txOversizedKeyframeSincePoll = true
+        }
+        onLog?.invoke("TX dropped ${if (oversizedKeyframe) "keyframe" else "P-frame"} ($packetCount RTP pkts)")
+        requestLocalKeyframeDebounced()
+    }
+
+    private fun requestLocalKeyframeDebounced() {
         val now = clockMs()
-        val shouldRequestKf = synchronized(rxLock) {
+        val shouldRequestKf = synchronized(txLock) {
             if (now - lastTxDropKfMs >= VideoProtocolConstants.PLI_DEBOUNCE_MS) {
                 lastTxDropKfMs = now
+                if (awaitingTxKeyframeAfterDrop) awaitingTxKeyframeSinceMs = now
                 true
             } else false
         }
@@ -232,9 +271,17 @@ class RnsLinkRtpVideoTransport(
             vp8Depacketizer.reset()
             h264Depacketizer.reset()
         }
+        synchronized(txLock) {
+            awaitingTxKeyframeAfterDrop = false
+            awaitingTxKeyframeSinceMs = 0L
+            txDropCountSincePoll = 0
+            txOversizedKeyframeSincePoll = false
+        }
     }
 
     companion object {
+        private const val KEYFRAME_RECOVERY_TIMEOUT_MS = 1_500L
+
         fun computeMaxRtpPacketBytes(link: RnsLink): Int =
             (link.mdu - 6).coerceIn(320, 14_000)
     }

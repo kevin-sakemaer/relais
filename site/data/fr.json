@@ -5,7 +5,7 @@
   "og_locale": "fr_FR",
   "og_locale_alt": "en_US",
   "og_image": "https://relais.sakemaer.fr/assets/img/og-card-fr.png",
-  "og_image_alt": "Interface Relais de messagerie privée et appels vocaux sur ordinateur et mobile",
+  "og_image_alt": "Interface Relais de messagerie privée, appels vocaux et visio sur ordinateur et mobile",
   "home_href": "/fr/",
   "how_it_works_href": "/fr/fonctionnement/",
   "compare_href": "/fr/comparer/",
@@ -27,7 +27,7 @@
   "footer_col_compare": "Comparer Relais",
   "footer_home": "Accueil",
   "footer_compare_all": "Vue d'ensemble & Tableau",
-  "footer_tagline": "Messagerie privée et appels vocaux libres sur Android, Linux, macOS et Windows.",
+  "footer_tagline": "Messagerie privée, appels vocaux et visio libres sur Android, Linux, macOS et Windows.",
   "footer_attribution": "Sous licence Reticulum License (Kevin Segaud). Basé sur le réseau ouvert Reticulum (Mark Qvist) avec Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
   "footer_releases": "Versions",
   "footer_issues": "Signaler un bug",
@@ -49,15 +49,15 @@
   ],
 
   "home": {
-    "title": "Relais : Messagerie Privée & Appels, Avec ou Sans Internet",
-    "description": "Messagerie chiffrée, appels vocaux et carte en direct sans numéro de téléphone ni compte, sur Android, Linux, macOS et Windows.",
+    "title": "Relais : Messages, Appels & Visio, Avec ou Sans Internet",
+    "description": "Messagerie chiffrée, appels audio et vidéo, carte en direct sans numéro ni compte sur Android, Linux, macOS et Windows.",
     "canonical": "https://relais.sakemaer.fr/fr/",
     "alt_canonical": "https://relais.sakemaer.fr/",
     "alt_href": "/",
     "eyebrow": "Développement v{VERSION} · Reticulum License · Android & Linux (macOS/Windows exp.)",
     "h1_prefix": "La messagerie privée qui fonctionne ",
     "h1_accent": "même sans Internet.",
-    "sub": "Envoyez des messages, notes vocales, photos et appels vocaux clairs à vos proches sur Android et Linux (avec builds CI expérimentales macOS et Windows). Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
+    "sub": "Envoyez des messages, notes vocales, photos et appels vocaux ou visio 1-à-1 chiffrés à vos proches sur Android et Linux (avec builds CI expérimentales macOS et Windows). Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
     "cta_default": "Télécharger Relais",
     "cta_android": "Télécharger pour Android (.apk)",
     "cta_linux": "Télécharger pour Linux (.AppImage)",
@@ -70,10 +70,21 @@
       { "strong": "Android & PC", "label": "Linux testé ; macOS/Win exp." },
       { "strong": "Hors-ligne", "label": "Via Wi-Fi, Bluetooth ou radio" }
     ],
+    "showcase_device_label": "Aperçu de l'interface",
+    "showcase_desktop_label": "Ordinateur",
+    "showcase_mobile_label": "Mobile",
     "screen_tabs": [
-      { "src": "/assets/img/desktop-chat.webp", "label": "Discussions & Groupes", "alt": "Espace Relais sur ordinateur avec liste de discussions chiffrées, fil de messages et fiche contact" },
+      { "src": "/assets/img/desktop-chat.webp", "label": "Discussions & Groupes", "alt": "Espace Relais sur ordinateur avec discussions chiffrées, fil de messages avec boutons audio et vidéo, séparateurs de jours et fiche contact" },
+      { "src": "/assets/img/desktop-video.webp", "label": "Appels vidéo", "alt": "Écran d'appel vidéo 1-à-1 chiffré Relais sur ordinateur avec badge VP8 720p, historique d'appels et contrôles" },
       { "src": "/assets/img/desktop-qr.webp", "label": "Ajout par QR Code", "alt": "Écran de code QR Relais pour ajouter un contact sans échanger de numéro de téléphone" },
-      { "src": "/assets/img/desktop-settings.webp", "label": "Réglages simples", "alt": "Paramètres Relais montrant le thème, la sauvegarde chiffrée et les options réseau" }
+      { "src": "/assets/img/desktop-settings.webp", "label": "Réglages simples", "alt": "Paramètres Relais montrant le thème, la qualité média, la sauvegarde chiffrée et les options réseau" }
+    ],
+    "mobile_screen_tabs": [
+      { "src": "/assets/img/mobile-chats.webp", "label": "Discussions & Groupes", "alt": "Relais sur téléphone Android avec liste de discussions chiffrées, groupes et Note à moi-même" },
+      { "src": "/assets/img/mobile-conversation.webp", "label": "Conversation", "alt": "Fil de conversation Relais sur téléphone Android avec icônes audio et vidéo, séparateurs de jours, historique d'appel intégré, réactions et position" },
+      { "src": "/assets/img/mobile-video.webp", "label": "Appel vidéo", "alt": "Appel vidéo 1-à-1 chiffré Relais sur téléphone Android avec badge H.264 720p, aperçu PiP et boutons uniformément espacés" },
+      { "src": "/assets/img/mobile-qr.webp", "label": "Ajout par QR Code", "alt": "Écran de QR code Relais sur téléphone Android pour ajouter un contact sans numéro" },
+      { "src": "/assets/img/mobile-settings.webp", "label": "Réglages", "alt": "Paramètres Relais sur téléphone Android pour le thème, la sauvegarde chiffrée et le réseau" }
     ],
     "trust_items": [
       { "title": "Prêt en quelques secondes", "body": "Choisissez simplement un pseudo. Aucun numéro de téléphone, e-mail ni code SMS demandé." },
@@ -101,9 +112,9 @@
       },
       {
         "span": "span-4",
-        "badge": "Voix claire",
-        "title": "Appels vocaux et mode Talkie-walkie",
-        "body": "Passez des appels chiffrés en direct ou basculez en mode appuyer-pour-parler adapté aux liaisons faibles.",
+        "badge": "Appels & Visio",
+        "title": "Appels vocaux, visio chiffrée et Talkie-walkie",
+        "body": "Passez des appels audio ou visio 1-à-1 chiffrés (adaptatifs jusqu'à 720p avec priorité stricte à l'audio et reprise automatique, bloqués sur LoRa/BLE) ou utilisez le mode appuyer-pour-parler.",
         "visual": "voice"
       },
       {
@@ -144,43 +155,66 @@
       {
         "os": "android",
         "name": "Android",
-        "desc": "APK signé pour smartphones et tablettes Android 8.0+, avec Bluetooth LE mesh et pilote LoRa RNode expérimental (USB/BT).",
+        "status_label": "Testé",
+        "status_tone": "tested",
+        "specs": ["Android 8.0+", "APK signé"],
+        "desc": "APK signé pour smartphones et tablettes avec BLE mesh et pilote LoRa RNode expérimental.",
         "primary_label": "Télécharger l'APK",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-android.apk",
-        "secondary_label": "Toutes les builds Android",
-        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
+        "secondary_label": "Notes de version",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}",
+        "secondary_is_anchor": false
       },
       {
         "os": "linux",
         "name": "Linux",
-        "desc": "AppImage portable (x86_64) et archive .tar.gz avec script d'installation, plus recette Flatpak.",
+        "status_label": "Testé",
+        "status_tone": "tested",
+        "specs": ["x86_64", "AppImage / .tar.gz"],
+        "desc": "AppImage portable et archive .tar.gz avec script d'installation, plus recette Flatpak.",
         "primary_label": "Télécharger AppImage",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-x86_64.AppImage",
-        "secondary_label": "Télécharger l'archive .tar.gz",
-        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/relais-{VERSION}-linux-x86_64.tar.gz"
+        "secondary_label": "Archive .tar.gz",
+        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/relais-{VERSION}-linux-x86_64.tar.gz",
+        "secondary_is_anchor": false
       },
       {
         "os": "macos",
-        "name": "macOS (Expérimental)",
-        "desc": "Image Apple Silicon (.dmg) compilée en CI, non signée et non testée sur Mac. Si macOS Sequoia bloque l'ouverture : cliquez sur OK -> Réglages Système -> Confidentialité et sécurité -> Ouvrir quand même, ou lancez : xattr -cr /Applications/Relais.app.",
+        "name": "macOS",
+        "status_label": "Expérimental",
+        "status_tone": "experimental",
+        "specs": ["Apple Silicon", ".dmg non signé"],
+        "desc": "Build CI .dmg non signée, pas encore testée sur matériel Mac physique.",
         "primary_label": "Télécharger le .dmg",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-macos-arm64.dmg",
-        "secondary_label": "Notes de version macOS",
-        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}"
+        "secondary_label": "Note d'installation",
+        "secondary_url": "#install-notes",
+        "secondary_is_anchor": true
       },
       {
         "os": "windows",
-        "name": "Windows (Expérimental)",
-        "desc": "Installeur Windows x64 (.msi) compilé en CI, non signé et non testé sur Windows. Si Windows SmartScreen avertit : Informations complémentaires -> Exécuter quand même.",
+        "name": "Windows",
+        "status_label": "Expérimental",
+        "status_tone": "experimental",
+        "specs": ["x64", ".msi non signé"],
+        "desc": "Build CI .msi non signée, pas encore testée sur matériel Windows physique.",
         "primary_label": "Télécharger le .msi",
         "primary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/Relais-{VERSION}-windows-x64.msi",
-        "secondary_label": "Empreintes SHA-256",
-        "secondary_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/SHA256SUMS.txt"
+        "secondary_label": "Note d'installation",
+        "secondary_url": "#install-notes",
+        "secondary_is_anchor": true
       }
     ],
     "verify_label": "Vérifier l'intégrité du fichier :",
     "verify_copy": "Copier",
     "verify_copied": "Copié !",
+    "verify_all_checksums_label": "SHA256SUMS.txt",
+    "verify_all_checksums_url": "https://github.com/kevin-sakemaer/relais/releases/download/v{VERSION}/SHA256SUMS.txt",
+    "verify_all_releases_label": "Toutes les versions",
+    "verify_all_releases_url": "https://github.com/kevin-sakemaer/relais/releases/tag/v{VERSION}",
+    "install_notes_summary": "Notes de premier lancement pour macOS et Windows (builds CI non signées)",
+    "install_notes_macos": "<strong>macOS (Sequoia / Gatekeeper) :</strong> La build CI .dmg n'étant ni signée ni notarisée, cliquez sur <em>OK</em>, ouvrez <em>Réglages Système &rarr; Confidentialité et sécurité &rarr; Ouvrir quand même</em>, ou exécutez dans le Terminal après copie dans Applications :",
+    "install_notes_windows": "<strong>Windows (SmartScreen) :</strong> La build CI .msi n'étant pas signée, si Windows Defender SmartScreen affiche un avertissement, cliquez sur <em>Informations complémentaires &rarr; Exécuter quand même</em>.",
     "faq_kicker": "FAQ",
     "faq_title": "Questions fréquentes",
     "faq_items": [
@@ -239,7 +273,7 @@
         "items": [
           "<strong>Paquets asymétriques &amp; LXMF :</strong> Chaque message dérive une clé de 64 octets via un échange <strong>X25519</strong> éphémère et <strong>HKDF-SHA256</strong>, puis chiffre le contenu en jeton Reticulum (IV aléatoire de 16 octets, <strong>AES-256-CBC</strong> PKCS7, authentification <strong>HMAC-SHA256</strong>) et signe avec <strong>Ed25519</strong> (avec ratchets X25519 optionnels si annoncés par le pair).",
           "<strong>Liens directs &amp; appels LXST :</strong> Les liens négocient des clés éphémères X25519 par session authentifiées par Ed25519, assurant une confidentialité persistante par session.",
-          "<strong>Voix Opus :</strong> Concentus Opus propose 4 profils : <strong>MQ (8 kbps)</strong>, <strong>LL (12 kbps)</strong>, <strong>HQ (16 kbps)</strong> et <strong>SHQ (32 kbps stéréo)</strong> en Full-Duplex ou Push-to-Talk."
+          "<strong>Pipeline voix &amp; visio :</strong> Concentus Opus propose 4 profils audio : <strong>MQ (8 kbps)</strong>, <strong>LL (12 kbps)</strong>, <strong>HQ (16 kbps)</strong> et <strong>SHQ (32 kbps stéréo)</strong> en Full-Duplex ou Push-to-Talk. La visio 1-à-1 chiffrée optionnelle transite sur le même lien Reticulum en <strong>H.264</strong> (matériel Android) ou <strong>VP8</strong> (Desktop <code>libvpx</code>) avec priorité stricte à l'audio, adaptation jusqu'à 720p, blocage automatique sur LoRa/BLE et reprise automatique en cas de perte."
         ]
       },
       {
@@ -255,7 +289,7 @@
         "badge": "Couche 4 : Protocoles",
         "title": "Interopérabilité RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2",
         "items": [
-          "<strong>Compatibilité ouverte :</strong> Implémente RNS 1.6.2, LXMF 1.3.2, la signalisation Kotlin indépendante lxst.telephony (interop filaire LXST 0.6.2) et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x5201</code>, fiches contact <code>0x5202</code>, capacités <code>0x5203</code>, position explicite <code>0x5204</code>, retrait de réaction <code>0x5205</code>, écriture <code>0x5206</code>) sont ignorées sans erreur par les autres clients.",
+          "<strong>Compatibilité ouverte :</strong> Implémente RNS 1.6.2, LXMF 1.3.2, la signalisation Kotlin indépendante lxst.telephony (interop filaire LXST 0.6.2) et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x5201</code>, fiches contact <code>0x5202</code>, capacités <code>0x5203</code>, position explicite <code>0x5204</code>, retrait de réaction <code>0x5205</code>, écriture <code>0x5206</code>) et les messages de canal vidéo (<code>0x5210..0x5212</code>) sont ignorés sans erreur par les autres clients.",
           "<strong>Nœuds de propagation :</strong> Stockage différé chiffré pour joindre un contact hors-ligne, avec sélection automatique du nœud le plus proche ou manuel, et bascule automatique après 2 échecs de synchro.",
           "<strong>Isolation IFAC :</strong> Les liens TCP supportent les codes d'accès d'interface (dérivés via SHA-256 et HKDF-SHA256) afin de réserver un relais privé à votre famille ou équipe."
         ]

@@ -2,7 +2,7 @@
   <img src="packaging/icons/relais.svg" alt="Relais Logo" width="76">
   <h1>Relais</h1>
   <p>
-    <strong>Private messaging, voice calls, and location sharing - no phone number, no account, no central server.</strong>
+    <strong>Private messaging, voice &amp; video calls, and location sharing - no phone number, no account, no central server.</strong>
   </p>
   <p>
     <a href="https://relais.sakemaer.fr/">Official Website (EN)</a> ·
@@ -15,7 +15,7 @@
 
 ---
 
-Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice calls across **Android and Linux** (with experimental, untested CI builds for **macOS** and **Windows**) - **with or without Internet access**.
+Relais lets you send end-to-end encrypted messages, photos, voice notes, and real-time voice or 1-to-1 video calls across **Android and Linux** (with experimental, untested CI builds for **macOS** and **Windows**) - **with or without Internet access**.
 
 Behind a clean, familiar everyday interface, Relais runs on the decentralized **Reticulum** network: at home over local Wi-Fi, nearby over Bluetooth, across miles with a small LoRa radio, or globally over public or self-hosted relays.
 
@@ -40,7 +40,7 @@ Behind a clean, familiar everyday interface, Relais runs on the decentralized **
   </tr>
 </table>
 
-👉 **[Browse the full screenshots gallery (9 views: Desktop, Android Tablet & Phone, Light & Dark)](docs/screenshots/README.md)** · **[Read the illustrated User Guide on GitHub Wiki](https://github.com/kevin-sakemaer/relais/wiki)**
+👉 **[Browse the full screenshots gallery (11 views: Desktop, Android Tablet & Phone, Light & Dark)](docs/screenshots/README.md)** · **[Read the illustrated User Guide on GitHub Wiki](https://github.com/kevin-sakemaer/relais/wiki)**
 
 ---
 
@@ -48,7 +48,7 @@ Behind a clean, familiar everyday interface, Relais runs on the decentralized **
 
 - **Chat privately or in groups**: text messages, quoted replies, emoji reactions, read receipts, live typing indicators, photos, videos, files, and voice notes, plus a local encrypted **Note to Self** space that never leaves your device.
 - **Stay connected with or without Internet**: automatically routes across **local Wi-Fi**, nearby **Bluetooth**, **Internet** community or private relays, and experimental **LoRa radio** (USB-OTG or Bluetooth SPP, untested on physical LoRa hardware).
-- **Make encrypted voice calls**: standard live calls or **Walkie-Talkie (Push-to-Talk)** mode designed for radio and low-bandwidth links.
+- **Make encrypted voice and video calls**: standard live audio calls, optional **1-to-1 encrypted video calls** (Android H.264 / Desktop VP8 via `libvpx`, adaptive up to 720p with strict audio priority, automatic LoRa/BLE guard, and self-healing recovery), or **Walkie-Talkie (Push-to-Talk)** mode designed for radio and low-bandwidth links.
 - **Share your location on a map**: send a one-time map pin or enable temporary/continuous live sharing with battery telemetry on the built-in map.
 - **Closed privacy by default**: no sign-up, no phone number, no central directory; unknown senders and callers are blocked unless you choose otherwise.
 - **Take your identity anywhere**: add contacts by **QR Code** and export a passphrase-protected encrypted backup (`.relaisbackup`) to restore on any phone or computer.
@@ -100,4 +100,4 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 Relais is licensed under the **[Reticulum License](LICENSE)** (`Copyright (c) 2026 Kevin Segaud`), incorporating protocol attributions and third-party dependency notices in **[NOTICE](NOTICE)**:
 - **Reticulum Network Stack (`RNS 1.6.2`) & LXMF (`1.3.2`)**: **Mark Qvist** (`unsigned.io`, `Copyright (c) 2016-2026 Mark Qvist`, Reticulum License).
 - **LXST (`0.6.2`) telephony wire interoperability**: Minimal Kotlin signaling and RFC 6716 Opus framing for `lxst.telephony` call interoperability (`:reticulum-core`). Mark Qvist's official Python LXST framework is separately licensed under `CC BY-NC-ND 4.0` and is **not** bundled in Relais.
-- **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Open-source licenses**.
+- **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **libvpx (BSD-3-Clause)**, **openpnp-capture-java (MIT)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Open-source licenses**.

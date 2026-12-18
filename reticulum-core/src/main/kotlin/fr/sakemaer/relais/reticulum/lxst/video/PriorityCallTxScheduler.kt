@@ -94,7 +94,7 @@ class PriorityCallTxScheduler(
         if (stopped.get() || link.state != RnsLink.State.ACTIVE || packetCount <= 0) return false
         return synchronized(queueLock) {
             videoFrameQueue.size < MAX_QUEUED_VIDEO_FRAMES &&
-                queuedVideoPackets + packetCount <= MAX_QUEUED_VIDEO_PACKETS
+                pFrameBacklogPacketsLocked() + packetCount <= MAX_QUEUED_VIDEO_PACKETS
         }
     }
 
@@ -114,7 +114,7 @@ class PriorityCallTxScheduler(
                 true
             } else {
                 if (videoFrameQueue.size >= MAX_QUEUED_VIDEO_FRAMES ||
-                    queuedVideoPackets + packets.size > MAX_QUEUED_VIDEO_PACKETS
+                    pFrameBacklogPacketsLocked() + packets.size > MAX_QUEUED_VIDEO_PACKETS
                 ) {
                     return@synchronized false
                 }
@@ -125,6 +125,14 @@ class PriorityCallTxScheduler(
         }
         if (accepted) wakeSignal.trySend(Unit)
         return accepted
+    }
+
+    private fun pFrameBacklogPacketsLocked(): Int {
+        var queued = activeVideoFrame?.takeIf { !it.isKeyFrame }?.packets?.size ?: 0
+        for (f in videoFrameQueue) {
+            if (!f.isKeyFrame) queued += f.packets.size
+        }
+        return queued
     }
 
     fun enqueueVideoChannel(msgType: Int, payload: ByteArray): Boolean =
@@ -193,8 +201,8 @@ class PriorityCallTxScheduler(
         private const val AUDIO_CAP = 16
         private const val FEEDBACK_CAP = 16
         private const val MAX_QUEUED_VIDEO_FRAMES = 4
-        private const val MAX_QUEUED_VIDEO_PACKETS = 192
-        private const val MAX_KEYFRAME_PACKETS = 320
+        private const val MAX_QUEUED_VIDEO_PACKETS = 256
+        private const val MAX_KEYFRAME_PACKETS = 1_024
         private const val WINDOW_MS = 1_000L
         private const val CONGESTION_THRESHOLD_MS = 180L
     }

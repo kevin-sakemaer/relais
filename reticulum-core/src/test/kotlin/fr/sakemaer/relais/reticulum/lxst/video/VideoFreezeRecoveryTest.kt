@@ -222,4 +222,83 @@ class VideoFreezeRecoveryTest {
         schedA.stop()
         scope.cancel()
     }
+
+    @Test
+    fun oversized400FragmentKeyframeAndFollowingPFrameTransmitWithoutDeadlock() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val (linkA, linkB) = setupActiveLinkPair(scope)
+
+        val rxTransport = RnsLinkRtpVideoTransport()
+        val txTransport = RnsLinkRtpVideoTransport()
+        val rxFrames = CopyOnWriteArrayList<EncodedVideoFrame>()
+        rxTransport.onFrameReceived = { rxFrames += it }
+
+        val schedA = PriorityCallTxScheduler(linkA, parentScope = scope)
+        val schedB = PriorityCallTxScheduler(linkB, parentScope = scope)
+        linkB.onChannelMessage = { msg -> rxTransport.onInboundChannelMessage(msg) }
+        txTransport.start(linkA, VideoCodec.H264, 440, schedA)
+        rxTransport.start(linkB, VideoCodec.H264, 440, schedB)
+
+        val sc = byteArrayOf(0, 0, 0, 1)
+        val sps = byteArrayOf(0x67, 0x42, 0x00, 0x1E, 0x99.toByte())
+        val pps = byteArrayOf(0x68, 0xCE.toByte(), 0x3C, 0x80.toByte())
+        val massiveIdr = ByteArray(165_000) { i -> if (i == 0) 0x65 else ((i % 97) + 1).toByte() }
+        val bigKey = sc + sps + sc + pps + sc + massiveIdr
+        val fragCount = H264RtpPacketizer.packetize(bigKey, 440 - RtpPacketCodec.HEADER_BYTES).size
+        assertTrue("Expected >360 fragments (> old 320 cap), got $fragCount", fragCount > 360)
+
+        assertTrue(txTransport.sendFrame(EncodedVideoFrame(VideoCodec.H264, bigKey, 3_000L, isKeyFrame = true)))
+        val smallP = sc + ByteArray(600) { i -> if (i == 0) 0x41 else 0x15 }
+        assertTrue("P-frame after in-flight keyframe must not deadlock", txTransport.sendFrame(EncodedVideoFrame(VideoCodec.H264, smallP, 6_000L, isKeyFrame = false)))
+
+        var waited = 0
+        while (waited < 6_000 && rxFrames.size < 2) {
+            delay(40)
+            waited += 40
+        }
+        assertTrue("Massive keyframe + following P-frame must both be decoded", rxFrames.size >= 2)
+        assertTrue(rxFrames.first().isKeyFrame)
+        assertTrue(H264RtpPacketizer.hasParamSets(rxFrames.first().data))
+
+        txTransport.stop()
+        rxTransport.stop()
+        schedA.stop()
+        schedB.stop()
+        scope.cancel()
+    }
+
+    @Test
+    fun txDropPressureAndKeyframeRecoveryTimeoutSelfHeal() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val (linkA, _) = setupActiveLinkPair(scope, sendDelayMs = 80L)
+        var nowMs = 10_000L
+        val txTransport = RnsLinkRtpVideoTransport(clockMs = { nowMs })
+        val keyframeRequests = AtomicInteger(0)
+        txTransport.onLocalKeyframeNeeded = { keyframeRequests.incrementAndGet() }
+
+        val schedA = PriorityCallTxScheduler(linkA, clockMs = { nowMs }, parentScope = scope)
+        txTransport.start(linkA, VideoCodec.H264, 480, schedA)
+
+        val sc = byteArrayOf(0, 0, 0, 1)
+        val pFrame = sc + ByteArray(600) { i -> if (i == 0) 0x41 else 0x10 }
+        repeat(6) { idx ->
+            txTransport.sendFrame(EncodedVideoFrame(VideoCodec.H264, pFrame, (idx + 1) * 3_000L, isKeyFrame = false))
+        }
+        assertEquals(1, keyframeRequests.get())
+        assertFalse("Single drop alone should not trigger sustained TX drop pressure yet", txTransport.consumeTxDropPressure())
+
+        // Waiting > 1.5s without receiving an IDR keyframe re-requests keyframes and, when repeated in a window, flags TX drop pressure for ABR.
+        nowMs += 1_550L
+        assertFalse(txTransport.sendFrame(EncodedVideoFrame(VideoCodec.H264, pFrame, 24_000L, isKeyFrame = false)))
+        assertEquals(2, keyframeRequests.get())
+        nowMs += 1_550L
+        assertFalse(txTransport.sendFrame(EncodedVideoFrame(VideoCodec.H264, pFrame, 27_000L, isKeyFrame = false)))
+        assertEquals(3, keyframeRequests.get())
+        assertTrue(txTransport.consumeTxDropPressure())
+        assertFalse(txTransport.consumeTxDropPressure())
+
+        txTransport.stop()
+        schedA.stop()
+        scope.cancel()
+    }
 }
