@@ -42,6 +42,7 @@ VALID_MODULES = frozenset(
 VALID_OUTCOMES = frozenset(
     {
         "agent_ready",
+        "needs_approval",
         "needs_info",
         "needs_decision",
         "needs_human",
@@ -49,6 +50,7 @@ VALID_OUTCOMES = frozenset(
         "duplicate",
         "question",
         "invalid",
+        "split",
     }
 )
 
@@ -60,6 +62,8 @@ ACTIONABLE_TYPE_LABELS = frozenset(
 
 RESERVED_AGENT_LABELS = frozenset({"agent/in-progress", "agent/blocked"})
 
+TRUSTED_AUTHOR_ASSOCIATIONS = frozenset({"OWNER"})
+
 FORBIDDEN_WITH_AGENT_READY = frozenset(
     {
         "security",
@@ -68,16 +72,39 @@ FORBIDDEN_WITH_AGENT_READY = frozenset(
         "wontfix",
         "question",
         "status/needs-info",
+        "status/needs-approval",
         "status/needs-decision",
         "status/needs-human",
+        "status/split",
+    }
+)
+
+FORBIDDEN_WITH_NEEDS_APPROVAL = frozenset(
+    {
+        "security",
+        "duplicate",
+        "invalid",
+        "wontfix",
+        "question",
+        "agent/ready",
+        "status/needs-info",
+        "status/needs-decision",
+        "status/needs-human",
+        "status/split",
     }
 )
 
 MAX_NEEDS_INFO_ROUNDS = 2
+MAX_SPLIT_ISSUES = 6
+MIN_SPLIT_ISSUES = 2
+MAX_SPLIT_TITLE_CHARS = 200
+MAX_SPLIT_BODY_CHARS = 15000
 MAX_UNTRUSTED_CHARS = 20000
 SHA16_RE = re.compile(r"^[0-9a-f]{16}$")
 HEX_COLOR_RE = re.compile(r"^[0-9a-fA-F]{6}$")
+GH_USERNAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 MARKER_RE = re.compile(r"<!--\s*relais-triage:v1\s+([^>]+?)\s*-->")
+SPLIT_MARKER_RE = re.compile(r"<!--\s*relais-split-from:v1\s+([^>]+?)\s*-->")
 KV_RE = re.compile(r"([a-z0-9_]+)=([^\s]+)")
 
 SECURITY_ADVISORY_URL = (
@@ -91,6 +118,14 @@ def _is_strict_int(value: Any) -> bool:
 
 def _is_nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def format_author_mention(login: str | None) -> str:
+    """Format a safe @mention only for valid GitHub usernames."""
+    cleaned = (login or "").strip()
+    if GH_USERNAME_RE.match(cleaned):
+        return f"@{cleaned}"
+    return "the original author"
 
 
 def compute_body_sha256(title: str, body: str | None) -> str:
@@ -133,6 +168,92 @@ def parse_triage_marker(text: str | None) -> dict[str, str] | None:
     if not required.issubset(parsed.keys()):
         return None
     return parsed
+
+
+def format_split_provenance(
+    original_issue: int,
+    original_author: str,
+    original_author_association: str,
+) -> str:
+    """Format the hidden provenance marker embedded in split single-topic issues."""
+    safe_author = original_author if GH_USERNAME_RE.match(original_author or "") else "unknown"
+    safe_assoc = (original_author_association or "NONE").upper()
+    if not re.match(r"^[A-Z_]+$", safe_assoc):
+        safe_assoc = "NONE"
+    return (
+        f"<!-- relais-split-from:v1 original_issue={original_issue} "
+        f"original_author={safe_author} original_author_association={safe_assoc} -->"
+    )
+
+
+def parse_split_provenance(text: str | None) -> list[dict[str, str]]:
+    """Extract all relais-split-from markers present in an issue body."""
+    if not text:
+        return []
+    results: list[dict[str, str]] = []
+    for match in SPLIT_MARKER_RE.finditer(text):
+        parsed = {m.group(1): m.group(2) for m in KV_RE.finditer(match.group(1))}
+        results.append(parsed)
+    return results
+
+
+def resolve_effective_author(issue: dict[str, Any]) -> dict[str, Any]:
+    """Resolve effective author trust using fail-closed rules across split provenance."""
+    live_login = (issue.get("user") or {}).get("login") or "unknown"
+    live_assoc = (issue.get("author_association") or "NONE").upper()
+    body = issue.get("body") or ""
+    markers = parse_split_provenance(body)
+
+    # Any malformed marker string fails closed to external/split-child.
+    if "relais-split-from:v1" in body and not markers:
+        return {
+            "author": live_login,
+            "author_association": "NONE",
+            "is_external": True,
+            "is_split_child": True,
+            "original_issue": None,
+        }
+
+    if not markers:
+        return {
+            "author": live_login,
+            "author_association": live_assoc,
+            "is_external": live_assoc not in TRUSTED_AUTHOR_ASSOCIATIONS,
+            "is_split_child": False,
+            "original_issue": None,
+        }
+
+    required = {"original_issue", "original_author", "original_author_association"}
+    all_valid = all(required.issubset(m.keys()) for m in markers)
+    all_trusted = (
+        all_valid
+        and live_assoc in TRUSTED_AUTHOR_ASSOCIATIONS
+        and all(
+            (m.get("original_author_association") or "NONE").upper() in TRUSTED_AUTHOR_ASSOCIATIONS
+            for m in markers
+        )
+    )
+    first = markers[0]
+    raw_orig = first.get("original_issue", "")
+    orig_num = int(raw_orig) if raw_orig.isdigit() and int(raw_orig) > 0 else None
+    orig_author = first.get("original_author") or live_login
+    if all_trusted:
+        effective_assoc = "OWNER"
+    else:
+        non_trusted = [
+            (m.get("original_author_association") or "NONE").upper()
+            for m in markers
+            if (m.get("original_author_association") or "NONE").upper()
+            not in TRUSTED_AUTHOR_ASSOCIATIONS
+        ]
+        effective_assoc = non_trusted[0] if non_trusted else "NONE"
+    return {
+        "author": orig_author,
+        "author_association": effective_assoc,
+        "is_external": effective_assoc not in TRUSTED_AUTHOR_ASSOCIATIONS,
+        "is_split_child": True,
+        "original_issue": orig_num,
+    }
 
 
 def load_label_catalog(labels_path: pathlib.Path = DEFAULT_LABELS_PATH) -> dict[str, dict[str, str]]:
@@ -245,6 +366,7 @@ def _build_candidate_record(
             }
         )
 
+    prov = resolve_effective_author(issue)
     return {
         "number": int(issue["number"]),
         "reason": reason,
@@ -252,6 +374,11 @@ def _build_candidate_record(
         "url": issue.get("html_url") or "",
         "author": user.get("login") or "unknown",
         "author_association": issue.get("author_association") or "NONE",
+        "effective_author": prov["author"],
+        "effective_author_association": prov["author_association"],
+        "is_external_author": prov["is_external"],
+        "is_split_child": prov["is_split_child"],
+        "split_from_issue": prov["original_issue"],
         "created_at": issue.get("created_at") or "",
         "updated_at": issue.get("updated_at") or "",
         "current_labels": _extract_label_names(issue),
@@ -378,10 +505,11 @@ def _validate_handoff(
     handoff: Any,
     repo_root: pathlib.Path,
     prefix: str,
+    outcome_label: str = "agent_ready",
 ) -> list[str]:
     errors: list[str] = []
     if not isinstance(handoff, dict):
-        return [f"{prefix}: agent_ready requires a 'handoff' object"]
+        return [f"{prefix}: {outcome_label} requires a 'handoff' object"]
     if not _is_nonempty_str(handoff.get("problem")):
         errors.append(f"{prefix}: handoff.problem must be a non-empty string")
 
@@ -430,11 +558,54 @@ def _validate_handoff(
     return errors
 
 
+def _validate_split_issues(
+    split_issues: Any,
+    prefix: str,
+) -> list[str]:
+    if not isinstance(split_issues, list):
+        return [f"{prefix}: outcome 'split' requires a 'split_issues' list"]
+    if not (MIN_SPLIT_ISSUES <= len(split_issues) <= MAX_SPLIT_ISSUES):
+        return [
+            f"{prefix}: outcome 'split' requires between {MIN_SPLIT_ISSUES} and "
+            f"{MAX_SPLIT_ISSUES} split_issues (got {len(split_issues)})"
+        ]
+    errors: list[str] = []
+    seen_titles: set[str] = set()
+    for idx, item in enumerate(split_issues):
+        item_prefix = f"{prefix} split_issues[{idx}]"
+        if not isinstance(item, dict):
+            errors.append(f"{item_prefix}: must be an object with 'title' and 'body'")
+            continue
+        title = item.get("title")
+        body = item.get("body")
+        if not _is_nonempty_str(title):
+            errors.append(f"{item_prefix}: title must be a non-empty string")
+        else:
+            cleaned_title = title.strip()
+            if "\n" in cleaned_title or "\r" in cleaned_title:
+                errors.append(f"{item_prefix}: title must be a single line")
+            if len(cleaned_title) > MAX_SPLIT_TITLE_CHARS:
+                errors.append(f"{item_prefix}: title exceeds {MAX_SPLIT_TITLE_CHARS} chars")
+            norm_title = cleaned_title.lower()
+            if norm_title in seen_titles:
+                errors.append(f"{item_prefix}: duplicate split issue title '{cleaned_title}'")
+            seen_titles.add(norm_title)
+        if not _is_nonempty_str(body):
+            errors.append(f"{item_prefix}: body must be a non-empty string")
+        else:
+            if len(body) > MAX_SPLIT_BODY_CHARS:
+                errors.append(f"{item_prefix}: body exceeds {MAX_SPLIT_BODY_CHARS} chars")
+            if "relais-split-from:v1" in body or "relais-triage:v1" in body:
+                errors.append(f"{item_prefix}: body must not embed reserved triage/split markers")
+    return errors
+
+
 def _validate_decision(
     decision: Any,
     label_catalog: dict[str, dict[str, str]],
     repo_root: pathlib.Path,
     idx: int,
+    inbox_candidates: dict[int, dict[str, Any]] | None = None,
 ) -> list[str]:
     if not isinstance(decision, dict):
         return [f"decision[{idx}]: must be an object"]
@@ -444,6 +615,25 @@ def _validate_decision(
         return [f"decision[{idx}]: issue_number must be a positive integer"]
     prefix = f"issue #{issue_number}"
     errors: list[str] = []
+
+    if inbox_candidates is not None:
+        candidate = inbox_candidates.get(issue_number)
+        if candidate is None:
+            return [f"{prefix}: issue is not present in collected inbox candidates"]
+        if decision.get("reason") != candidate.get("reason"):
+            errors.append(f"{prefix}: reason does not match collected inbox")
+        if decision.get("body_sha256") != candidate.get("body_sha256"):
+            errors.append(f"{prefix}: body_sha256 does not match collected inbox")
+        if decision.get("effective_author_association") != candidate.get(
+            "effective_author_association"
+        ):
+            errors.append(
+                f"{prefix}: effective_author_association does not match collected inbox"
+            )
+        if bool(decision.get("is_split_child", False)) != bool(
+            candidate.get("is_split_child", False)
+        ):
+            errors.append(f"{prefix}: is_split_child does not match collected inbox")
 
     reason = decision.get("reason")
     if reason not in VALID_REASONS:
@@ -532,6 +722,12 @@ def _validate_decision(
             )
 
     if outcome == "agent_ready":
+        eff_assoc = (decision.get("effective_author_association") or "").upper()
+        if decision.get("is_external_author") is True or eff_assoc not in TRUSTED_AUTHOR_ASSOCIATIONS:
+            errors.append(
+                f"{prefix}: external author ({eff_assoc or 'MISSING'}) requires manual approval; "
+                "use outcome 'needs_approval' with 'status/needs-approval' instead of 'agent_ready'"
+            )
         if "agent/ready" not in add_set:
             errors.append(f"{prefix}: outcome 'agent_ready' requires 'agent/ready' in add_labels")
         forbidden = sorted(add_set & FORBIDDEN_WITH_AGENT_READY)
@@ -545,13 +741,42 @@ def _validate_decision(
             errors.append(f"{prefix}: outcome 'agent_ready' requires at least one area/* label")
         if len(priority_labels) != 1:
             errors.append(f"{prefix}: outcome 'agent_ready' requires exactly one priority/* label")
-        errors.extend(_validate_handoff(decision.get("handoff"), repo_root, prefix))
+        errors.extend(_validate_handoff(decision.get("handoff"), repo_root, prefix, "agent_ready"))
         return errors
 
     if "agent/ready" in add_set:
         errors.append(f"{prefix}: 'agent/ready' is only allowed when outcome is 'agent_ready'")
 
-    if outcome == "needs_info":
+    if outcome == "needs_approval":
+        if "status/needs-approval" not in add_set:
+            errors.append(
+                f"{prefix}: outcome 'needs_approval' requires 'status/needs-approval' in add_labels"
+            )
+        forbidden = sorted(add_set & FORBIDDEN_WITH_NEEDS_APPROVAL)
+        if forbidden:
+            errors.append(
+                f"{prefix}: forbidden labels combined with 'needs_approval': {forbidden}"
+            )
+        if not (add_set & ACTIONABLE_TYPE_LABELS):
+            errors.append(
+                f"{prefix}: outcome 'needs_approval' requires at least one actionable type label"
+            )
+        if not area_labels:
+            errors.append(f"{prefix}: outcome 'needs_approval' requires at least one area/* label")
+        if len(priority_labels) != 1:
+            errors.append(
+                f"{prefix}: outcome 'needs_approval' requires exactly one priority/* label"
+            )
+        errors.extend(
+            _validate_handoff(decision.get("handoff"), repo_root, prefix, "needs_approval")
+        )
+    elif outcome == "split":
+        if decision.get("is_split_child") is True:
+            errors.append(f"{prefix}: cannot recursively split an issue already created by split")
+        if add_labels != ["status/split"]:
+            errors.append(f"{prefix}: outcome 'split' must set add_labels strictly to ['status/split']")
+        errors.extend(_validate_split_issues(decision.get("split_issues"), prefix))
+    elif outcome == "needs_info":
         if "status/needs-info" not in add_set:
             errors.append(f"{prefix}: outcome 'needs_info' requires 'status/needs-info'")
         if _is_strict_int(previous_round) and previous_round >= MAX_NEEDS_INFO_ROUNDS:
@@ -605,6 +830,7 @@ def validate_plan(
     plan: dict[str, Any],
     label_catalog: dict[str, dict[str, str]],
     repo_root: pathlib.Path = REPO_ROOT,
+    inbox: dict[str, Any] | None = None,
 ) -> list[str]:
     """Validate an entire triage plan against policy invariants and repo paths."""
     if not isinstance(plan, dict):
@@ -615,6 +841,16 @@ def validate_plan(
     if not isinstance(decisions, list):
         return ["decisions must be a list"]
 
+    inbox_candidates: dict[int, dict[str, Any]] | None = None
+    if inbox is not None:
+        if not isinstance(inbox, dict) or not isinstance(inbox.get("candidates"), list):
+            return ["inbox must be a JSON object with a 'candidates' list"]
+        inbox_candidates = {
+            int(c["number"]): c
+            for c in inbox["candidates"]
+            if isinstance(c, dict) and _is_strict_int(c.get("number"))
+        }
+
     errors: list[str] = []
     seen_issues: set[int] = set()
     for idx, decision in enumerate(decisions):
@@ -624,7 +860,9 @@ def validate_plan(
                 errors.append(f"issue #{num}: duplicate decision entry")
                 continue
             seen_issues.add(num)
-        errors.extend(_validate_decision(decision, label_catalog, repo_root, idx))
+        errors.extend(
+            _validate_decision(decision, label_catalog, repo_root, idx, inbox_candidates)
+        )
     return errors
 
 
@@ -639,6 +877,104 @@ def _format_related_lines(related: list[Any]) -> list[str]:
         elif _is_nonempty_str(item):
             lines.append(f"- {item.strip()}")
     return lines
+
+
+def render_split_child_body(
+    item_body: str,
+    original_issue: int,
+    original_author: str,
+    original_author_association: str,
+) -> str:
+    """Render a single-topic split issue body with footer link, @mention, and provenance."""
+    mention = format_author_mention(original_author)
+    provenance = format_split_provenance(
+        original_issue=original_issue,
+        original_author=original_author,
+        original_author_association=original_author_association,
+    )
+    return (
+        f"{item_body.strip()}\n\n"
+        "---\n"
+        f"Split from #{original_issue} (reported by {mention}).\n"
+        f"{provenance}"
+    )
+
+
+def render_split_closed_comment(
+    decision: dict[str, Any],
+    created_issues: list[dict[str, Any]],
+    original_author: str,
+) -> str:
+    """Render the English closing comment posted on the original umbrella issue after split."""
+    mention = format_author_mention(original_author)
+    marker = format_triage_marker(
+        outcome="split",
+        round_num=int(decision["previous_round"]),
+        last_comment_id=int(decision["latest_comment_id"]),
+        body_sha256=decision["body_sha256"],
+    )
+    items = "\n".join(
+        f"- #{item['number']} — {item['title']}" for item in created_issues
+    )
+    return (
+        "### Automated Triage — Split Into Separate Issues\n\n"
+        f"Thanks {mention}! Because this issue contained multiple distinct requests, "
+        "it has been split into separate single-topic issues so each one can be "
+        "triaged and tracked independently:\n\n"
+        f"{items}\n\n"
+        "This original umbrella issue has been closed as split (`status/split`). "
+        "Please continue any follow-up discussion on the corresponding individual issue.\n\n"
+        f"{marker}"
+    )
+
+
+def _render_handoff_comment(
+    decision: dict[str, Any],
+    outcome: str,
+    labels_display: str,
+    summary: str,
+    related_lines: list[str],
+    marker: str,
+) -> str:
+    handoff = decision["handoff"]
+    modules = ", ".join(f"`{m}`" for m in handoff["impacted_modules"])
+    files_block = "\n".join(f"- `{path}`" for path in handoff["candidate_files"])
+    criteria_block = "\n".join(f"- [ ] {item.strip()}" for item in handoff["acceptance_criteria"])
+    commands_block = "\n".join(cmd.strip() for cmd in handoff["verification_commands"])
+    constraints = handoff.get("architecture_constraints") or []
+    constraints_section = ""
+    if constraints:
+        bullets = "\n".join(f"- {item.strip()}" for item in constraints)
+        constraints_section = f"\n### Architecture Constraints\n\n{bullets}\n"
+    related_section = ""
+    if related_lines:
+        related_section = "\n### Related Issues\n\n" + "\n".join(related_lines) + "\n"
+    approval_callout = ""
+    if outcome == "needs_approval":
+        approval_callout = (
+            "\n> **Maintainer approval required:** This issue comes from an external author. "
+            "To approve autonomous implementation by Agent #2, remove `status/needs-approval` "
+            "and add `agent/ready`.\n"
+        )
+    return (
+        "### Automated Triage\n\n"
+        f"{summary}\n"
+        f"{approval_callout}\n"
+        "| Field | Value |\n"
+        "| --- | --- |\n"
+        f"| Outcome | `{outcome}` |\n"
+        f"| Labels | {labels_display} |\n\n"
+        "## Agent Handoff Brief\n\n"
+        f"### Problem\n\n{handoff['problem'].strip()}\n\n"
+        f"### Impacted Modules\n\n{modules}\n\n"
+        f"### Verified Candidate Files\n\n{files_block}\n"
+        f"{constraints_section}\n"
+        f"### Acceptance Criteria\n\n{criteria_block}\n\n"
+        "### Verification Commands\n\n"
+        f"```bash\n{commands_block}\n```\n"
+        f"{related_section}\n"
+        f"{marker}"
+    )
 
 
 def render_triage_comment(decision: dict[str, Any]) -> str:
@@ -690,37 +1026,14 @@ def render_triage_comment(decision: dict[str, Any]) -> str:
             f"{marker}"
         )
 
-    if outcome == "agent_ready":
-        handoff = decision["handoff"]
-        modules = ", ".join(f"`{m}`" for m in handoff["impacted_modules"])
-        files_block = "\n".join(f"- `{path}`" for path in handoff["candidate_files"])
-        criteria_block = "\n".join(f"- [ ] {item.strip()}" for item in handoff["acceptance_criteria"])
-        commands_block = "\n".join(cmd.strip() for cmd in handoff["verification_commands"])
-        constraints = handoff.get("architecture_constraints") or []
-        constraints_section = ""
-        if constraints:
-            bullets = "\n".join(f"- {item.strip()}" for item in constraints)
-            constraints_section = f"\n### Architecture Constraints\n\n{bullets}\n"
-        related_section = ""
-        if related_lines:
-            related_section = "\n### Related Issues\n\n" + "\n".join(related_lines) + "\n"
-        return (
-            "### Automated Triage\n\n"
-            f"{summary}\n\n"
-            "| Field | Value |\n"
-            "| --- | --- |\n"
-            "| Outcome | `agent_ready` |\n"
-            f"| Labels | {labels_display} |\n\n"
-            "## Agent Handoff Brief\n\n"
-            f"### Problem\n\n{handoff['problem'].strip()}\n\n"
-            f"### Impacted Modules\n\n{modules}\n\n"
-            f"### Verified Candidate Files\n\n{files_block}\n"
-            f"{constraints_section}\n"
-            f"### Acceptance Criteria\n\n{criteria_block}\n\n"
-            "### Verification Commands\n\n"
-            f"```bash\n{commands_block}\n```\n"
-            f"{related_section}\n"
-            f"{marker}"
+    if outcome in ("agent_ready", "needs_approval"):
+        return _render_handoff_comment(
+            decision=decision,
+            outcome=outcome,
+            labels_display=labels_display,
+            summary=summary,
+            related_lines=related_lines,
+            marker=marker,
         )
 
     sections = ["### Automated Triage"]
@@ -812,22 +1125,52 @@ def apply_plan(
     label_catalog: dict[str, dict[str, str]],
     repo_root: pathlib.Path = REPO_ROOT,
     dry_run: bool = False,
+    inbox: dict[str, Any] | None = None,
 ) -> dict[str, int]:
-    """Validate and apply triage decisions with optimistic concurrency guards."""
-    errors = validate_plan(plan, label_catalog, repo_root)
+    """Validate and apply triage decisions with live trust and concurrency guards."""
+    errors = validate_plan(plan, label_catalog, repo_root, inbox=inbox)
     if errors:
         raise ValueError("Plan validation failed:\n- " + "\n- ".join(errors))
 
     stats = {"applied": 0, "skipped": 0}
+    split_created_total = 0
+    closed_total = 0
     for decision in plan["decisions"]:
         num = int(decision["issue_number"])
-        comment_body = render_triage_comment(decision)
+        outcome = decision["outcome"]
         add_labels = decision.get("add_labels", [])
         remove_labels = decision.get("remove_labels", [])
 
         if dry_run:
             stats["applied"] += 1
-            print(f"[dry-run] Issue #{num} ({decision['outcome']})")
+            if outcome == "split":
+                preview_author = decision.get("effective_author") or "original-author"
+                preview_assoc = (decision.get("effective_author_association") or "NONE").upper()
+                print(f"[dry-run] Issue #{num} (split into {len(decision['split_issues'])} issues)")
+                preview_created: list[dict[str, Any]] = []
+                for idx, item in enumerate(decision["split_issues"], start=1):
+                    title = item["title"].strip()
+                    body = render_split_child_body(
+                        item["body"],
+                        original_issue=num,
+                        original_author=preview_author,
+                        original_author_association=preview_assoc,
+                    )
+                    print(f"  [dry-run] CREATE split issue {idx}: {title}")
+                    for line in body.splitlines():
+                        print(f"    {line}")
+                    preview_created.append({"number": idx, "title": title})
+                closing = render_split_closed_comment(decision, preview_created, preview_author)
+                print(f"  +labels: {add_labels}  -labels: {remove_labels}  close: not_planned")
+                print("  closing comment:")
+                for line in closing.splitlines():
+                    print(f"    {line}")
+                split_created_total += len(preview_created)
+                closed_total += 1
+                continue
+
+            comment_body = render_triage_comment(decision)
+            print(f"[dry-run] Issue #{num} ({outcome})")
             print(f"  +labels: {add_labels}")
             print(f"  -labels: {remove_labels}")
             print("  comment:")
@@ -854,6 +1197,96 @@ def apply_plan(
             stats["skipped"] += 1
             continue
 
+        live_prov = resolve_effective_author(live_issue)
+
+        # Defense-in-depth: never allow auto-dispatch for external authors even if plan claims OWNER.
+        if outcome == "agent_ready" or "agent/ready" in add_labels:
+            if live_prov["is_external"]:
+                raise ValueError(
+                    f"REFUSED issue #{num}: live author ({live_prov['author_association']}) is "
+                    "external; use outcome 'needs_approval' with 'status/needs-approval'"
+                )
+
+        if outcome == "split":
+            if live_prov["is_split_child"]:
+                raise ValueError(
+                    f"REFUSED issue #{num}: cannot recursively split an already-split issue"
+                )
+            if int(live_issue.get("comments", 0)) > 0:
+                existing_comments = run_gh_api(
+                    f"repos/{repo}/issues/{num}/comments?per_page=100",
+                    paginate=True,
+                ) or []
+                already_split = any(
+                    (parse_triage_marker(c.get("body") or "") or {}).get("outcome") == "split"
+                    for c in existing_comments
+                    if isinstance(c, dict)
+                )
+                if already_split:
+                    print(f"SKIP issue #{num}: already split")
+                    stats["skipped"] += 1
+                    continue
+
+            original_author = (live_issue.get("user") or {}).get("login") or "unknown"
+            original_assoc = (live_issue.get("author_association") or "NONE").upper()
+            created_issues: list[dict[str, Any]] = []
+            for item in decision["split_issues"]:
+                title = item["title"].strip()
+                child_body = render_split_child_body(
+                    item["body"],
+                    original_issue=num,
+                    original_author=original_author,
+                    original_author_association=original_assoc,
+                )
+                created = run_gh_api(
+                    f"repos/{repo}/issues",
+                    method="POST",
+                    payload={"title": title, "body": child_body},
+                )
+                if not isinstance(created, dict) or not _is_strict_int(created.get("number")) or created["number"] <= 0:
+                    raise RuntimeError(
+                        f"Failed to create split issue for #{num} ('{title}'); "
+                        f"original issue left open (created so far: {[c['number'] for c in created_issues]})"
+                    )
+                created_issues.append(
+                    {
+                        "number": created["number"],
+                        "title": title,
+                        "url": created.get("html_url") or "",
+                    }
+                )
+
+            if add_labels:
+                run_gh_api(
+                    f"repos/{repo}/issues/{num}/labels",
+                    method="POST",
+                    payload={"labels": add_labels},
+                )
+            for lbl in remove_labels:
+                if lbl in live_labels:
+                    run_gh_api(
+                        f"repos/{repo}/issues/{num}/labels/{_encode_label(lbl)}",
+                        method="DELETE",
+                    )
+            closing_comment = render_split_closed_comment(decision, created_issues, original_author)
+            run_gh_api(
+                f"repos/{repo}/issues/{num}/comments",
+                method="POST",
+                payload={"body": closing_comment},
+            )
+            run_gh_api(
+                f"repos/{repo}/issues/{num}",
+                method="PATCH",
+                payload={"state": "closed", "state_reason": "not_planned"},
+            )
+            created_nums = [c["number"] for c in created_issues]
+            print(f"SPLIT issue #{num} -> {created_nums} (closed not_planned)")
+            stats["applied"] += 1
+            split_created_total += len(created_issues)
+            closed_total += 1
+            continue
+
+        comment_body = render_triage_comment(decision)
         if add_labels:
             run_gh_api(
                 f"repos/{repo}/issues/{num}/labels",
@@ -871,10 +1304,17 @@ def apply_plan(
             method="POST",
             payload={"body": comment_body},
         )
-        print(f"APPLIED issue #{num} ({decision['outcome']}): +{add_labels} -{remove_labels}")
+        print(f"APPLIED issue #{num} ({outcome}): +{add_labels} -{remove_labels}")
         stats["applied"] += 1
 
-    print(f"apply complete: applied={stats['applied']} skipped={stats['skipped']}")
+    if split_created_total:
+        stats["split_created"] = split_created_total
+    if closed_total:
+        stats["closed"] = closed_total
+    print(
+        f"apply complete: applied={stats['applied']} skipped={stats['skipped']}"
+        + (f" split_created={split_created_total} closed={closed_total}" if split_created_total else "")
+    )
     return stats
 
 
@@ -928,10 +1368,17 @@ def _cmd_collect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_optional_json(path_arg: str | None) -> dict[str, Any] | None:
+    if not path_arg:
+        return None
+    return json.loads(pathlib.Path(path_arg).read_text(encoding="utf-8"))
+
+
 def _cmd_validate(args: argparse.Namespace) -> int:
     catalog = load_label_catalog(pathlib.Path(args.labels_file))
     plan = json.loads(pathlib.Path(args.plan).read_text(encoding="utf-8"))
-    errors = validate_plan(plan, catalog, pathlib.Path(args.repo_root))
+    inbox = _load_optional_json(args.inbox)
+    errors = validate_plan(plan, catalog, pathlib.Path(args.repo_root), inbox=inbox)
     if errors:
         print("INVALID triage plan:", file=sys.stderr)
         for err in errors:
@@ -944,12 +1391,14 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 def _cmd_apply(args: argparse.Namespace) -> int:
     catalog = load_label_catalog(pathlib.Path(args.labels_file))
     plan = json.loads(pathlib.Path(args.plan).read_text(encoding="utf-8"))
+    inbox = _load_optional_json(args.inbox)
     apply_plan(
         args.repo,
         plan,
         catalog,
         repo_root=pathlib.Path(args.repo_root),
         dry_run=args.dry_run,
+        inbox=inbox,
     )
     return 0
 
@@ -973,12 +1422,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_validate = sub.add_parser("validate", help="Validate a triage plan JSON file.")
     p_validate.add_argument("--plan", required=True)
+    p_validate.add_argument("--inbox", default=None)
     p_validate.add_argument("--labels-file", default=str(DEFAULT_LABELS_PATH))
     p_validate.add_argument("--repo-root", default=str(REPO_ROOT))
     p_validate.set_defaults(func=_cmd_validate)
 
     p_apply = sub.add_parser("apply", help="Validate and apply a triage plan JSON file to GitHub.")
     p_apply.add_argument("--plan", required=True)
+    p_apply.add_argument("--inbox", default=None)
     p_apply.add_argument("--repo", default=DEFAULT_REPO)
     p_apply.add_argument("--labels-file", default=str(DEFAULT_LABELS_PATH))
     p_apply.add_argument("--repo-root", default=str(REPO_ROOT))

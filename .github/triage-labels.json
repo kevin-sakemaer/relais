@@ -134,6 +134,18 @@
       "category": "status"
     },
     {
+      "name": "status/needs-approval",
+      "color": "f59e0b",
+      "description": "Triaged with handoff brief; waiting for maintainer approval before agent/ready",
+      "category": "status"
+    },
+    {
+      "name": "status/split",
+      "color": "cfd3d7",
+      "description": "Closed and split into single-topic issues",
+      "category": "status"
+    },
+    {
       "name": "agent/ready",
       "color": "0e8a16",
       "description": "Complete, verified against codebase, and ready for autonomous coding-agent implementation",
