@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.features.messaging
 
 import fr.sakemaer.relais.features.messaging.domain.usecase.NodeMaintenancePolicy
+import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,7 +102,9 @@ class NodeMaintenanceAndDeliveryTest {
         assertTrue(service.contains("onConnectivityLost()"))
 
         assertTrue(gradle.contains("version.properties"))
-        assertTrue(versionProps.contains("versionCode=73"))
-        assertTrue(versionProps.contains("versionName=0.5.2"))
+        assertTrue(RelaisBuildVersion.VERSION_CODE >= 73)
+        assertTrue(Regex("""^\d+\.\d+\.\d+$""").matches(RelaisBuildVersion.VERSION_NAME))
+        assertTrue(versionProps.contains("versionCode=${RelaisBuildVersion.VERSION_CODE}"))
+        assertTrue(versionProps.contains("versionName=${RelaisBuildVersion.VERSION_NAME}"))
     }
 }

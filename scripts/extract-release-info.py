@@ -52,7 +52,8 @@ def extract_balanced(text: str, open_idx: int) -> tuple[str, int]:
 
 def unescape_kt_string(raw: str) -> str:
     return (
-        raw.replace('\\"', '"')
+        raw.replace("\\$", "$")
+        .replace('\\"', '"')
         .replace("\\'", "'")
         .replace("\\n", "\n")
         .replace("\\t", "\t")
@@ -69,13 +70,28 @@ def parse_localized_text(block: str) -> tuple[str, str]:
     )
 
 
-def find_changelog_entry(version: str) -> dict | None:
-    sources = [
-        SHARED_CORE_DIR / "SharedChangelog.kt",
-        SHARED_CORE_DIR / "SharedChangelogArchive.kt",
-        SHARED_CORE_DIR / "SharedChangelogArchiveLegacy.kt",
-        SHARED_CORE_DIR / "SharedChangelogArchiveEarly.kt",
+def discover_changelog_sources(shared_core_dir: pathlib.Path = SHARED_CORE_DIR) -> list[pathlib.Path]:
+    return [
+        shared_core_dir / "SharedChangelog.kt",
+        *sorted(shared_core_dir.glob("SharedChangelogArchive*.kt")),
     ]
+
+
+def find_latest_changelog_version(shared_core_dir: pathlib.Path = SHARED_CORE_DIR) -> str | None:
+    main_path = shared_core_dir / "SharedChangelog.kt"
+    if not main_path.is_file():
+        return None
+    changelog_src = main_path.read_text(encoding="utf-8")
+    idx = changelog_src.find("SharedChangelogEntry(")
+    if idx == -1:
+        return None
+    block, _ = extract_balanced(changelog_src, idx + len("SharedChangelogEntry"))
+    ver_m = re.search(r'version\s*=\s*"([^"]+)"', block)
+    return ver_m.group(1).strip() if ver_m else None
+
+
+def find_changelog_entry(version: str, shared_core_dir: pathlib.Path = SHARED_CORE_DIR) -> dict | None:
+    sources = discover_changelog_sources(shared_core_dir)
     for src_path in sources:
         if not src_path.is_file():
             continue
@@ -279,6 +295,12 @@ def main() -> int:
 
     if args.check:
         errors = check_version_wiring(app_ver)
+        if not args.version:
+            latest_ver = find_latest_changelog_version()
+            if latest_ver != app_ver:
+                errors.append(
+                    f"SharedChangelog.kt top entry version '{latest_ver}' does not match version.properties '{app_ver}'"
+                )
         if entry is None:
             errors.append(f"SharedChangelog has no SharedChangelogEntry for version '{target_ver}'")
         elif not entry["items"]:

@@ -241,6 +241,9 @@ def select_checks(
             elif p == "scripts/extract-release-info.py":
                 run_release_info = True
                 run_script_tests = True
+            elif p == "scripts/release.py":
+                run_release_info = True
+                run_script_tests = True
             elif p == "scripts/build-and-verify-site.py":
                 run_site_verify = True
                 run_script_tests = True

@@ -163,3 +163,4 @@ Register each role independently (each starts **Paused** until you confirm its l
 - **Approve a high/critical PR**: comment **`/approve <short_sha>`** matching the PR's exact `head_sha` (or submit a standard GitHub `APPROVED` review for external-author PRs). Any new commit automatically invalidates prior approvals.
 - **Request rework**: comment **`/rework <reason>`** on any PR in `stage/ready-to-merge` or `stage/human-approval`.
 - **Inspect queue anytime**: `python3 scripts/pipeline.py status`.
+- **Weekly automated release (`0.x.0`) & manual fixes (`0.x.y`)**: regular PRs never bump versions or edit changelogs; see [docs/release-cycle.md](release-cycle.md) and `.agents/skills/release/SKILL.md` (`scripts/release.py`).

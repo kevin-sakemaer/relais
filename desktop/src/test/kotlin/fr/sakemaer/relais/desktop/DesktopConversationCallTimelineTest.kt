@@ -14,9 +14,11 @@ import androidx.compose.ui.unit.Density
 import fr.sakemaer.relais.features.calls.domain.CallHistoryRecordPolicy
 import fr.sakemaer.relais.features.messaging.domain.ConversationCallEvent
 import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
+import fr.sakemaer.relais.shared.core.SharedChangelog
 import fr.sakemaer.relais.shared.core.SharedDeliveryState
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
+import fr.sakemaer.relais.shared.ui.components.SharedChangelogCard
 import fr.sakemaer.relais.shared.ui.components.SharedConversationCallBannerState
 import fr.sakemaer.relais.shared.ui.components.formatConversationDateLabel
 import fr.sakemaer.relais.shared.ui.components.localCalendarDayOf
@@ -290,6 +292,7 @@ class DesktopConversationCallTimelineTest {
 
     @Test
     fun rendersGroupedChangelogSectionsInFrenchAndEnglish() {
+        val groupedRelease = SharedChangelog.releases.first { it.version == "0.5.0" }
         DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
             setContent {
                 RelaisSharedTheme(themeMode = SharedThemeMode.LIGHT, languageTag = "fr") {
@@ -297,13 +300,7 @@ class DesktopConversationCallTimelineTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("v0.5.2").assertExists()
-            onNodeWithText("v0.5.1").assertExists()
-            onNodeWithText("v0.5.0").assertExists()
-            assertTrue(onAllNodesWithText("Appels & Visio").fetchSemanticsNodes().size >= 2)
-            assertTrue(onAllNodesWithText("Conversations").fetchSemanticsNodes().size >= 2)
-            onNodeWithText("Contacts").assertExists()
-            onNodeWithText("Divers").assertExists()
+            onNodeWithText("v${SharedChangelog.latestVersion}").assertExists()
         }
         DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
             setContent {
@@ -312,11 +309,31 @@ class DesktopConversationCallTimelineTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("v0.5.2").assertExists()
-            onNodeWithText("v0.5.1").assertExists()
+            onNodeWithText("v${SharedChangelog.latestVersion}").assertExists()
+        }
+        DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.LIGHT, languageTag = "fr") {
+                    SharedChangelogCard(entry = groupedRelease, isLatest = false, languageTag = "fr")
+                }
+            }
+            waitForIdle()
             onNodeWithText("v0.5.0").assertExists()
-            assertTrue(onAllNodesWithText("Calls & Video").fetchSemanticsNodes().size >= 2)
-            assertTrue(onAllNodesWithText("Conversations").fetchSemanticsNodes().size >= 2)
+            onNodeWithText("Appels & Visio").assertExists()
+            onNodeWithText("Conversations").assertExists()
+            onNodeWithText("Contacts").assertExists()
+            onNodeWithText("Divers").assertExists()
+        }
+        DesktopComposeUiTest(width = 960, height = 2800, density = Density(2f)).runTest {
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.DARK, languageTag = "en") {
+                    SharedChangelogCard(entry = groupedRelease, isLatest = false, languageTag = "en")
+                }
+            }
+            waitForIdle()
+            onNodeWithText("v0.5.0").assertExists()
+            onNodeWithText("Calls & Video").assertExists()
+            onNodeWithText("Conversations").assertExists()
             onNodeWithText("Contacts").assertExists()
             onNodeWithText("Misc").assertExists()
         }

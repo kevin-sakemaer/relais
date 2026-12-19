@@ -32,7 +32,7 @@ For each PR, inspect `gh pr diff <number> -R kevin-sakemaer/relais` and check:
 2. **400-line ceiling**: every modified/added main `.kt` file `<= 400` lines; `architecture/file-size-ratchet.properties` stays empty of oversized waivers.
 3. **Iron Rule on existing tests**: verify no existing test was silently weakened or deleted to pass CI; any intentional contract change MUST be explicitly justified in the PR body.
 4. **Security & privacy**: no committed secrets, `.signing/`, real IPs, personal Reticulum hashes, GPS coordinates, or local filesystem paths; default-closed privacy preserved; no SQLite downgrade (`DB_VERSION >= 6`).
-5. **Protocol & Desktop/i18n**: RNS `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` compatibility, extensions strictly `0x5201..0x5206`, no raw `FilterChip(` in shared screens, EN/FR string parity, and `versionCode` + `SharedChangelog.kt` updated only for user-facing Android/Desktop changes.
+5. **Protocol & Desktop/i18n**: RNS `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` compatibility, extensions strictly `0x5201..0x5206`, no raw `FilterChip(` in shared screens, EN/FR string parity, and regular feature/fix PRs do NOT modify `version.properties`, `SharedChangelog*.kt`, or `packaging/linux/fr.sakemaer.relais.metainfo.xml` (reserved for `release` PRs).
 6. **PR verification evidence**: real local command outputs and counts recorded in the PR description (not generic claims).
 
 ### 3. Validate & Apply Verdict

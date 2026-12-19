@@ -292,6 +292,13 @@ class SelectCiChecksRulesTests(unittest.TestCase):
         self.assertFalse(extract["run_site_verify"])
         self.assertFalse(extract["run_gradle"])
 
+        release_cli = active_tasks(self.mod, ["scripts/release.py"])
+        self.assertTrue(release_cli["run_release_info"])
+        self.assertTrue(release_cli["run_script_tests"])
+        self.assertFalse(release_cli["run_site_verify"])
+        self.assertFalse(release_cli["run_shell_syntax"])
+        self.assertFalse(release_cli["run_gradle"])
+
         site_script = active_tasks(self.mod, ["scripts/build-and-verify-site.py"])
         self.assertTrue(site_script["run_site_verify"])
         self.assertTrue(site_script["run_script_tests"])
