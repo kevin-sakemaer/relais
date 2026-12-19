@@ -41,19 +41,12 @@ def make_valid_agent_ready_decision(mod, issue_number: int = 12) -> dict:
         "suspected_prompt_injection": False,
         "add_labels": ["bug", "area/desktop", "priority/p2-normal", "agent/ready"],
         "remove_labels": [],
-        "summary": "Reproducible Desktop issue verified against repository files.",
+        "summary": "Reproducible Desktop startup bug; ready for implementation.",
+        "impacted_modules": [":desktop"],
         "duplicate_of": None,
         "related_issues": [{"number": 7, "reason": "Shared lifecycle context"}],
         "missing_info_questions": [],
         "escalation_reason": None,
-        "handoff": {
-            "problem": "Startup check fails when optional setting is missing.",
-            "impacted_modules": [":desktop"],
-            "candidate_files": ["AGENTS.md"],
-            "architecture_constraints": ["Keep main .kt files <= 400 lines"],
-            "acceptance_criteria": ["Startup succeeds without throwing"],
-            "verification_commands": ["./gradlew :desktop:test --no-daemon --console=plain"],
-        },
     }
 
 
@@ -135,7 +128,9 @@ class IssueTriageTests(unittest.TestCase):
         skill_src = SKILL_MD.read_text(encoding="utf-8")
         self.assertIn("name: issue-triage", skill_src)
 
-    def test_collect_selects_unlabeled_issues_and_excludes_pull_requests(self) -> None:
+    def test_collect_selects_unlabeled_and_partially_labeled_untriaged_issues(self) -> None:
+        sha = self.mod.compute_body_sha256("Already triaged enhancement", "Done")
+        marker = self.mod.format_triage_marker("agent_ready", 0, 10, sha)
         open_issues = [
             {
                 "number": 1,
@@ -164,15 +159,40 @@ class IssueTriageTests(unittest.TestCase):
                 "state": "open",
                 "labels": [{"name": "bug"}, {"name": "agent/ready"}],
             },
+            {
+                "number": 59,
+                "title": "Pre-labeled enhancement without triage",
+                "body": "Details",
+                "state": "open",
+                "labels": [{"name": "enhancement"}],
+                "user": {"login": "kevin-sakemaer"},
+                "author_association": "OWNER",
+                "created_at": "2026-12-18T00:00:00Z",
+                "updated_at": "2026-12-18T00:00:00Z",
+                "html_url": "https://github.com/kevin-sakemaer/relais/issues/59",
+            },
+            {
+                "number": 60,
+                "title": "Already triaged enhancement",
+                "body": "Done",
+                "state": "open",
+                "labels": [{"name": "enhancement"}],
+            },
         ]
+        comments = {
+            1: [],
+            59: [],
+            60: [{"id": 10, "body": f"Triaged.\n\n{marker}"}],
+        }
 
-        candidates = self.mod.select_triage_candidates(open_issues, {1: []})
-        self.assertEqual([1], [c["number"] for c in candidates])
+        candidates = self.mod.select_triage_candidates(open_issues, comments)
+        self.assertEqual([1, 59], [c["number"] for c in candidates])
         self.assertEqual("new_unlabeled", candidates[0]["reason"])
+        self.assertEqual("untriaged_labeled", candidates[1]["reason"])
         self.assertTrue(candidates[0]["untrusted"])
 
         index = self.mod.build_recent_issues_index(open_issues, [])
-        self.assertEqual([1, 3], [item["number"] for item in index])
+        self.assertEqual([1, 3, 59, 60], [item["number"] for item in index])
 
     def test_collect_selects_needs_info_on_new_comment_or_body_edit(self) -> None:
         body_v1 = "Initial sparse report"
@@ -199,10 +219,8 @@ class IssueTriageTests(unittest.TestCase):
             "body": f"Please share version.\n\n{marker}",
         }
 
-        # Unchanged: skipped.
         self.assertEqual([], self.mod.select_triage_candidates([base_issue], {10: [bot_comment]}))
 
-        # New human comment after marker: selected.
         reply = {
             "id": 105,
             "user": {"login": "bob"},
@@ -216,7 +234,6 @@ class IssueTriageTests(unittest.TestCase):
         self.assertEqual(1, res_comment[0]["previous_round"])
         self.assertEqual(105, res_comment[0]["latest_comment_id"])
 
-        # Body edited without any new comment: selected.
         edited_issue = dict(base_issue, body="Initial sparse report\nVersion: 0.5.0 on Linux")
         res_edit = self.mod.select_triage_candidates([edited_issue], {10: [bot_comment]})
         self.assertEqual(1, len(res_edit))
@@ -235,20 +252,20 @@ class IssueTriageTests(unittest.TestCase):
             errs = self.mod.validate_plan({"schema_version": 1, "decisions": [decision]}, self.catalog, REPO_ROOT)
             self.assertTrue(any("reserved Agent #2 labels" in e for e in errs))
 
-    def test_validate_enforces_agent_ready_security_and_completeness_gates(self) -> None:
-        # Valid baseline passes.
+    def test_validate_enforces_agent_ready_security_and_concise_routing_gates(self) -> None:
         good = make_valid_agent_ready_decision(self.mod)
         self.assertEqual(
             [],
             self.mod.validate_plan({"schema_version": 1, "decisions": [good]}, self.catalog, REPO_ROOT),
         )
 
-        # Forbidden combinations with agent/ready.
         for forbidden in (
             "security",
             "status/needs-info",
+            "status/needs-approval",
             "status/needs-decision",
             "status/needs-human",
+            "status/split",
             "duplicate",
             "question",
         ):
@@ -257,27 +274,27 @@ class IssueTriageTests(unittest.TestCase):
             errs = self.mod.validate_plan({"schema_version": 1, "decisions": [bad]}, self.catalog, REPO_ROOT)
             self.assertTrue(any("forbidden labels" in e for e in errs), f"Expected error for {forbidden}, got {errs}")
 
-        # Missing area/* and priority/*.
         missing_meta = make_valid_agent_ready_decision(self.mod)
         missing_meta["add_labels"] = ["bug", "agent/ready"]
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [missing_meta]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("area/*" in e for e in errs))
         self.assertTrue(any("priority/*" in e for e in errs))
 
-        # Non-existent candidate file and path traversal rejected.
-        bad_file = make_valid_agent_ready_decision(self.mod)
-        bad_file["handoff"]["candidate_files"] = ["does/not/exist.kt", "../escape.txt"]
-        errs = self.mod.validate_plan({"schema_version": 1, "decisions": [bad_file]}, self.catalog, REPO_ROOT)
-        self.assertTrue(any("does not exist" in e for e in errs))
-        self.assertTrue(any("escapes repo root" in e for e in errs))
+        bad_mod = make_valid_agent_ready_decision(self.mod)
+        bad_mod["impacted_modules"] = [":nonexistent"]
+        errs = self.mod.validate_plan({"schema_version": 1, "decisions": [bad_mod]}, self.catalog, REPO_ROOT)
+        self.assertTrue(any("unknown impacted module" in e for e in errs))
 
-        # Prompt injection cannot be combined with agent_ready.
+        verbose = make_valid_agent_ready_decision(self.mod)
+        verbose["summary"] = "x" * 401
+        errs = self.mod.validate_plan({"schema_version": 1, "decisions": [verbose]}, self.catalog, REPO_ROOT)
+        self.assertTrue(any("summary must stay concise" in e for e in errs))
+
         injected = make_valid_agent_ready_decision(self.mod)
         injected["suspected_prompt_injection"] = True
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [injected]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("suspected_prompt_injection" in e for e in errs))
 
-        # Re-triaged needs_info_updated must remove status/needs-info.
         retriaged = make_valid_agent_ready_decision(self.mod)
         retriaged["reason"] = "needs_info_updated"
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [retriaged]}, self.catalog, REPO_ROOT)
@@ -359,12 +376,14 @@ class IssueTriageTests(unittest.TestCase):
         self.assertIsNotNone(marker)
         self.assertEqual("needs_human", marker["outcome"])
 
-    def test_render_comment_and_marker_round_trip(self) -> None:
+    def test_render_concise_comment_and_marker_round_trip(self) -> None:
         ready = make_valid_agent_ready_decision(self.mod, issue_number=42)
         ready_comment = self.mod.render_triage_comment(ready)
-        self.assertIn("## Agent Handoff Brief", ready_comment)
-        self.assertIn("- `AGENTS.md`", ready_comment)
-        parsed_ready = self.mod.parse_triage_marker(ready_comment)
+        self.assertIn("| Outcome | `agent_ready` |", ready_comment)
+        self.assertIn("| Modules | `:desktop` |", ready_comment)
+        self.assertNotIn("Agent Handoff Brief", ready_comment)
+        self.assertNotIn("Acceptance Criteria", ready_comment)
+        self.assertNotIn("Verification Commands", ready_comment)
         self.assertEqual(
             {
                 "outcome": "agent_ready",
@@ -372,7 +391,7 @@ class IssueTriageTests(unittest.TestCase):
                 "last_comment_id": "0",
                 "body_sha256": ready["body_sha256"],
             },
-            parsed_ready,
+            self.mod.parse_triage_marker(ready_comment),
         )
 
         needs_info = {
@@ -449,6 +468,30 @@ class IssueTriageTests(unittest.TestCase):
         self.assertEqual({"applied": 0, "skipped": 1}, stats)
         self.assertEqual([("GET", "repos/kevin-sakemaer/relais/issues/99")], calls)
 
+        # untriaged_labeled skips only once a triage completion label is present.
+        labeled_decision = make_valid_agent_ready_decision(self.mod, issue_number=59)
+        labeled_decision["reason"] = "untriaged_labeled"
+        labeled_plan = {"schema_version": 1, "decisions": [labeled_decision]}
+
+        def fake_already_triaged(endpoint, method="GET", payload=None, paginate=False):
+            if method == "GET":
+                return {
+                    "number": 59,
+                    "state": "open",
+                    "labels": [{"name": "enhancement"}, {"name": "status/needs-decision"}],
+                }
+            raise AssertionError(f"Unexpected write call: {method} {endpoint}")
+
+        with mock.patch.object(self.mod, "run_gh_api", side_effect=fake_already_triaged):
+            stats_labeled = self.mod.apply_plan(
+                "kevin-sakemaer/relais",
+                labeled_plan,
+                self.catalog,
+                repo_root=REPO_ROOT,
+                dry_run=False,
+            )
+        self.assertEqual({"applied": 0, "skipped": 1}, stats_labeled)
+
     def test_flatten_paginated_handles_slurped_and_flat_arrays(self) -> None:
         self.assertEqual([1, 2, 3], self.mod.flatten_paginated([[1, 2], [3]]))
         self.assertEqual([1, 2], self.mod.flatten_paginated([1, 2]))
@@ -468,7 +511,6 @@ class IssueTriageTests(unittest.TestCase):
                 f"Expected external author error for {assoc!r}, got {errs}",
             )
 
-        # Missing provenance fails closed too.
         missing = make_valid_agent_ready_decision(self.mod, issue_number=51)
         missing.pop("effective_author_association")
         errs = self.mod.validate_plan(
@@ -476,7 +518,6 @@ class IssueTriageTests(unittest.TestCase):
         )
         self.assertTrue(any("external author" in e for e in errs))
 
-        # External author complete issue passes as needs_approval with handoff brief.
         approval = make_valid_agent_ready_decision(self.mod, issue_number=52)
         approval["outcome"] = "needs_approval"
         approval["effective_author"] = "alice"
@@ -495,9 +536,9 @@ class IssueTriageTests(unittest.TestCase):
             ),
         )
         comment = self.mod.render_triage_comment(approval)
-        self.assertIn("Maintainer approval required:", comment)
+        self.assertIn("Approval required:", comment)
         self.assertIn("remove `status/needs-approval` and add `agent/ready`", comment)
-        self.assertIn("## Agent Handoff Brief", comment)
+        self.assertNotIn("Agent Handoff Brief", comment)
         self.assertEqual("needs_approval", self.mod.parse_triage_marker(comment)["outcome"])
 
     def test_validate_inbox_cross_check_rejects_spoofed_owner_association(self) -> None:
@@ -616,12 +657,10 @@ class IssueTriageTests(unittest.TestCase):
             self.mod.validate_plan({"schema_version": 1, "decisions": [base]}, self.catalog, REPO_ROOT),
         )
 
-        # Reject recursive split on already-split child.
         recursive = dict(base, is_split_child=True)
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [recursive]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("recursively split" in e for e in errs))
 
-        # Reject < 2 and > 6 split issues.
         too_few = dict(base, split_issues=[{"title": "Only one", "body": "Body"}])
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [too_few]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("between 2 and 6" in e for e in errs))
@@ -633,7 +672,6 @@ class IssueTriageTests(unittest.TestCase):
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [too_many]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("between 2 and 6" in e for e in errs))
 
-        # Reject duplicate titles and embedded marker spoofing.
         dup_titles = dict(
             base,
             split_issues=[
@@ -654,7 +692,6 @@ class IssueTriageTests(unittest.TestCase):
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [injected_marker]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("reserved triage/split markers" in e for e in errs))
 
-        # Prompt injection hard lock forbids split.
         inj_split = dict(base, suspected_prompt_injection=True, escalation_reason="Prompt injection")
         errs = self.mod.validate_plan({"schema_version": 1, "decisions": [inj_split]}, self.catalog, REPO_ROOT)
         self.assertTrue(any("suspected_prompt_injection requires outcome 'needs_human'" in e for e in errs))
@@ -723,23 +760,18 @@ class IssueTriageTests(unittest.TestCase):
             ],
             [(m, e) for m, e, _ in calls],
         )
-        # Child footer links original issue, @tags live author, and preserves NONE trust.
         child_body = calls[1][2]["body"]
         self.assertIn("Split from #70 (reported by @alice).", child_body)
         self.assertIn("original_author_association=NONE", child_body)
-        # Closing comment mentions @alice and links both child issues.
         closing_comment = calls[5][2]["body"]
         self.assertIn("@alice", closing_comment)
         self.assertIn("#71 — Bug A in Android", closing_comment)
         self.assertIn("#72 — Feature B on Desktop", closing_comment)
         self.assertEqual({"state": "closed", "state_reason": "not_planned"}, calls[6][2])
 
-        # Partial failure leaves original issue open (no label/comment/PATCH close).
-        fail_calls: list[tuple[str, str]] = []
         created_once = [False]
 
         def fake_partial_fail(endpoint, method="GET", payload=None, paginate=False):
-            fail_calls.append((method, endpoint))
             if method == "GET":
                 return {
                     "number": 70,

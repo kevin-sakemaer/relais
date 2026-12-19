@@ -54,7 +54,25 @@ VALID_OUTCOMES = frozenset(
     }
 )
 
-VALID_REASONS = frozenset({"new_unlabeled", "needs_info_updated"})
+VALID_REASONS = frozenset({"new_unlabeled", "untriaged_labeled", "needs_info_updated"})
+
+TRIAGE_DONE_LABELS = frozenset(
+    {
+        "agent/ready",
+        "agent/in-progress",
+        "agent/blocked",
+        "status/needs-info",
+        "status/needs-approval",
+        "status/needs-decision",
+        "status/needs-human",
+        "status/split",
+        "duplicate",
+        "invalid",
+        "wontfix",
+        "security",
+        "question",
+    }
+)
 
 ACTIONABLE_TYPE_LABELS = frozenset(
     {"bug", "enhancement", "documentation", "accessibility", "chore"}
@@ -99,6 +117,7 @@ MAX_SPLIT_ISSUES = 6
 MIN_SPLIT_ISSUES = 2
 MAX_SPLIT_TITLE_CHARS = 200
 MAX_SPLIT_BODY_CHARS = 15000
+MAX_SUMMARY_CHARS = 400
 MAX_UNTRUSTED_CHARS = 20000
 SHA16_RE = re.compile(r"^[0-9a-f]{16}$")
 HEX_COLOR_RE = re.compile(r"^[0-9a-fA-F]{6}$")
@@ -412,6 +431,15 @@ def select_triage_candidates(
             continue
 
         label_set = set(labels)
+        has_triage_marker = any(
+            parse_triage_marker(c.get("body") or "") is not None for c in comments
+        )
+        if not (label_set & TRIAGE_DONE_LABELS) and not has_triage_marker:
+            candidates.append(
+                _build_candidate_record(issue, "untriaged_labeled", 0, comments)
+            )
+            continue
+
         if (
             "status/needs-info" in label_set
             and "status/needs-human" not in label_set
@@ -501,60 +529,28 @@ def build_recent_issues_index(
     return index
 
 
-def _validate_handoff(
-    handoff: Any,
-    repo_root: pathlib.Path,
+def _validate_triage_routing(
+    decision: dict[str, Any],
     prefix: str,
-    outcome_label: str = "agent_ready",
+    outcome_label: str,
 ) -> list[str]:
+    """Validate concise triage-only routing metadata without requiring an implementation plan."""
     errors: list[str] = []
-    if not isinstance(handoff, dict):
-        return [f"{prefix}: {outcome_label} requires a 'handoff' object"]
-    if not _is_nonempty_str(handoff.get("problem")):
-        errors.append(f"{prefix}: handoff.problem must be a non-empty string")
+    summary = decision.get("summary")
+    if not _is_nonempty_str(summary):
+        errors.append(f"{prefix}: outcome '{outcome_label}' requires a concise non-empty summary")
+    elif len(summary.strip()) > MAX_SUMMARY_CHARS:
+        errors.append(
+            f"{prefix}: summary must stay concise (<= {MAX_SUMMARY_CHARS} chars, got {len(summary.strip())})"
+        )
 
-    modules = handoff.get("impacted_modules")
+    modules = decision.get("impacted_modules")
     if not isinstance(modules, list) or not modules:
-        errors.append(f"{prefix}: handoff.impacted_modules must be a non-empty list")
+        errors.append(f"{prefix}: outcome '{outcome_label}' requires non-empty impacted_modules")
     else:
         for mod in modules:
             if mod not in VALID_MODULES:
                 errors.append(f"{prefix}: unknown impacted module '{mod}'")
-
-    candidate_files = handoff.get("candidate_files")
-    if not isinstance(candidate_files, list) or not candidate_files:
-        errors.append(f"{prefix}: handoff.candidate_files must be a non-empty list")
-    else:
-        root_resolved = repo_root.resolve()
-        for rel_path in candidate_files:
-            if not _is_nonempty_str(rel_path):
-                errors.append(f"{prefix}: handoff.candidate_files entries must be non-empty strings")
-                continue
-            posix = pathlib.PurePosixPath(rel_path)
-            if posix.is_absolute() or ".." in posix.parts:
-                errors.append(f"{prefix}: handoff.candidate_files path escapes repo root: '{rel_path}'")
-                continue
-            resolved = (root_resolved / rel_path).resolve()
-            if not resolved.is_relative_to(root_resolved):
-                errors.append(f"{prefix}: handoff.candidate_files path escapes repo root: '{rel_path}'")
-                continue
-            if not resolved.exists():
-                errors.append(f"{prefix}: handoff.candidate_files path does not exist: '{rel_path}'")
-
-    for field in ("acceptance_criteria", "verification_commands"):
-        values = handoff.get(field)
-        if (
-            not isinstance(values, list)
-            or not values
-            or not all(_is_nonempty_str(v) for v in values)
-        ):
-            errors.append(f"{prefix}: handoff.{field} must be a non-empty list of strings")
-
-    constraints = handoff.get("architecture_constraints")
-    if constraints is not None and (
-        not isinstance(constraints, list) or not all(_is_nonempty_str(v) for v in constraints)
-    ):
-        errors.append(f"{prefix}: handoff.architecture_constraints must be a list of strings")
     return errors
 
 
@@ -741,7 +737,7 @@ def _validate_decision(
             errors.append(f"{prefix}: outcome 'agent_ready' requires at least one area/* label")
         if len(priority_labels) != 1:
             errors.append(f"{prefix}: outcome 'agent_ready' requires exactly one priority/* label")
-        errors.extend(_validate_handoff(decision.get("handoff"), repo_root, prefix, "agent_ready"))
+        errors.extend(_validate_triage_routing(decision, prefix, "agent_ready"))
         return errors
 
     if "agent/ready" in add_set:
@@ -767,9 +763,7 @@ def _validate_decision(
             errors.append(
                 f"{prefix}: outcome 'needs_approval' requires exactly one priority/* label"
             )
-        errors.extend(
-            _validate_handoff(decision.get("handoff"), repo_root, prefix, "needs_approval")
-        )
+        errors.extend(_validate_triage_routing(decision, prefix, "needs_approval"))
     elif outcome == "split":
         if decision.get("is_split_child") is True:
             errors.append(f"{prefix}: cannot recursively split an issue already created by split")
@@ -936,26 +930,17 @@ def _render_handoff_comment(
     related_lines: list[str],
     marker: str,
 ) -> str:
-    handoff = decision["handoff"]
-    modules = ", ".join(f"`{m}`" for m in handoff["impacted_modules"])
-    files_block = "\n".join(f"- `{path}`" for path in handoff["candidate_files"])
-    criteria_block = "\n".join(f"- [ ] {item.strip()}" for item in handoff["acceptance_criteria"])
-    commands_block = "\n".join(cmd.strip() for cmd in handoff["verification_commands"])
-    constraints = handoff.get("architecture_constraints") or []
-    constraints_section = ""
-    if constraints:
-        bullets = "\n".join(f"- {item.strip()}" for item in constraints)
-        constraints_section = f"\n### Architecture Constraints\n\n{bullets}\n"
+    modules = ", ".join(f"`{m}`" for m in decision.get("impacted_modules") or [])
     related_section = ""
     if related_lines:
         related_section = "\n### Related Issues\n\n" + "\n".join(related_lines) + "\n"
     approval_callout = ""
     if outcome == "needs_approval":
         approval_callout = (
-            "\n> **Maintainer approval required:** This issue comes from an external author. "
-            "To approve autonomous implementation by Agent #2, remove `status/needs-approval` "
-            "and add `agent/ready`.\n"
+            "\n> **Approval required:** External author — remove `status/needs-approval` "
+            "and add `agent/ready` to approve implementation.\n"
         )
+    modules_row = f"| Modules | {modules} |\n" if modules else ""
     return (
         "### Automated Triage\n\n"
         f"{summary}\n"
@@ -963,15 +948,8 @@ def _render_handoff_comment(
         "| Field | Value |\n"
         "| --- | --- |\n"
         f"| Outcome | `{outcome}` |\n"
-        f"| Labels | {labels_display} |\n\n"
-        "## Agent Handoff Brief\n\n"
-        f"### Problem\n\n{handoff['problem'].strip()}\n\n"
-        f"### Impacted Modules\n\n{modules}\n\n"
-        f"### Verified Candidate Files\n\n{files_block}\n"
-        f"{constraints_section}\n"
-        f"### Acceptance Criteria\n\n{criteria_block}\n\n"
-        "### Verification Commands\n\n"
-        f"```bash\n{commands_block}\n```\n"
+        f"| Labels | {labels_display} |\n"
+        f"{modules_row}"
         f"{related_section}\n"
         f"{marker}"
     )
@@ -1189,6 +1167,13 @@ def apply_plan(
             print(f"SKIP issue #{num}: maintainer already labeled issue ({sorted(live_labels)})")
             stats["skipped"] += 1
             continue
+        if decision["reason"] == "untriaged_labeled" and (live_labels & TRIAGE_DONE_LABELS):
+            print(
+                f"SKIP issue #{num}: maintainer already triaged issue "
+                f"({sorted(live_labels & TRIAGE_DONE_LABELS)})"
+            )
+            stats["skipped"] += 1
+            continue
         if (
             decision["reason"] == "needs_info_updated"
             and "status/needs-info" not in live_labels
@@ -1339,7 +1324,9 @@ def _cmd_collect(args: argparse.Namespace) -> int:
         if "pull_request" in issue:
             continue
         labels = set(_extract_label_names(issue))
-        if (not labels or "status/needs-info" in labels) and int(issue.get("comments", 0)) > 0:
+        if (not (labels & TRIAGE_DONE_LABELS) or "status/needs-info" in labels) and int(
+            issue.get("comments", 0)
+        ) > 0:
             num = int(issue["number"])
             comments_by_issue[num] = run_gh_api(
                 f"repos/{args.repo}/issues/{num}/comments?per_page=100",

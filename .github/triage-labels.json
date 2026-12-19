@@ -136,7 +136,7 @@
     {
       "name": "status/needs-approval",
       "color": "f59e0b",
-      "description": "Triaged with handoff brief; waiting for maintainer approval before agent/ready",
+      "description": "Triaged and ready for review; waiting for maintainer approval before agent/ready",
       "category": "status"
     },
     {
