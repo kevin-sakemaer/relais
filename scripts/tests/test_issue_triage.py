@@ -118,7 +118,7 @@ class IssueTriageTests(unittest.TestCase):
     def test_issue_templates_and_security_policy_invariants(self) -> None:
         config_src = (TEMPLATES_DIR / "config.yml").read_text(encoding="utf-8")
         self.assertIn("blank_issues_enabled: false", config_src)
-        self.assertIn("/security/advisories/new", config_src)
+        self.assertNotIn("/security/advisories/new", config_src)
         self.assertIn("/wiki", config_src)
 
         for form_name in ("bug_report.yml", "feature_request.yml", "question.yml"):

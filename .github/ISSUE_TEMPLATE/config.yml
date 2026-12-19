@@ -1,8 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a Security Vulnerability
-    url: https://github.com/kevin-sakemaer/relais/security/advisories/new
-    about: Please report security or cryptography vulnerabilities privately instead of opening a public issue.
   - name: User Guide & Documentation (Wiki)
     url: https://github.com/kevin-sakemaer/relais/wiki
     about: Browse the illustrated user guide for Android Phone, Android Tablet, and Desktop before filing a question.
