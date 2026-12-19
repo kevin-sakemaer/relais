@@ -47,6 +47,7 @@ python3 scripts/triage-issues.py sync-labels
 - **`status/needs-info` round cap**: Capped at **2 automated rounds**. On the third cycle without enough clarity, the validator forces escalation to `status/needs-human` and removes `status/needs-info`.
 - **Prompt injection hard lock**: Suspected prompt injections are locked to `status/needs-human` with a fixed neutral comment (never triggering `split` or `agent/ready` and never echoing untrusted text).
 - **Security routing**: Security reports always receive `security` + `status/needs-human` and direct the reporter to **GitHub Private Vulnerability Reporting** (`SECURITY.md`).
+- **External / off-project command closure (`outcome: "external_command"`)**: External-author issues containing unauthorized/off-project commands (such as `curl | sh`, `bash -c`, destructive shell commands, reverse shells, credential probing, or unauthorized `gh`/`git` write commands) are closed automatically as `not_planned` with `invalid` and a neutral English warning (never echoing the raw command) stating that repeating this behavior will result in blocking the account from the repository. Repeat offenders additionally receive `status/needs-human` so the maintainer can block the account.
 
 ## Setting Up the Antigravity `/automation`
 
@@ -68,21 +69,6 @@ When `/automation` runs its guided permission setup, grant only:
 
 Do **not** grant `git push`, `gh pr merge`, `gh issue close`, or arbitrary file writes inside the repository.
 
-## Contract for Agent #2 (Implementation Agent)
+## Downstream Multi-Agent Delivery Pipeline
 
-A downstream coding agent consumes triaged issues as follows:
-
-1. **Poll queue (highest priority first: `p0` -> `p1` -> `p2` -> `p3`)**:
-   ```bash
-   gh issue list -R kevin-sakemaer/relais --state open \
-     --label "agent/ready" \
-     --search "-label:agent/in-progress -label:agent/blocked -label:status/needs-approval" \
-     --json number,title,labels,url
-   ```
-2. **Claim the issue before editing code**:
-   ```bash
-   gh issue edit <number> -R kevin-sakemaer/relais --add-label "agent/in-progress"
-   ```
-3. **Read the original issue** (plus the concise triage classification comment for `area/*`, `priority/*`, and impacted modules) and design the implementation directly from the current codebase.
-4. **Implement & verify**: branch from `main`, include anti-regression tests for bugfixes, keep all main `.kt` files `<= 400` lines, pass all local checks and 100% Kover gates, and open a Pull Request referencing `Closes #<number>`.
-5. **On blocker**: remove `agent/in-progress`, add `agent/blocked`, and post a concise comment explaining what blocked implementation.
+Triaged issues stay in **Backlog** (`stage/backlog`). Bugs go through `bug-repro` while still in Backlog; once promoted to **Todo** on the GitHub Project v2 board, issues flow through the modular single-responsibility pipeline documented in **[`docs/agent-pipeline.md`](agent-pipeline.md)** (`bug-repro` -> `grill-me` [skipped for bugs] -> `acceptance-criteria` -> `dev-implement` -> CI gate -> `tech-review` + `ac-review` -> `pr-criticality` -> maintainer approval if critical -> `pr-merge`).

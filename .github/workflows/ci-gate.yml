@@ -1,0 +1,32 @@
+name: CI Gate
+
+on:
+  workflow_run:
+    workflows: ["CI Verification"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  checks: read
+
+concurrency:
+  group: ci-gate
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Advance or Rework stage/ci Pull Requests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted main branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Run deterministic CI gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/pipeline.py ci-gate
