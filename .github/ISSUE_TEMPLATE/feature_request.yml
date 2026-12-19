@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a new capability or improvement for Relais.
+title: "[Feature]: "
+body:
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Target platform(s)
+      options:
+        - label: Android
+        - label: Desktop (Linux / macOS / Windows)
+        - label: Shared / Both
+        - label: Website / Packaging
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What problem does this solve or what workflow would it improve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_behavior
+    attributes:
+      label: Proposed behavior
+      description: Describe the expected behavior, UX, or scope as clearly as possible.
+    validations:
+      required: true
+
+  - type: textarea
+    id: interop_privacy_impact
+    attributes:
+      label: Reticulum / LXMF / LXST interoperability or privacy impact
+      description: Optional notes on protocol compatibility (Sideband, Columba, MeshChat, NomadNet) or default-closed privacy expectations.
+    validations:
+      required: false

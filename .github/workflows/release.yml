@@ -59,6 +59,8 @@ jobs:
     name: Verify before Release
     needs: detect-version
     uses: ./.github/workflows/ci.yml
+    with:
+      full_suite: ${{ needs.detect-version.outputs.should_release == 'true' }}
 
   build-android:
     name: Build Signed Android APK
