@@ -68,6 +68,7 @@ class OpenIssueSkillTests(unittest.TestCase):
             "English only",
             "Show Preview & Wait for Confirmation",
             "no full spec",
+            "`[Question]: <concise summary>`",
             "`[Docs]: <concise summary>`",
             "`[Chore]: <concise summary>`",
         ):
@@ -76,7 +77,6 @@ class OpenIssueSkillTests(unittest.TestCase):
         template_prefixes = {
             "bug_report.yml": "[Bug]:",
             "feature_request.yml": "[Feature]:",
-            "question.yml": "[Question]:",
         }
         for template_name, expected_prefix in template_prefixes.items():
             template_src = (TEMPLATES_DIR / template_name).read_text(encoding="utf-8")

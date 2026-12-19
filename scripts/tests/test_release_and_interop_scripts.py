@@ -97,6 +97,14 @@ class WorkflowInvariantsTests(unittest.TestCase):
         self.assertIn("runs-on: macos-latest", release_src)
         self.assertIn("--is-latest-tag", release_src)
         self.assertIn('"$LATEST_FLAG"', release_src)
+        self.assertIn("discussions: write", release_src)
+
+        create_lines = [line for line in release_src.splitlines() if "gh release create " in line]
+        edit_lines = [line for line in release_src.splitlines() if "gh release edit " in line]
+        self.assertEqual(1, len(create_lines))
+        self.assertEqual(1, len(edit_lines))
+        self.assertIn('--discussion-category "Announcements"', create_lines[0])
+        self.assertNotIn("--discussion-category", edit_lines[0])
 
     def test_workflows_use_node24_compatible_action_majors(self) -> None:
         deprecated_pins = (

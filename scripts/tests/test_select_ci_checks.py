@@ -74,7 +74,9 @@ class SelectCiChecksRulesTests(unittest.TestCase):
             "packaging/README.md",
             ".github/pull_request_template.md",
             ".github/CODEOWNERS",
+            "CODE_OF_CONDUCT.md",
             ".github/ISSUE_TEMPLATE/bug_report.md",
+            ".github/DISCUSSION_TEMPLATE/q-a.yml",
             "docs/screenshots/desktop-calls.png",
         ]
         for path in paths:

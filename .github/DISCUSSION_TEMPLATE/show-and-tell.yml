@@ -1,0 +1,23 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share how you use Relais: home or off-grid mesh setups, self-hosted TCP/propagation relays, NomadNet pages, interoperability tests with Sideband/Columba/MeshChat, or hardware experiments!
+
+        **Privacy reminder:** Please redact personal Reticulum destination hashes, real public IPs, GPS coordinates, and private keys from screenshots or configs before posting.
+
+  - type: textarea
+    id: showcase
+    attributes:
+      label: What are you sharing?
+      description: Tell the community about your setup, experiment, or project.
+    validations:
+      required: true
+
+  - type: input
+    id: setup
+    attributes:
+      label: Platform(s), hardware & transport(s) (optional)
+      placeholder: "Android 15 + Linux AppImage over local Wi-Fi and self-hosted rnsd TCP relay"
+    validations:
+      required: false

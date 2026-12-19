@@ -30,6 +30,7 @@
   "footer_tagline": "Free, open-source private messaging, voice and video calls across Android, Linux, macOS, and Windows.",
   "footer_attribution": "Licensed under the Reticulum License (Kevin Segaud). Built on the open Reticulum network (Mark Qvist) with Compose Multiplatform, MapLibre, and OpenStreetMap (ODbL).",
   "footer_releases": "Releases",
+  "footer_discussions": "Discussions",
   "footer_issues": "Issues",
   "footer_switch_lang": "Version française",
 
@@ -45,7 +46,8 @@
     { "label": "Relais vs RCS", "hint": "Compare", "action": "/compare/rcs/" },
     { "label": "Toggle Light / Dark Theme", "hint": "Theme", "action": "toggle-theme" },
     { "label": "Passer en Français (/fr/)", "hint": "Lang", "action": "/fr/" },
-    { "label": "Open GitHub Repository", "hint": "External", "action": "https://github.com/kevin-sakemaer/relais" }
+    { "label": "Open GitHub Repository", "hint": "External", "action": "https://github.com/kevin-sakemaer/relais" },
+    { "label": "Open GitHub Discussions (Q&A & Community)", "hint": "Community", "action": "https://github.com/kevin-sakemaer/relais/discussions" }
   ],
 
   "home": {

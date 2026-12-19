@@ -8,6 +8,7 @@
     <a href="https://relais.sakemaer.fr/">Official Website (EN)</a> ·
     <a href="https://relais.sakemaer.fr/fr/">Site officiel (FR)</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/wiki">User Guide (Wiki)</a> ·
+    <a href="https://github.com/kevin-sakemaer/relais/discussions">Discussions</a> ·
     <a href="https://github.com/kevin-sakemaer/relais/releases/latest">Download</a> ·
     <a href="docs/screenshots/README.md">Screenshots Gallery</a> ·
     <a href="#donate">Donate</a>
@@ -77,6 +78,7 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 ## Learn More
 
 - **[User Guide (GitHub Wiki)](https://github.com/kevin-sakemaer/relais/wiki)**: Complete illustrated documentation of every UI screen and mesh feature across Android Phone, Android Tablet, and Desktop.
+- **[GitHub Discussions](https://github.com/kevin-sakemaer/relais/discussions)**: Community Q&A, early feature ideas, Show and Tell setups, and release announcements. Participation is governed by our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 - **[ARCHITECTURE.md](ARCHITECTURE.md)**: Module breakdown, cryptography stack, Reticulum `1.6.2` / LXMF `1.3.2` / LXST `0.6.2` protocols, and CI/CD pipelines.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: Prerequisites, building Android/Desktop, running tests, engineering rules, and Pull Request workflow.
 - **[packaging/README.md](packaging/README.md)**: Detailed Desktop packaging guide (`tar.gz`, `AppImage`, `Flatpak`, `dmg`, `msi`).

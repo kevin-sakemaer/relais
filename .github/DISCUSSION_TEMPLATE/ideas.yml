@@ -1,0 +1,44 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use **Ideas** to explore new features, UX improvements, or Reticulum/LXMF/LXST workflows with the community. Once an idea has a concrete scope, it can be turned into a tracked feature request issue.
+
+        Please keep Relais's core principles in mind: default-closed privacy, serverless operation, and interoperability with Sideband, Columba, MeshChat, and NomadNet.
+
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Target area(s)
+      options:
+        - label: Android
+        - label: Desktop (Linux / macOS / Windows)
+        - label: Shared / Both
+        - label: Protocol / Reticulum interoperability
+        - label: Documentation / Packaging / Website
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What situation, limitation, or workflow would this improve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed idea
+      description: Describe how you envision this working.
+    validations:
+      required: true
+
+  - type: textarea
+    id: interop_privacy
+    attributes:
+      label: Interoperability or privacy considerations (optional)
+      description: Notes on Reticulum/LXMF/LXST compatibility or default-closed privacy expectations.
+    validations:
+      required: false

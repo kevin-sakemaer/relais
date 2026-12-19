@@ -1,0 +1,52 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome to **Relais Q&A**! Before posting, please check the [illustrated User Guide (Wiki)](https://github.com/kevin-sakemaer/relais/wiki) and [README.md](https://github.com/kevin-sakemaer/relais/blob/main/README.md).
+
+        **Privacy & security reminder:** Please **do not** share private keys, `.relaisbackup` passphrases, real public IPs, GPS coordinates, or personal Reticulum destination hashes. For security vulnerabilities, use [Private Vulnerability Reporting](https://github.com/kevin-sakemaer/relais/security/advisories/new) instead.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (Phone)
+        - Android (Tablet)
+        - Linux
+        - macOS (experimental)
+        - Windows (experimental)
+        - Multi-platform / General
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Relais version (optional)
+      description: Version shown in Settings -> About (e.g., 0.5.2) or commit SHA if built from source.
+      placeholder: "0.5.2"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Reticulum transport / peer context (optional)
+      options:
+        - Not applicable
+        - Local Wi-Fi (AutoInterface)
+        - Bluetooth LE
+        - Internet / TCP Relay
+        - LoRa RNode (experimental)
+        - Interop (Sideband / Columba / MeshChat / NomadNet)
+    validations:
+      required: false
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: Describe what you are trying to do, what you observed, and where you got stuck.
+    validations:
+      required: true

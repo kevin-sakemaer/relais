@@ -289,6 +289,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      discussions: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -331,7 +332,7 @@ jobs:
             gh release edit "$TAG" --title "Relais $TAG" --notes-file release-notes.md "$LATEST_FLAG"
             gh release upload "$TAG" release-assets/* --clobber
           else
-            gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md "$LATEST_FLAG"
+            gh release create "$TAG" release-assets/* --title "Relais $TAG" --notes-file release-notes.md --discussion-category "Announcements" "$LATEST_FLAG"
           fi
 
       - name: Trigger GitHub Pages refresh
