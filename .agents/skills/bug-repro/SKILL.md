@@ -76,4 +76,4 @@ End with a concise Markdown table:
 
 | Issue | Stage | Outcome | Next Step |
 | --- | --- | --- | --- |
-| `#42` | `stage/backlog` | `confirmed` | Wait for maintainer promotion to `Todo` (skips `Grill Me`) |
+| `#42` | `stage/backlog` | `confirmed` | Wait for maintainer to set Issue status to `Todo` (skips `Grill Me`) |

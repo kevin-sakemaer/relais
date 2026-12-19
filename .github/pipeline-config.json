@@ -2,18 +2,24 @@
   "schema_version": 1,
   "repo": "kevin-sakemaer/relais",
   "owner": "kevin-sakemaer",
-  "project": {
-    "owner_type": "user",
-    "owner": "kevin-sakemaer",
-    "number_env": "RELAIS_PROJECT_NUMBER",
-    "status_field_name": "Status",
-    "columns": {
-      "backlog": ["Backlog"],
-      "todo": ["Todo", "Ready"],
-      "in_progress": ["In Progress", "In progress"],
-      "in_review": ["In Review", "In review"],
-      "waiting_approval": ["Waiting Approval", "Waiting approval", "In Review", "In review"],
-      "done": ["Done"]
+  "issue_statuses": {
+    "draft_id": 0,
+    "backlog_id": 2,
+    "todo_id": 3,
+    "in_progress_id": 4,
+    "in_review_id": 8,
+    "done_id": 5,
+    "not_planned_id": 6,
+    "duplicate_id": 7,
+    "names": {
+      "draft": "Draft",
+      "backlog": "Backlog",
+      "todo": "Todo",
+      "in_progress": "In progress",
+      "in_review": "In review",
+      "done": "Done",
+      "not_planned": "Not planned",
+      "duplicate": "Duplicate"
     }
   },
   "limits": {

@@ -917,6 +917,26 @@ class IssueTriageTests(unittest.TestCase):
                     repo_root=REPO_ROOT,
                 )
 
+    def test_collect_skips_draft_native_status_issues(self) -> None:
+        open_issues = [
+            {
+                "number": 100,
+                "title": "Draft idea",
+                "body": "",
+                "status": {"id": 0, "name": "Draft", "category": "backlog"},
+                "labels": [],
+            },
+            {
+                "number": 101,
+                "title": "Backlog bug",
+                "body": "",
+                "status": {"id": 2, "name": "Backlog", "category": "backlog"},
+                "labels": [],
+            },
+        ]
+        cands = self.mod.select_triage_candidates(open_issues, {})
+        self.assertEqual([101], [c["number"] for c in cands])
+
 
 if __name__ == "__main__":
     unittest.main()

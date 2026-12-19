@@ -65,7 +65,7 @@ For every candidate in `candidates`, perform these checks in strict order:
      - If `previous_round >= 2`: escalate with `outcome: "needs_human"`, `add_labels: ["status/needs-human"]`, `remove_labels: ["status/needs-info"]`, and a short `escalation_reason`.
    - **Needs product/architecture tradeoff** (e.g., wire changes outside `0x5201..0x5206`, relaxing privacy defaults, `DB_VERSION`/vault format changes): `outcome: "needs_decision"`, `add_labels: ["enhancement", "status/needs-decision", ...]`.
    - **Complete, clear, non-security Bug / Enhancement / Docs / Chore**:
-     - Triaged issues remain in **Backlog** (`stage/backlog` synced by `scripts/project-sync.py`). Bugs are picked up in Backlog by `bug-repro` before promotion; the maintainer moves issues from `Backlog` to `Todo` on the GitHub Project board to start implementation.
+     - Triaged issues remain in **Backlog** (`stage/backlog` synced by `scripts/issue-status-sync.py`). `Draft` issues are skipped automatically until moved to `Backlog`. Bugs are picked up in Backlog by `bug-repro` before promotion; set the native GitHub Issue status to **`Todo`** to start the delivery pipeline.
      - Required labels: at least one actionable type (`bug`, `enhancement`, `documentation`, `accessibility`, `chore`), at least one `area/*`, and exactly one `priority/*`.
      - If **owner issue** (`effective_author_association == "OWNER"` and `is_external_author == false`): `outcome: "agent_ready"` with `"agent/ready"`.
      - If **external author** (`is_external_author == true`): `outcome: "needs_approval"` with `"status/needs-approval"` (never `"agent/ready"`).

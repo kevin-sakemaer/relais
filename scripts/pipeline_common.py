@@ -219,9 +219,39 @@ def load_pipeline_config(
     cfg = json.loads(config_path.read_text(encoding="utf-8"))
     if cfg.get("schema_version") != 1:
         raise ValueError(f"Unsupported pipeline config schema_version in {config_path}")
-    for section in ("repo", "owner", "project", "limits", "criticality", "ci"):
+    for section in ("repo", "owner", "issue_statuses", "limits", "criticality", "ci"):
         if section not in cfg:
             raise ValueError(f"Missing required section '{section}' in {config_path}")
+    statuses = cfg["issue_statuses"]
+    if not isinstance(statuses, dict):
+        raise ValueError("issue_statuses must be an object")
+    for key in (
+        "draft_id",
+        "backlog_id",
+        "todo_id",
+        "in_progress_id",
+        "in_review_id",
+        "done_id",
+        "not_planned_id",
+        "duplicate_id",
+    ):
+        if not is_strict_int(statuses.get(key)) or statuses[key] < 0:
+            raise ValueError(f"issue_statuses.{key} must be an integer >= 0")
+    names = statuses.get("names")
+    if not isinstance(names, dict):
+        raise ValueError("issue_statuses.names must be an object")
+    for key in (
+        "draft",
+        "backlog",
+        "todo",
+        "in_progress",
+        "in_review",
+        "done",
+        "not_planned",
+        "duplicate",
+    ):
+        if not is_nonempty_str(names.get(key)):
+            raise ValueError(f"issue_statuses.names.{key} must be a non-empty string")
     limits = cfg["limits"]
     for key in (
         "max_grill_me_rounds",
@@ -842,5 +872,38 @@ def post_comment(
         f"repos/{repo}/issues/{number}/comments",
         method="POST",
         payload={"body": body},
+        token_env=token_env,
+    )
+
+
+def get_issue_status_id(issue: dict[str, Any]) -> int | None:
+    """Return the integer native GitHub Issue status ID, or None if unavailable."""
+    status = issue.get("status")
+    if not isinstance(status, dict):
+        return None
+    status_id = status.get("id")
+    return status_id if is_strict_int(status_id) else None
+
+
+def get_issue_status_category(issue: dict[str, Any]) -> str | None:
+    """Return the native GitHub Issue status category string, or None if unavailable."""
+    status = issue.get("status")
+    if not isinstance(status, dict):
+        return None
+    category = status.get("category")
+    return str(category).lower() if category else None
+
+
+def set_native_issue_status(
+    repo: str,
+    issue_number: int,
+    status_name: str,
+    token_env: str | None = None,
+) -> None:
+    """Update a repository issue's native GitHub planning status via REST PATCH."""
+    run_gh_api(
+        f"repos/{repo}/issues/{issue_number}",
+        method="PATCH",
+        payload={"status": status_name},
         token_env=token_env,
     )

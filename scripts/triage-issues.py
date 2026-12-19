@@ -487,6 +487,11 @@ def _build_candidate_record(
     }
 
 
+def _is_draft_issue(issue: dict[str, Any]) -> bool:
+    status = issue.get("status")
+    return isinstance(status, dict) and status.get("id") == 0
+
+
 def select_triage_candidates(
     open_issues: list[dict[str, Any]],
     comments_by_issue: dict[int, list[dict[str, Any]]],
@@ -496,6 +501,8 @@ def select_triage_candidates(
     for issue in open_issues:
         # GitHub's /issues endpoint includes pull requests unless filtered out.
         if "pull_request" in issue:
+            continue
+        if _is_draft_issue(issue):
             continue
         number = int(issue["number"])
         labels = _extract_label_names(issue)
@@ -1512,7 +1519,7 @@ def _cmd_collect(args: argparse.Namespace) -> int:
 
     comments_by_issue: dict[int, list[dict[str, Any]]] = {}
     for issue in open_issues:
-        if "pull_request" in issue:
+        if "pull_request" in issue or _is_draft_issue(issue):
             continue
         labels = set(_extract_label_names(issue))
         if any(lbl.startswith("stage/") for lbl in labels):

@@ -845,7 +845,7 @@ def _render_bug_repro_comment(dec: dict[str, Any]) -> str:
             "### Bug Reproduction — Confirmed\n\n"
             f"{dec['summary'].strip()}\n\n"
             f"**Evidence:**\n{dec['reproduction_evidence'].strip()}\n\n"
-            "This bug stays in Backlog until promoted to `Todo` on the GitHub Project board, "
+            "This bug stays in Backlog until its GitHub Issue status is set to `Todo`, "
             "where it will skip `Grill Me` and go straight to `Acceptance Criteria`.\n\n"
             f"{marker}"
         )
@@ -999,6 +999,38 @@ def _render_criticality_comment(dec: dict[str, Any], hard_triggers: list[str], e
     )
 
 
+def _sync_native_status_for_stage(
+    repo: str,
+    issue_num: int,
+    issue_obj: dict[str, Any] | None,
+    stage_label: str | None,
+    config: dict[str, Any] | None,
+) -> None:
+    if not config or not stage_label or not isinstance(issue_obj, dict):
+        return
+    current_id = pc.get_issue_status_id(issue_obj)
+    if current_id is None:
+        return
+    statuses = config["issue_statuses"]
+    names = statuses["names"]
+    if stage_label in {"stage/grill-me", "stage/ac", "stage/dev", "stage/dev-rework"}:
+        target_id = int(statuses["in_progress_id"])
+        target_name = names["in_progress"]
+    elif stage_label in {
+        "stage/ci",
+        "stage/review",
+        "stage/criticality",
+        "stage/human-approval",
+        "stage/ready-to-merge",
+    }:
+        target_id = int(statuses["in_review_id"])
+        target_name = names["in_review"]
+    else:
+        return
+    if current_id != target_id:
+        pc.set_native_issue_status(repo, issue_num, target_name)
+
+
 def _transition_pair(
     repo: str,
     pr_num: int,
@@ -1006,6 +1038,7 @@ def _transition_pair(
     stage_label: str | None,
     add_extra: list[str] | None = None,
     remove_extra: list[str] | None = None,
+    config: dict[str, Any] | None = None,
 ) -> None:
     pr_obj = pc.run_gh_api(f"repos/{repo}/issues/{pr_num}")
     pr_labels = set(pc.extract_label_names(pr_obj)) if isinstance(pr_obj, dict) else set()
@@ -1025,6 +1058,7 @@ def _transition_pair(
                 add_extra=add_extra,
                 remove_extra=remove_extra,
             )
+            _sync_native_status_for_stage(repo, linked_issue_num, issue_obj, stage_label, config)
 
 
 def apply_stage_plan(
@@ -1088,8 +1122,10 @@ def apply_stage_plan(
                     pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-human")
                 elif outcome == "waiting":
                     pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/grill-me")
+                    _sync_native_status_for_stage(repo, num, live_issue, "stage/grill-me", config)
                 elif outcome == "done":
                     pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/ac")
+                    _sync_native_status_for_stage(repo, num, live_issue, "stage/ac", config)
                 pc.post_comment(repo, num, _render_grill_me_comment(dec))
 
             elif stage == "ac":
@@ -1103,6 +1139,7 @@ def apply_stage_plan(
                     pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-human")
                 elif outcome == "done":
                     pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/dev")
+                    _sync_native_status_for_stage(repo, num, live_issue, "stage/dev", config)
                 pc.post_comment(repo, num, _render_ac_comment(dec))
 
             print(f"APPLIED {stage} #{num} ({outcome})")
@@ -1151,14 +1188,14 @@ def apply_stage_plan(
                         + pc.format_stage_marker("review_gate", "escalated", iteration=iteration, head_sha=live_sha),
                     )
                 else:
-                    _transition_pair(repo, num, linked_num, "stage/dev-rework")
+                    _transition_pair(repo, num, linked_num, "stage/dev-rework", config=config)
             elif outcome == "approved":
                 refreshed_comments = _fetch_issue_comments(repo, num)
                 refreshed_pr = pc.run_gh_api(f"repos/{repo}/issues/{num}")
                 refreshed_labels = set(pc.extract_label_names(refreshed_pr)) if isinstance(refreshed_pr, dict) else set()
                 dual = pc.evaluate_dual_reviews(refreshed_comments, live_sha)
                 if "stage/review" in refreshed_labels and dual["both_approved"] and not dual["any_changes_requested"]:
-                    _transition_pair(repo, num, linked_num, "stage/criticality")
+                    _transition_pair(repo, num, linked_num, "stage/criticality", config=config)
             print(f"APPLIED {stage} PR #{num} ({outcome})")
             stats["applied"] += 1
             continue
@@ -1185,9 +1222,9 @@ def apply_stage_plan(
             pc.set_exclusive_label(repo, num, pr_labels, "risk/", f"risk/{risk}")
             pc.post_comment(repo, num, _render_criticality_comment(dec | {"risk_level": risk}, live_triggers, effective_requires_human))
             if effective_requires_human:
-                _transition_pair(repo, num, linked_num, "stage/human-approval", add_extra=["status/needs-human-approval"])
+                _transition_pair(repo, num, linked_num, "stage/human-approval", add_extra=["status/needs-human-approval"], config=config)
             else:
-                _transition_pair(repo, num, linked_num, "stage/ready-to-merge", remove_extra=["status/needs-human-approval"])
+                _transition_pair(repo, num, linked_num, "stage/ready-to-merge", remove_extra=["status/needs-human-approval"], config=config)
             print(f"APPLIED criticality PR #{num} (risk={risk}, human={effective_requires_human})")
             stats["applied"] += 1
 
@@ -1243,6 +1280,7 @@ def dev_handoff(
         issue_num,
         "stage/ci",
         remove_extra=["agent/in-progress", "status/needs-human-approval"],
+        config=config,
     )
     pc.post_comment(repo, pr_num, comment)
     print(f"HANDOFF issue=#{issue_num} pr=#{pr_num} iteration={next_iteration} -> stage/ci")
@@ -1283,7 +1321,7 @@ def run_ci_gate(
         if ci["state"] == "green":
             marker = pc.format_stage_marker("ci_gate", "green", head_sha=head_sha)
             if not dry_run:
-                _transition_pair(repo, pr_num, linked_num, "stage/review")
+                _transition_pair(repo, pr_num, linked_num, "stage/review", config=config)
                 pc.post_comment(
                     repo,
                     pr_num,
@@ -1313,7 +1351,7 @@ def run_ci_gate(
         else:
             marker = pc.format_stage_marker("ci_gate", "failed", failures=failures, head_sha=head_sha)
             if not dry_run:
-                _transition_pair(repo, pr_num, linked_num, "stage/dev-rework")
+                _transition_pair(repo, pr_num, linked_num, "stage/dev-rework", config=config)
                 pc.post_comment(
                     repo,
                     pr_num,
@@ -1349,7 +1387,7 @@ def execute_merge(
     human = pc.evaluate_human_approval(bundle["comments"], bundle["reviews"], head_sha, config["owner"])
     if human["rework_requested"]:
         if not dry_run:
-            _transition_pair(repo, pr_num, linked_num, "stage/dev-rework", remove_extra=["status/needs-human-approval"])
+            _transition_pair(repo, pr_num, linked_num, "stage/dev-rework", remove_extra=["status/needs-human-approval"], config=config)
             pc.post_comment(
                 repo,
                 pr_num,
@@ -1363,7 +1401,7 @@ def execute_merge(
     mergeable_state = (pr.get("mergeable_state") or "unknown").lower()
     if mergeable_state == "dirty":
         if not dry_run:
-            _transition_pair(repo, pr_num, linked_num, "stage/dev-rework", remove_extra=["status/needs-human-approval"])
+            _transition_pair(repo, pr_num, linked_num, "stage/dev-rework", remove_extra=["status/needs-human-approval"], config=config)
             pc.post_comment(
                 repo,
                 pr_num,
@@ -1381,7 +1419,7 @@ def execute_merge(
                 method="PUT",
                 payload={"expected_head_sha": head_sha},
             )
-            _transition_pair(repo, pr_num, linked_num, "stage/ci", remove_extra=["status/needs-human-approval"])
+            _transition_pair(repo, pr_num, linked_num, "stage/ci", remove_extra=["status/needs-human-approval"], config=config)
             pc.post_comment(
                 repo,
                 pr_num,
