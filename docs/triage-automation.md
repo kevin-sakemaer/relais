@@ -4,6 +4,8 @@ Relais uses a scheduled **Antigravity `/automation`** workflow (Monday–Friday 
 
 ## Architecture Overview
 
+Upstream of triage, **Stage 0 (`open-issue`)** (`.agents/skills/open-issue/SKILL.md` backed by `scripts/open-issue.py`) lets maintainers quickly file concise, English-only issues after deterministic personal-info/secret scanning and a quick confirmation preview. It intentionally omits `labels` so newly opened issues enter Stage 1 automatically as `new_unlabeled`.
+
 To keep automated `agent/ready` dispatch safe on a public repository, analysis and GitHub writes are strictly separated:
 
 1. **Deterministic collection** (`scripts/triage-issues.py collect`): fetches open non-PR issues that either have **no labels** (`new_unlabeled`) or carry **`status/needs-info`** with a new comment or edited title/body since the last triage marker (`needs_info_updated`). User-supplied text is explicitly marked untrusted and truncated.
