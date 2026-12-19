@@ -33,7 +33,7 @@ If `candidates` is empty, report `"No issues in stage/dev or PRs in stage/dev-re
    - Implement strictly against `ac_spec`, obeying `AGENTS.md`:
      - Main `.kt` files `<= 400` lines; pure-Kotlin `domain/`; 100% Kover on the 4 enforced modules.
      - For bugfixes, add an anti-regression test written to fail before the fix.
-     - For user-facing Android/Desktop changes, increment `versionCode` in `version.properties` and add bilingual EN/FR entry in `SharedChangelog.kt`.
+     - Do NOT edit `version.properties`, `SharedChangelog*.kt`, or `packaging/linux/fr.sakemaer.relais.metainfo.xml` in feature/fix PRs (version bumps and bilingual release changelogs are managed exclusively by `.agents/skills/release/SKILL.md`).
 2. For **`dev_rework`**:
    - Checkout the PR branch (`head_ref`), read `rework_feedback` (`tech_review`, `ac_review`, `ci_gate`, `human_approval`), fix every requested point cleanly, and update the PR branch with `main` if behind/conflicted.
 

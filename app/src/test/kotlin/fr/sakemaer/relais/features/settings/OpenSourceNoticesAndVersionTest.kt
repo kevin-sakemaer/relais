@@ -2,6 +2,7 @@ package fr.sakemaer.relais.features.settings
 
 import fr.sakemaer.relais.features.settings.domain.model.OpenSourceNotices
 import fr.sakemaer.relais.features.settings.domain.model.formatAppVersionDisplay
+import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,8 +27,8 @@ class OpenSourceNoticesAndVersionTest {
     fun formatAppVersionDisplayNormalizesAndFallsBackCleanly() {
         assertEquals("0.1.0", formatAppVersionDisplay("0.1.0"))
         assertEquals("0.1.0", formatAppVersionDisplay("  0.1.0  "))
-        assertEquals("0.5.2", formatAppVersionDisplay(null))
-        assertEquals("0.5.2", formatAppVersionDisplay("   "))
+        assertEquals(RelaisBuildVersion.VERSION_NAME, formatAppVersionDisplay(null))
+        assertEquals(RelaisBuildVersion.VERSION_NAME, formatAppVersionDisplay("   "))
         assertEquals("0.2.0-beta", formatAppVersionDisplay("0.2.0-beta"))
     }
 

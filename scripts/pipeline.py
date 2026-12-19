@@ -924,7 +924,12 @@ def _render_ac_comment(dec: dict[str, Any]) -> str:
     constraints_md = ""
     if constraints:
         constraints_md = "\n### Architecture Constraints\n\n" + "\n".join(f"- {c.strip()}" for c in constraints) + "\n"
-    user_facing = "Yes (bump `versionCode` + update `SharedChangelog.kt`)" if dec.get("user_facing") else "No"
+    user_facing = (
+        "Yes (summarized automatically in the next release changelog — do NOT edit "
+        "`version.properties`, `SharedChangelog*.kt`, or `metainfo.xml` in this PR)"
+        if dec.get("user_facing")
+        else "No"
+    )
     return (
         "## Acceptance Criteria Specification\n\n"
         f"### Problem\n\n{dec['problem'].strip()}\n\n"
@@ -932,7 +937,7 @@ def _render_ac_comment(dec: dict[str, Any]) -> str:
         f"### Verified Candidate Files\n\n{files}\n"
         f"{constraints_md}\n"
         f"### Criteria\n\n{ac_items}\n\n"
-        f"### User-Facing Version/Changelog Required\n\n{user_facing}\n\n"
+        f"### User-Facing Release Impact\n\n{user_facing}\n\n"
         "### Verification Commands\n\n"
         f"```bash\n{cmds}\n```\n\n"
         "Moving to `stage/dev`.\n\n"

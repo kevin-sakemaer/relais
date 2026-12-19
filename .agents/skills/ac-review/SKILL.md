@@ -32,7 +32,7 @@ For each PR:
 2. Verify each criterion `AC-1..N`:
    - Confirm implementation exists in the diff and matches the specified behavior (no missing edge case or scope drift).
    - Confirm unit/anti-regression tests explicitly cover the criterion (mandatory for `bug` issues).
-   - Check that user-facing changelog/version bump matches `user_facing` flag in `ac_spec`.
+   - Confirm the PR does NOT modify `version.properties`, `SharedChangelog*.kt`, or `packaging/linux/fr.sakemaer.relais.metainfo.xml` (version bumps and changelogs are handled exclusively by the `release` skill).
 3. Choose:
    - **`approved`**: all criteria verified with concrete `criteria_results` entries (`AC-1: PASS — ...`).
    - **`changes_requested`**: any criterion missing, partial, or untested; list exact gaps in `required_changes`.

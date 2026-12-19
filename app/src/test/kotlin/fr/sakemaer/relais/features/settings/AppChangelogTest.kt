@@ -2,6 +2,7 @@ package fr.sakemaer.relais.features.settings
 
 import fr.sakemaer.relais.features.settings.domain.model.AppChangelog
 import fr.sakemaer.relais.features.settings.domain.model.LocalizedText
+import fr.sakemaer.relais.shared.core.RelaisBuildVersion
 import fr.sakemaer.relais.ui.navigation.RelaisNavState
 import fr.sakemaer.relais.ui.navigation.RelaisOverlayDestination
 import fr.sakemaer.relais.ui.navigation.SettingsSubRoute
@@ -39,7 +40,8 @@ class AppChangelogTest {
     fun changelogReleasesAreNonEmptyOrderedAndMatchCurrentVersion() {
         val releases = AppChangelog.releases
         assertTrue(releases.size >= 3)
-        assertEquals("0.5.2", AppChangelog.latestVersion)
+        assertTrue(Regex("""^\d+\.\d+\.\d+$""").matches(AppChangelog.latestVersion))
+        assertEquals(RelaisBuildVersion.VERSION_NAME, AppChangelog.latestVersion)
         assertTrue(releases.first().sections.isNotEmpty())
 
         val versions = releases.map { it.version }

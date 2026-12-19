@@ -131,6 +131,7 @@ jobs:
             python3 -m unittest discover -s scripts/tests -v
             python3 -m py_compile \
               scripts/extract-release-info.py \
+              scripts/release.py \
               scripts/build-and-verify-site.py \
               scripts/select-ci-checks.py \
               scripts/triage-issues.py \

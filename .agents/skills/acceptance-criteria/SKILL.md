@@ -34,7 +34,7 @@ For each candidate:
 3. Write concrete, independently verifiable criteria (`AC-1..N`):
    - For **bugs**, ALWAYS include an anti-regression unit test written to fail before the fix.
    - Include relevant `AGENTS.md` invariants in `architecture_constraints`: `<= 400` lines per main `.kt` file, pure-Kotlin `domain/`, 100% Kover line coverage on the 4 enforced modules, Android canonical precedence, EN/FR i18n parity, no raw `FilterChip(` in shared screens, Iron Rule on existing tests, default-closed privacy, wire extensions `0x5201..0x5206`.
-   - Set `"user_facing": true` whenever Android or Desktop app behavior changes (reminding Dev Agent to bump `versionCode` in `version.properties` and update `SharedChangelog.kt`).
+   - Set `"user_facing": true` whenever Android or Desktop app behavior changes (for downstream release notes synthesis — never instruct the Dev Agent to edit `version.properties`, `SharedChangelog*.kt`, or `packaging/linux/fr.sakemaer.relais.metainfo.xml` in regular PRs).
    - Provide exact `verification_commands` matching the impacted modules (and full Gradle + Kover gates when global build/CI files change).
 
 ### 3. Validate & Apply Plan

@@ -7,6 +7,7 @@ import importlib.util
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -65,6 +66,37 @@ class ReleaseMetadataAndSemverTests(unittest.TestCase):
         self.assertIn("#### Misc", notes)
         self.assertNotIn("Appels & Visio", notes)
         self.assertNotIn("Divers", notes)
+
+    def test_discovers_numbered_changelog_archives_dynamically(self) -> None:
+        mod = load_extract_module()
+        with tempfile.TemporaryDirectory() as tmp:
+            core_dir = pathlib.Path(tmp)
+            (core_dir / "SharedChangelog.kt").write_text(
+                'object SharedChangelog {\n    val releases = listOf(\n'
+                '        SharedChangelogEntry(\n'
+                '            version = "0.6.0",\n'
+                '            date = "2026-12-20",\n'
+                '            title = SharedLocalizedText(en = "Latest", fr = "Dernière"),\n'
+                '            items = listOf(SharedLocalizedText(en = "New item", fr = "Nouveau")),\n'
+                '        ),\n'
+                '    ) + sharedChangelogArchive001Releases\n}\n',
+                encoding="utf-8",
+            )
+            (core_dir / "SharedChangelogArchive001.kt").write_text(
+                'internal val sharedChangelogArchive001Releases = listOf(\n'
+                '    SharedChangelogEntry(\n'
+                '        version = "0.5.9",\n'
+                '        date = "2026-12-19",\n'
+                '        title = SharedLocalizedText(en = "Archived", fr = "Archivée"),\n'
+                '        items = listOf(SharedLocalizedText(en = "Old item", fr = "Ancien")),\n'
+                '    ),\n'
+                ')\n',
+                encoding="utf-8",
+            )
+            self.assertEqual("0.6.0", mod.find_latest_changelog_version(core_dir))
+            archived = mod.find_changelog_entry("0.5.9", core_dir)
+            self.assertIsNotNone(archived)
+            self.assertEqual("Archived", archived["title_en"])
 
 
 class InteropHarnessHardeningTests(unittest.TestCase):
