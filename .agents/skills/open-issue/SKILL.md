@@ -24,7 +24,7 @@ Pick the closest issue type from the user's request:
 
 - **Bug**: crash, regression, unexpected behavior, or interoperability problem
 - **Feature**: new capability or improvement idea
-- **Question**: usage, setup, or architecture question
+- **Question**: usage, setup, or architecture question *(normally directed to GitHub Discussions Q&A at https://github.com/kevin-sakemaer/relais/discussions/categories/q-a; use an issue only when explicitly requested)*
 - **Docs / Chore**: documentation update, maintenance, CI, or tooling task
 
 Apply the **Security hard stop** above before doing anything else.

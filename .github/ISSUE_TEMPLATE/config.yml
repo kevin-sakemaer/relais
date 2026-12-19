@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Questions & Help (GitHub Discussions Q&A)
+    url: https://github.com/kevin-sakemaer/relais/discussions/categories/q-a
+    about: Ask usage, setup, transport, or interoperability questions in the community Q&A.
+  - name: Community, Ideas & Show and Tell (GitHub Discussions)
+    url: https://github.com/kevin-sakemaer/relais/discussions
+    about: Brainstorm early feature ideas, share mesh setups, or follow release announcements.
   - name: User Guide & Documentation (Wiki)
     url: https://github.com/kevin-sakemaer/relais/wiki
     about: Browse the illustrated user guide for Android Phone, Android Tablet, and Desktop before filing a question.

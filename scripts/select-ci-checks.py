@@ -58,6 +58,7 @@ NON_CI_EXACT_FILES: frozenset[str] = frozenset(
         "packaging/README.md",
         ".github/pull_request_template.md",
         ".github/CODEOWNERS",
+        "CODE_OF_CONDUCT.md",
     }
 )
 
@@ -166,6 +167,7 @@ def select_checks(
             or p.startswith("docs/")
             or p in NON_CI_EXACT_FILES
             or p.startswith(".github/ISSUE_TEMPLATE/")
+            or p.startswith(".github/DISCUSSION_TEMPLATE/")
         ):
             continue
 

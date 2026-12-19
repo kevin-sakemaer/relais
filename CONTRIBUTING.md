@@ -2,6 +2,8 @@
 
 Thank you for contributing to **Relais**! This guide covers prerequisites, local setup, build & test commands, engineering standards, and our GitHub Pull Request workflow.
 
+> **Questions or early ideas?** Please use **[GitHub Discussions](https://github.com/kevin-sakemaer/relais/discussions)** (`Q&A` for usage and setup help, `Ideas` for brainstorming before opening a tracked issue). All community participation is governed by our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+
 ---
 
 ## 1. Prerequisites

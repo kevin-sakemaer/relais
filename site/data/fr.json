@@ -30,6 +30,7 @@
   "footer_tagline": "Messagerie privée, appels vocaux et visio libres sur Android, Linux, macOS et Windows.",
   "footer_attribution": "Sous licence Reticulum License (Kevin Segaud). Basé sur le réseau ouvert Reticulum (Mark Qvist) avec Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
   "footer_releases": "Versions",
+  "footer_discussions": "Discussions",
   "footer_issues": "Signaler un bug",
   "footer_switch_lang": "English version",
 
@@ -45,7 +46,8 @@
     { "label": "Relais vs RCS", "hint": "Comparer", "action": "/fr/comparer/rcs/" },
     { "label": "Basculer thème clair / sombre", "hint": "Thème", "action": "toggle-theme" },
     { "label": "Switch to English (/)", "hint": "Lang", "action": "/" },
-    { "label": "Code source sur GitHub", "hint": "Externe", "action": "https://github.com/kevin-sakemaer/relais" }
+    { "label": "Code source sur GitHub", "hint": "Externe", "action": "https://github.com/kevin-sakemaer/relais" },
+    { "label": "Discussions GitHub (Q&A et communauté)", "hint": "Communauté", "action": "https://github.com/kevin-sakemaer/relais/discussions" }
   ],
 
   "home": {

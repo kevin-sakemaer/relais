@@ -1191,8 +1191,9 @@ def render_triage_comment(decision: dict[str, Any]) -> str:
         )
     if outcome == "question":
         sections.append(
-            "**Resources:** See the [User Guide (Wiki)](https://github.com/kevin-sakemaer/relais/wiki) "
-            "and `README.md` for additional background."
+            "**Resources:** See the [User Guide (Wiki)](https://github.com/kevin-sakemaer/relais/wiki), "
+            "`README.md`, and [GitHub Discussions Q&A](https://github.com/kevin-sakemaer/relais/discussions/categories/q-a) "
+            "for follow-up usage and setup questions."
         )
     if related_lines:
         sections.append("### Related Issues\n\n" + "\n".join(related_lines))

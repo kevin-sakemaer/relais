@@ -809,6 +809,7 @@ def render_page(
         "{{FOOTER_HOME}}": esc(site["footer_home"]),
         "{{FOOTER_COMPARE_ALL}}": esc(site["footer_compare_all"]),
         "{{FOOTER_RELEASES}}": esc(site["footer_releases"]),
+        "{{FOOTER_DISCUSSIONS}}": esc(site["footer_discussions"]),
         "{{FOOTER_ISSUES}}": esc(site["footer_issues"]),
         "{{FOOTER_COMPARE_LINKS_HTML}}": footer_cmp_links,
         "{{FOOTER_SWITCH_LANG}}": esc(site["footer_switch_lang"]),

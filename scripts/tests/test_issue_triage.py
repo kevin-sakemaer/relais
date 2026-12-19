@@ -14,6 +14,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRIAGE_SCRIPT = REPO_ROOT / "scripts" / "triage-issues.py"
 LABELS_PATH = REPO_ROOT / ".github" / "triage-labels.json"
 TEMPLATES_DIR = REPO_ROOT / ".github" / "ISSUE_TEMPLATE"
+DISCUSSION_TEMPLATES_DIR = REPO_ROOT / ".github" / "DISCUSSION_TEMPLATE"
+CODE_OF_CONDUCT_MD = REPO_ROOT / "CODE_OF_CONDUCT.md"
 SECURITY_MD = REPO_ROOT / "SECURITY.md"
 SKILL_MD = REPO_ROOT / ".agents" / "skills" / "issue-triage" / "SKILL.md"
 
@@ -113,8 +115,11 @@ class IssueTriageTests(unittest.TestCase):
         self.assertIn("blank_issues_enabled: false", config_src)
         self.assertNotIn("/security/advisories/new", config_src)
         self.assertIn("/wiki", config_src)
+        self.assertIn("/discussions/categories/q-a", config_src)
+        self.assertIn("/discussions", config_src)
 
-        for form_name in ("bug_report.yml", "feature_request.yml", "question.yml"):
+        self.assertFalse((TEMPLATES_DIR / "question.yml").exists())
+        for form_name in ("bug_report.yml", "feature_request.yml"):
             form_src = (TEMPLATES_DIR / form_name).read_text(encoding="utf-8")
             self.assertIsNone(
                 re.search(r"^labels\s*:", form_src, re.MULTILINE),
@@ -127,6 +132,66 @@ class IssueTriageTests(unittest.TestCase):
         self.assertTrue(SKILL_MD.is_file())
         skill_src = SKILL_MD.read_text(encoding="utf-8")
         self.assertIn("name: issue-triage", skill_src)
+
+    def test_discussion_templates_and_code_of_conduct_invariants(self) -> None:
+        expected_forms = ("q-a.yml", "ideas.yml", "show-and-tell.yml")
+        for form_name in expected_forms:
+            form_path = DISCUSSION_TEMPLATES_DIR / form_name
+            self.assertTrue(form_path.is_file(), f"Missing discussion form {form_name}")
+            form_src = form_path.read_text(encoding="utf-8")
+            self.assertIn("body:", form_src)
+            self.assertIsNone(
+                re.search(r"^labels\s*:", form_src, re.MULTILINE),
+                f"{form_name} must not auto-apply labels",
+            )
+            self.assertIsNotNone(
+                re.search(r"type:\s*(textarea|input|dropdown|checkboxes)\b", form_src),
+                f"{form_name} must define at least one non-markdown input field",
+            )
+
+        qa_src = (DISCUSSION_TEMPLATES_DIR / "q-a.yml").read_text(encoding="utf-8")
+        self.assertIn(".relaisbackup", qa_src)
+        self.assertIn("destination hashes", qa_src)
+        self.assertIn("/security/advisories/new", qa_src)
+
+        show_src = (DISCUSSION_TEMPLATES_DIR / "show-and-tell.yml").read_text(encoding="utf-8")
+        self.assertIn("destination hashes", show_src)
+
+        self.assertTrue(CODE_OF_CONDUCT_MD.is_file(), "CODE_OF_CONDUCT.md must exist")
+        coc_src = CODE_OF_CONDUCT_MD.read_text(encoding="utf-8")
+        self.assertIn("Contributor Covenant", coc_src)
+        self.assertIn("@kevin-sakemaer", coc_src)
+        self.assertNotIn("[INSERT", coc_src)
+        self.assertIsNone(
+            re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", coc_src),
+            "CODE_OF_CONDUCT.md must not expose email addresses or placeholders",
+        )
+
+    def test_render_triage_comment_question_links_discussions_qa(self) -> None:
+        decision = {
+            "issue_number": 99,
+            "reason": "new_unlabeled",
+            "outcome": "question",
+            "previous_round": 0,
+            "latest_comment_id": 0,
+            "body_sha256": self.mod.compute_body_sha256("How do I configure TCP relay?", "Details"),
+            "effective_author": "alice",
+            "effective_author_association": "NONE",
+            "is_external_author": True,
+            "is_split_child": False,
+            "suspected_prompt_injection": False,
+            "add_labels": ["question"],
+            "remove_labels": [],
+            "summary": "See the TCP relay configuration section in the Wiki.",
+            "impacted_modules": [],
+            "duplicate_of": None,
+            "related_issues": [],
+            "missing_info_questions": [],
+            "escalation_reason": None,
+        }
+        comment = self.mod.render_triage_comment(decision)
+        self.assertIn("https://github.com/kevin-sakemaer/relais/discussions/categories/q-a", comment)
+        self.assertIn("https://github.com/kevin-sakemaer/relais/wiki", comment)
 
     def test_collect_selects_unlabeled_and_partially_labeled_untriaged_issues(self) -> None:
         sha = self.mod.compute_body_sha256("Already triaged enhancement", "Done")
