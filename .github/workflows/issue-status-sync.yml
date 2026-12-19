@@ -1,0 +1,35 @@
+name: Issue Status Sync
+
+on:
+  issues:
+    types: [status_changed, labeled, unlabeled, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-status-sync-${{ github.event.issue.number || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync native GitHub Issue Statuses and stage/* labels
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted main branch
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Run deterministic issue status sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ -n "${ISSUE_NUMBER:-}" ]; then
+            python3 scripts/issue-status-sync.py sync --issue "$ISSUE_NUMBER"
+          else
+            python3 scripts/issue-status-sync.py sync
+          fi

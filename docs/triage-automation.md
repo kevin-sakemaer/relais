@@ -71,4 +71,4 @@ Do **not** grant `git push`, `gh pr merge`, `gh issue close`, or arbitrary file 
 
 ## Downstream Multi-Agent Delivery Pipeline
 
-Triaged issues stay in **Backlog** (`stage/backlog`). Bugs go through `bug-repro` while still in Backlog; once promoted to **Todo** on the GitHub Project v2 board, issues flow through the modular single-responsibility pipeline documented in **[`docs/agent-pipeline.md`](agent-pipeline.md)** (`bug-repro` -> `grill-me` [skipped for bugs] -> `acceptance-criteria` -> `dev-implement` -> CI gate -> `tech-review` + `ac-review` -> `pr-criticality` -> maintainer approval if critical -> `pr-merge`).
+Triaged issues stay in **Backlog** (`stage/backlog`; `Draft` issues are skipped until moved to `Backlog`). Bugs go through `bug-repro` while still in Backlog; once the native GitHub Issue status is set to **Todo**, issues flow through the modular single-responsibility pipeline documented in **[`docs/agent-pipeline.md`](agent-pipeline.md)** (`bug-repro` -> `grill-me` [skipped for bugs] -> `acceptance-criteria` -> `dev-implement` -> CI gate -> `tech-review` + `ac-review` -> `pr-criticality` -> maintainer approval if critical -> `pr-merge`).

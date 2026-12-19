@@ -499,7 +499,7 @@ class SelectCiChecksRulesTests(unittest.TestCase):
             ".github/pipeline-labels.json",
             ".github/pipeline-config.json",
             ".github/triage-labels.json",
-            ".github/workflows/project-sync.yml",
+            ".github/workflows/issue-status-sync.yml",
             ".github/workflows/ci-gate.yml",
         ):
             plan = active_tasks(self.mod, [path])

@@ -208,7 +208,7 @@ def select_checks(
             ".github/pipeline-labels.json",
             ".github/pipeline-config.json",
             ".github/triage-labels.json",
-            ".github/workflows/project-sync.yml",
+            ".github/workflows/issue-status-sync.yml",
             ".github/workflows/ci-gate.yml",
         }:
             run_script_tests = True
