@@ -494,6 +494,20 @@ class SelectCiChecksRulesTests(unittest.TestCase):
                 self.assertNotIn("${{", m_inline.group(1), f"Do not interpolate ${{{{ }}}} directly inside run: line {idx + 1}")
             idx += 1
 
+    def test_pipeline_configs_and_workflows_select_script_tests_only(self) -> None:
+        for path in (
+            ".github/pipeline-labels.json",
+            ".github/pipeline-config.json",
+            ".github/triage-labels.json",
+            ".github/workflows/project-sync.yml",
+            ".github/workflows/ci-gate.yml",
+        ):
+            plan = active_tasks(self.mod, [path])
+            self.assertTrue(plan["run_script_tests"], path)
+            self.assertFalse(plan["run_gradle"], path)
+            self.assertFalse(plan["run_interop"], path)
+            self.assertFalse(plan["run_site_verify"], path)
+
 
 if __name__ == "__main__":
     unittest.main()

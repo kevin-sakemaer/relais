@@ -203,6 +203,17 @@ def select_checks(
             run_script_tests = True
             continue
 
+        # 7b. Pipeline config, label catalogs, and pipeline automation workflows
+        if p in {
+            ".github/pipeline-labels.json",
+            ".github/pipeline-config.json",
+            ".github/triage-labels.json",
+            ".github/workflows/project-sync.yml",
+            ".github/workflows/ci-gate.yml",
+        }:
+            run_script_tests = True
+            continue
+
         # 8. site/**
         if p.startswith("site/"):
             run_site_verify = True

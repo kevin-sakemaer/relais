@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "repo": "kevin-sakemaer/relais",
+  "owner": "kevin-sakemaer",
+  "project": {
+    "owner_type": "user",
+    "owner": "kevin-sakemaer",
+    "number_env": "RELAIS_PROJECT_NUMBER",
+    "status_field_name": "Status",
+    "columns": {
+      "backlog": ["Backlog"],
+      "todo": ["Todo", "Ready"],
+      "in_progress": ["In Progress", "In progress"],
+      "in_review": ["In Review", "In review"],
+      "waiting_approval": ["Waiting Approval", "Waiting approval", "In Review", "In review"],
+      "done": ["Done"]
+    }
+  },
+  "limits": {
+    "max_grill_me_rounds": 5,
+    "max_dev_iterations": 5,
+    "max_ci_retries": 3,
+    "max_repro_needs_info_rounds": 2,
+    "reproduce_external_bugs": true
+  },
+  "criticality": {
+    "auto_merge_non_critical": true,
+    "max_non_critical_changed_lines": 500,
+    "max_non_critical_files": 15,
+    "max_non_critical_gradle_modules": 2,
+    "critical_path_prefixes": [
+      "relais-core/",
+      "reticulum-core/",
+      ".github/workflows/",
+      "packaging/"
+    ],
+    "critical_exact_files": [
+      "SECURITY.md",
+      "version.properties",
+      "build.gradle.kts",
+      "settings.gradle.kts",
+      "gradle.properties"
+    ],
+    "critical_path_globs": [
+      "**/AndroidManifest.xml",
+      "**/*DatabaseSchema*.kt",
+      "**/*Vault*.kt",
+      "**/*Backup*.kt",
+      "**/*Keystore*.kt",
+      "**/*Keyring*.kt",
+      "**/*SharedChangelog*.kt"
+    ],
+    "critical_issue_labels": [
+      "priority/p0-critical",
+      "security",
+      "area/crypto",
+      "area/protocol"
+    ],
+    "critical_on_existing_test_change": true
+  },
+  "ci": {
+    "required_checks": [
+      "Verify (Tests, Architecture & Kover)"
+    ],
+    "conditional_checks": [
+      "Protocol Interop (RNS 1.6.2 · LXMF 1.3.2 · LXST 0.6.2)"
+    ]
+  }
+}

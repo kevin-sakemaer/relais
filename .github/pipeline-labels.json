@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "labels": [
+    {
+      "name": "stage/backlog",
+      "color": "c5def5",
+      "description": "Triaged issue waiting in Project Backlog",
+      "category": "stage"
+    },
+    {
+      "name": "stage/todo",
+      "color": "bfd4f2",
+      "description": "Promoted to Project Todo, entering delivery pipeline",
+      "category": "stage"
+    },
+    {
+      "name": "stage/grill-me",
+      "color": "d4c5f9",
+      "description": "Clarifying design decisions with maintainer before acceptance criteria",
+      "category": "stage"
+    },
+    {
+      "name": "stage/ac",
+      "color": "5319e7",
+      "description": "Ready for Acceptance Criteria specification",
+      "category": "stage"
+    },
+    {
+      "name": "stage/dev",
+      "color": "1d76db",
+      "description": "Ready for Dev Agent implementation",
+      "category": "stage"
+    },
+    {
+      "name": "stage/dev-rework",
+      "color": "d93f0b",
+      "description": "Returned to Dev Agent after review, CI, or maintainer feedback",
+      "category": "stage"
+    },
+    {
+      "name": "stage/ci",
+      "color": "fbca04",
+      "description": "PR opened or updated; waiting for green CI gate",
+      "category": "stage"
+    },
+    {
+      "name": "stage/review",
+      "color": "006b75",
+      "description": "CI green; awaiting Technical Review and Acceptance Criteria Review",
+      "category": "stage"
+    },
+    {
+      "name": "stage/criticality",
+      "color": "0052cc",
+      "description": "Both reviews approved; awaiting PR criticality assessment",
+      "category": "stage"
+    },
+    {
+      "name": "stage/human-approval",
+      "color": "e11d48",
+      "description": "High/critical PR awaiting maintainer approval on current HEAD SHA",
+      "category": "stage"
+    },
+    {
+      "name": "stage/ready-to-merge",
+      "color": "0e8a16",
+      "description": "Verified and approved; queued for atomic Squash & Merge",
+      "category": "stage"
+    },
+    {
+      "name": "bug/confirmed",
+      "color": "0e8a16",
+      "description": "Bug reproduced and validated against main",
+      "category": "repro"
+    },
+    {
+      "name": "bug/unreproducible",
+      "color": "b60205",
+      "description": "Bug could not be reproduced; escalated to maintainer",
+      "category": "repro"
+    },
+    {
+      "name": "bug/skip-repro",
+      "color": "fef2c0",
+      "description": "Maintainer override bypassing Backlog reproduction",
+      "category": "repro"
+    },
+    {
+      "name": "risk/low",
+      "color": "c2e0c6",
+      "description": "Low-risk PR eligible for auto-merge",
+      "category": "risk"
+    },
+    {
+      "name": "risk/medium",
+      "color": "fbca04",
+      "description": "Medium-risk PR eligible for auto-merge",
+      "category": "risk"
+    },
+    {
+      "name": "risk/high",
+      "color": "d93f0b",
+      "description": "High-risk PR requiring maintainer approval before merge",
+      "category": "risk"
+    },
+    {
+      "name": "risk/critical",
+      "color": "b60205",
+      "description": "Critical-risk PR requiring maintainer approval before merge",
+      "category": "risk"
+    },
+    {
+      "name": "status/needs-human-approval",
+      "color": "e11d48",
+      "description": "PR requires explicit maintainer approval on current HEAD SHA",
+      "category": "approval"
+    }
+  ]
+}

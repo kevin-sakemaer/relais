@@ -135,6 +135,9 @@ jobs:
               scripts/select-ci-checks.py \
               scripts/triage-issues.py \
               scripts/open-issue.py \
+              scripts/pipeline_common.py \
+              scripts/pipeline.py \
+              scripts/project-sync.py \
               scripts/interop/run-live-python-interop.py
           fi
           if [ "$RUN_SHELL_SYNTAX" = "true" ]; then

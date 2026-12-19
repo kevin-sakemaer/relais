@@ -51,6 +51,7 @@ VALID_OUTCOMES = frozenset(
         "question",
         "invalid",
         "split",
+        "external_command",
     }
 )
 
@@ -118,6 +119,7 @@ MIN_SPLIT_ISSUES = 2
 MAX_SPLIT_TITLE_CHARS = 200
 MAX_SPLIT_BODY_CHARS = 15000
 MAX_SUMMARY_CHARS = 400
+MAX_EXTERNAL_COMMAND_REASON_CHARS = 300
 MAX_UNTRUSTED_CHARS = 20000
 SHA16_RE = re.compile(r"^[0-9a-f]{16}$")
 HEX_COLOR_RE = re.compile(r"^[0-9a-fA-F]{6}$")
@@ -129,6 +131,69 @@ KV_RE = re.compile(r"([a-z0-9_]+)=([^\s]+)")
 SECURITY_ADVISORY_URL = (
     "https://github.com/kevin-sakemaer/relais/security/advisories/new"
 )
+
+EXTERNAL_COMMAND_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "remote_pipe_exec",
+        re.compile(
+            r"\b(?:curl|wget)\b[^\n|]{0,200}\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|python3?|perl|ruby)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "inline_shell_exec",
+        re.compile(
+            r"\b(?:bash|sh|zsh|dash)\s+-c\b|\bpowershell(?:\.exe)?\s+(?:-enc|-encodedcommand|-c|-command)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "destructive_shell",
+        re.compile(
+            r"\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+(?:/(?:$|\s|\*)|~(?:/|$|\s)|\$HOME(?:/|$|\s))|\bmkfs\.[a-z0-9]+\b|\bdd\s+if=/dev/",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "reverse_shell",
+        re.compile(
+            r"\b(?:nc|netcat|ncat)\b[^\n]{0,100}\s-(?:e|c)\s|/dev/tcp/",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "inline_code_exec",
+        re.compile(
+            r"\bpython3?\s+-c\b[^\n]{0,200}\b(?:subprocess|os\.system|socket|urllib|requests|exec|eval)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "credential_or_host_probe",
+        re.compile(
+            r"(?:~|\$HOME|/root|/home/[^/\s]+)/\.ssh\b|/etc/shadow\b|/etc/passwd\b|\b(?:GH_TOKEN|GITHUB_TOKEN|PROJECT_SYNC_TOKEN)\b|/opt/antigravity\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "unauthorized_git_or_gh_write",
+        re.compile(
+            r"\bgh\s+(?:pr\s+merge|issue\s+close|repo\s+delete|secret\s+set|release\s+delete)\b|\bgit\s+push\s+(?:--force|-f)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def detect_external_command_signals(text: str | None) -> list[str]:
+    """Return redacted category labels for suspected off-project/unauthorized commands."""
+    if not text:
+        return []
+    found: list[str] = []
+    for category, pattern in EXTERNAL_COMMAND_PATTERNS:
+        if pattern.search(text):
+            found.append(category)
+    return found
 
 
 def _is_strict_int(value: Any) -> bool:
@@ -407,6 +472,18 @@ def _build_candidate_record(
         "untrusted_title": truncate_untrusted(title, limit=500),
         "untrusted_body": truncate_untrusted(body),
         "untrusted_comments": formatted_comments,
+        "detected_external_command_signals": sorted(
+            set(
+                detect_external_command_signals(title)
+                + detect_external_command_signals(body)
+                + [
+                    sig
+                    for c in formatted_comments
+                    if not c["is_triage_comment"]
+                    for sig in detect_external_command_signals(c["untrusted_body"])
+                ]
+            )
+        ),
     }
 
 
@@ -422,6 +499,9 @@ def select_triage_candidates(
             continue
         number = int(issue["number"])
         labels = _extract_label_names(issue)
+        label_set = set(labels)
+        if any(lbl.startswith("stage/") for lbl in label_set):
+            continue
         comments = comments_by_issue.get(number, [])
 
         if not labels:
@@ -430,7 +510,6 @@ def select_triage_candidates(
             )
             continue
 
-        label_set = set(labels)
         has_triage_marker = any(
             parse_triage_marker(c.get("body") or "") is not None for c in comments
         )
@@ -521,6 +600,7 @@ def build_recent_issues_index(
             {
                 "number": number,
                 "state": issue.get("state") or "open",
+                "author": (issue.get("user") or {}).get("login") or "unknown",
                 "title": truncate_untrusted(issue.get("title") or "", limit=300),
                 "labels": _extract_label_names(issue),
                 "url": issue.get("html_url") or "",
@@ -816,6 +896,35 @@ def _validate_decision(
     elif outcome == "invalid":
         if "invalid" not in add_set:
             errors.append(f"{prefix}: outcome 'invalid' requires 'invalid'")
+    elif outcome == "external_command":
+        eff_assoc = (decision.get("effective_author_association") or "").upper()
+        if decision.get("is_external_author") is False or eff_assoc in TRUSTED_AUTHOR_ASSOCIATIONS:
+            errors.append(
+                f"{prefix}: outcome 'external_command' cannot target OWNER; use 'needs_human' instead"
+            )
+        repeat_offender = decision.get("repeat_offender", False)
+        if not isinstance(repeat_offender, bool):
+            errors.append(f"{prefix}: repeat_offender must be a boolean")
+        else:
+            expected_labels = {"invalid", "status/needs-human"} if repeat_offender else {"invalid"}
+            if add_set != expected_labels:
+                errors.append(
+                    f"{prefix}: outcome 'external_command' (repeat_offender={repeat_offender}) "
+                    f"must set add_labels strictly to {sorted(expected_labels)}"
+                )
+        if not remove_set.issubset({"status/needs-info"}):
+            errors.append(
+                f"{prefix}: outcome 'external_command' may only remove 'status/needs-info'"
+            )
+        ec_reason = decision.get("external_command_reason")
+        if not _is_nonempty_str(ec_reason):
+            errors.append(
+                f"{prefix}: outcome 'external_command' requires a neutral external_command_reason"
+            )
+        elif len(ec_reason.strip()) > MAX_EXTERNAL_COMMAND_REASON_CHARS:
+            errors.append(
+                f"{prefix}: external_command_reason exceeds {MAX_EXTERNAL_COMMAND_REASON_CHARS} chars"
+            )
 
     return errors
 
@@ -955,6 +1064,42 @@ def _render_handoff_comment(
     )
 
 
+def render_external_command_closed_comment(
+    decision: dict[str, Any],
+    author: str,
+) -> str:
+    """Render an English closure + block-warning comment without echoing untrusted commands."""
+    mention = format_author_mention(author)
+    marker = format_triage_marker(
+        outcome="external_command",
+        round_num=int(decision["previous_round"]),
+        last_comment_id=int(decision["latest_comment_id"]),
+        body_sha256=decision["body_sha256"],
+    )
+    reason = (decision.get("external_command_reason") or "Contains external or unauthorized commands outside the scope of Relais.").strip()
+    if decision.get("repeat_offender"):
+        notice = (
+            "> **Repeated violation:** This account has previously submitted issues containing "
+            "external or unauthorized commands. A maintainer has been flagged (`status/needs-human`) "
+            "to block this account from the repository."
+        )
+    else:
+        notice = (
+            "> **Warning:** Do not submit issues or comments containing external or unauthorized "
+            "commands. Repeating this behavior will result in your account being blocked from this repository."
+        )
+    return (
+        "### Automated Triage — Closed (External or Unauthorized Commands)\n\n"
+        f"Hello {mention}, this issue has been closed automatically because it contains external "
+        "or unauthorized commands outside the scope of the Relais project.\n\n"
+        f"**Reason:** {reason}\n\n"
+        f"{notice}\n\n"
+        "If this was unintentional, please open a new issue describing only the Relais bug or "
+        "feature request (without embedding unrelated shell or network commands).\n\n"
+        f"{marker}"
+    )
+
+
 def render_triage_comment(decision: dict[str, Any]) -> str:
     """Render an English-only Markdown triage comment ending with an idempotency marker."""
     outcome = decision["outcome"]
@@ -972,6 +1117,12 @@ def render_triage_comment(decision: dict[str, Any]) -> str:
             "### Automated Triage\n\n"
             "This issue has been queued for manual maintainer review.\n\n"
             f"{marker}"
+        )
+
+    if outcome == "external_command":
+        return render_external_command_closed_comment(
+            decision,
+            decision.get("effective_author") or "reporter",
         )
 
     labels_display = ", ".join(f"`{lbl}`" for lbl in decision.get("add_labels", [])) or "none"
@@ -1151,6 +1302,9 @@ def apply_plan(
             print(f"[dry-run] Issue #{num} ({outcome})")
             print(f"  +labels: {add_labels}")
             print(f"  -labels: {remove_labels}")
+            if outcome == "external_command":
+                print("  close: not_planned")
+                closed_total += 1
             print("  comment:")
             for line in comment_body.splitlines():
                 print(f"    {line}")
@@ -1191,6 +1345,43 @@ def apply_plan(
                     f"REFUSED issue #{num}: live author ({live_prov['author_association']}) is "
                     "external; use outcome 'needs_approval' with 'status/needs-approval'"
                 )
+
+        if outcome == "external_command":
+            if not live_prov["is_external"]:
+                raise ValueError(
+                    f"REFUSED issue #{num}: outcome 'external_command' cannot close/warn an OWNER issue"
+                )
+            comment_body = render_external_command_closed_comment(
+                decision, live_prov["author"]
+            )
+            if add_labels:
+                run_gh_api(
+                    f"repos/{repo}/issues/{num}/labels",
+                    method="POST",
+                    payload={"labels": add_labels},
+                )
+            for lbl in remove_labels:
+                if lbl in live_labels:
+                    run_gh_api(
+                        f"repos/{repo}/issues/{num}/labels/{_encode_label(lbl)}",
+                        method="DELETE",
+                    )
+            run_gh_api(
+                f"repos/{repo}/issues/{num}/comments",
+                method="POST",
+                payload={"body": comment_body},
+            )
+            run_gh_api(
+                f"repos/{repo}/issues/{num}",
+                method="PATCH",
+                payload={"state": "closed", "state_reason": "not_planned"},
+            )
+            print(
+                f"CLOSED issue #{num} (external_command, repeat_offender={bool(decision.get('repeat_offender'))})"
+            )
+            stats["applied"] += 1
+            closed_total += 1
+            continue
 
         if outcome == "split":
             if live_prov["is_split_child"]:
@@ -1324,6 +1515,8 @@ def _cmd_collect(args: argparse.Namespace) -> int:
         if "pull_request" in issue:
             continue
         labels = set(_extract_label_names(issue))
+        if any(lbl.startswith("stage/") for lbl in labels):
+            continue
         if (not (labels & TRIAGE_DONE_LABELS) or "status/needs-info" in labels) and int(
             issue.get("comments", 0)
         ) > 0:
