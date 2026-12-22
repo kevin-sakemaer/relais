@@ -88,20 +88,21 @@ internal object LxmfStreamingTransferHelper {
                 }
 
                 val cachedPath = transport.pathTable.getPath(destinationHash16)
+                val effDirectMs = LxmfOpportunisticSender.effectiveDirectLinkTimeoutMs(cachedPath?.hops, directLinkTimeoutMs)
                 if (cachedPath != null) {
-                    if (attemptDirect(cachedPathTimeout(cachedPath.hops, directLinkTimeoutMs))) {
+                    if (attemptDirect(cachedPathTimeout(cachedPath.hops, effDirectMs))) {
                         return LxmfRouter.SendResult(msgHashHex, LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT)
                     }
                     log("Direct streamed failed via cached path ${cachedPath.interfaceId}; refreshing")
                     transport.pathTable.invalidatePath(destinationHash16)
-                    refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
+                    refreshPathAfterInvalidate(destinationHash16, minOf(effDirectMs, 5_000L))
                     onProgress?.invoke(0f)
-                    if (attemptDirect(directLinkTimeoutMs)) {
+                    if (attemptDirect(effDirectMs)) {
                         return LxmfRouter.SendResult(msgHashHex, LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT)
                     }
                 } else {
-                    refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
-                    if (attemptDirect(directLinkTimeoutMs)) {
+                    refreshPathAfterInvalidate(destinationHash16, minOf(effDirectMs, 5_000L))
+                    if (attemptDirect(effDirectMs)) {
                         return LxmfRouter.SendResult(msgHashHex, LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT)
                     }
                 }

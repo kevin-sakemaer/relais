@@ -170,12 +170,8 @@ class LxmfRouter(
             if (stamped != null) {
                 log("Generated LXMF stamp cost=$peerLxmfStampCost v=${stamped.value}")
                 LxmfCodec.packDirect(msg.copy(stamp = stamped.stamp), identity)
-            } else {
-                initialPacked
-            }
-        } else {
-            initialPacked
-        }
+            } else initialPacked
+        } else initialPacked
         val msgHashHex = RelaisCryptoPrimitives.toHexLower(packed.messageHash)
         onMessageHashComputed?.invoke(msgHashHex)
         val destHex = RelaisCryptoPrimitives.toHexLower(destinationHash16)
@@ -207,7 +203,8 @@ class LxmfRouter(
                 var opportunisticProved = false
                 try {
                     if (transport.sendPacket(pkt)) {
-                        opportunisticProved = withTimeoutOrNull(opportunisticTimeoutMs) { proofWait.await() } == true
+                        val effOppMs = LxmfOpportunisticSender.effectiveOpportunisticTimeoutMs(transport.pathTable.getPath(destinationHash16)?.hops, opportunisticTimeoutMs)
+                        opportunisticProved = withTimeoutOrNull(effOppMs) { proofWait.await() } == true
                         if (opportunisticProved) {
                             transport.pathTable.markPathResponsive(destinationHash16)
                             lastPeerActivityMs[destHex] = System.currentTimeMillis()
@@ -258,23 +255,24 @@ class LxmfRouter(
             }
 
             val cachedPath = transport.pathTable.getPath(destinationHash16)
+            val effDirectMs = LxmfOpportunisticSender.effectiveDirectLinkTimeoutMs(cachedPath?.hops, directLinkTimeoutMs)
             if (cachedPath != null) {
-                val firstTimeout = cachedPathDirectLinkTimeoutMs(cachedPath.hops, directLinkTimeoutMs)
+                val firstTimeout = cachedPathDirectLinkTimeoutMs(cachedPath.hops, effDirectMs)
                 if (attemptDirectDelivery(firstTimeout)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
                 }
                 log("Direct link failed via cached path ${cachedPath.interfaceId}; invalidating path and retrying broadcast")
                 transport.pathTable.invalidatePath(destinationHash16)
-                refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
+                refreshPathAfterInvalidate(destinationHash16, minOf(effDirectMs, 5_000L))
                 onProgress?.invoke(0f)
-                if (attemptDirectDelivery(directLinkTimeoutMs)) {
+                if (attemptDirectDelivery(effDirectMs)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
                 }
             } else {
                 if (!pathRequested) {
-                    refreshPathAfterInvalidate(destinationHash16, minOf(directLinkTimeoutMs, 5_000L))
+                    refreshPathAfterInvalidate(destinationHash16, minOf(effDirectMs, 5_000L))
                 }
-                if (attemptDirectDelivery(directLinkTimeoutMs)) {
+                if (attemptDirectDelivery(effDirectMs)) {
                     return SendResult(msgHashHex, DeliveryOutcome.DELIVERED_DIRECT)
                 }
             }

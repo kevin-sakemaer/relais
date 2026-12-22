@@ -150,6 +150,7 @@ object LxmaUriCodec {
             val compressionSupported = when (peerFlags) {
                 is Number -> (peerFlags.toInt() and (1 shl SF_COMPRESSION)) != 0 || peerFlags.toInt() != 0
                 is Boolean -> peerFlags
+                is List<*> -> peerFlags.any { (it as? Number)?.toInt() == SF_COMPRESSION }
                 else -> false
             }
             val fractional = (unpacked.getOrNull(3) as? Number)?.toDouble()

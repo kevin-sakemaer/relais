@@ -3,6 +3,7 @@ package fr.sakemaer.relais.reticulum.rns
 import fr.sakemaer.relais.core.crypto.RelaisCryptoPrimitives
 import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
+import fr.sakemaer.relais.reticulum.lxmf.LxmfAnnounceMetadataIndexer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -73,9 +74,7 @@ class RnsTransport(
     @Volatile
     var onLocalPathRequest: (suspend (destHash16: ByteArray, interfaceId: String) -> Unit)? = null
 
-    private fun log(msg: String) {
-        onLog?.invoke(msg)
-    }
+    private fun log(msg: String) { onLog?.invoke(msg) }
 
     internal fun isDirectLocalInterface(interfaceId: String): Boolean =
         interfaces[interfaceId]?.kind == RnsInterface.Kind.AUTO_LAN
@@ -322,6 +321,7 @@ class RnsTransport(
                 ) ?: return
                 pathTable.rememberIdentity(info.destinationHash, info.identity, info.ratchetPublicKey)
                 info.linkRequestCost?.let { pathTable.rememberLinkCost(info.destinationHash, it) }
+                LxmfAnnounceMetadataIndexer.recordIntoPathTable(info, pathTable)
                 pathTable.updatePath(
                     destHash = info.destinationHash,
                     nextHop = packet.transportId,

@@ -12,6 +12,25 @@ import fr.sakemaer.relais.reticulum.rns.RnsTransport
  */
 internal object LxmfOpportunisticSender {
 
+    const val DEFAULT_OPPORTUNISTIC_TIMEOUT_MS = 4_000L
+    const val DEFAULT_DIRECT_LINK_TIMEOUT_MS = 10_000L
+    const val MAX_HOP_SCALED_OPPORTUNISTIC_TIMEOUT_MS = 12_000L
+    const val MAX_HOP_SCALED_DIRECT_LINK_TIMEOUT_MS = 20_000L
+
+    fun effectiveOpportunisticTimeoutMs(hops: Int?, requestedTimeoutMs: Long): Long {
+        if (requestedTimeoutMs != DEFAULT_OPPORTUNISTIC_TIMEOUT_MS || hops == null || hops <= 2) {
+            return requestedTimeoutMs
+        }
+        return maxOf(requestedTimeoutMs, minOf(MAX_HOP_SCALED_OPPORTUNISTIC_TIMEOUT_MS, hops.toLong() * 2_000L))
+    }
+
+    fun effectiveDirectLinkTimeoutMs(hops: Int?, requestedTimeoutMs: Long): Long {
+        if (requestedTimeoutMs != DEFAULT_DIRECT_LINK_TIMEOUT_MS || hops == null || hops <= 5) {
+            return requestedTimeoutMs
+        }
+        return maxOf(requestedTimeoutMs, minOf(MAX_HOP_SCALED_DIRECT_LINK_TIMEOUT_MS, hops.toLong() * 2_000L))
+    }
+
     suspend fun sendEphemeral(
         transport: RnsTransport,
         senderIdentity: RnsIdentity,
