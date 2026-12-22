@@ -154,6 +154,20 @@ Register each role independently (each starts **Paused** until you confirm its l
    /automation Every 30 minutes on weekdays (CRON_TZ=Europe/Paris 0,30 8-20 * * 1-5), follow `.agents/skills/pr-merge/SKILL.md` in `kevin-sakemaer/relais`. Merge exclusively via `scripts/pipeline.py merge --pr <number>`. Never edit files or bypass approval gates.
    ```
 
+### Isolated Local Clones & Zero-Token Gate (Recommended)
+
+When running all 8 delivery roles alongside local development, keep them isolated from your primary working copy:
+
+- **Dedicated local clones instead of `git worktree`**: maintain separate clones for `readonly` (shared by `grill-me`, `acceptance-criteria`, `tech-review`, `ac-review`, `pr-criticality`, `pr-merge`, and the gate script), `bug-repro`, `dev` (WIP = 1), and `release`. Unlike `git worktree`, separate clones allow skills that run `git checkout main && git pull --ff-only origin main` to operate without conflicting with a primary checkout already on `main`.
+- **Release signing isolation**: never copy `.signing/` or keystore passwords into agent clones; write a minimal `local.properties` containing only `sdk.dir=<android-sdk-path>` in `bug-repro`, `dev`, and `release` so autonomous runs can execute Gradle unit tests without access to signing secrets.
+- **Dirty-tree protection**: `dev-implement` and `bug-repro` verify `git status --porcelain` is empty before switching branches or writing temporary reproduction files, aborting cleanly if local modifications are present.
+- **Zero-token pre-filtering with `has-work`**: before calling `agentapi new-conversation --model=<model_id>`, invoke `python3 scripts/pipeline.py has-work --stage <stage>` from the synced `readonly` clone:
+  - Exit `0`: actionable work exists (prints `{"stage", "total_count", "actionable_count", "actionable_numbers"}`).
+  - Exit `2`: queue is empty (or contains only waiting `merge` PRs) — exit `0` silently without launching an LLM conversation.
+  - Exit `1`: unexpected error (propagated to scheduler logs).
+  - Call `python3 scripts/pipeline.py collect --stage <stage> --actionable-only` when you also want the filtered JSON payload directly (`actionable_count` is always included).
+- **Overlap protection**: persist the last launched conversation ID per stage and query Antigravity's local `ConversationService/GetConversation` endpoint (`RUN_STATE_RUNNING` / `RUN_STATE_CANCELLING`) before spawning a new run (with a short fallback cooldown if the endpoint is unreachable).
+
 ## Daily Maintainer Commands
 
 - **Promote work**: change the issue's native GitHub status dropdown from **`Backlog`** to **`Todo`** (external issues set to `Todo` automatically clear `status/needs-approval` and add `agent/ready`).
@@ -162,5 +176,5 @@ Register each role independently (each starts **Paused** until you confirm its l
 - **Interactive Grill Me**: invoke the `grill-me` skill directly in Antigravity chat to answer via `ask_question` instead of waiting on GitHub comments.
 - **Approve a high/critical PR**: comment **`/approve <short_sha>`** matching the PR's exact `head_sha` (or submit a standard GitHub `APPROVED` review for external-author PRs). Any new commit automatically invalidates prior approvals.
 - **Request rework**: comment **`/rework <reason>`** on any PR in `stage/ready-to-merge` or `stage/human-approval`.
-- **Inspect queue anytime**: `python3 scripts/pipeline.py status`.
+- **Inspect queue anytime**: `python3 scripts/pipeline.py status` (also flags any open `agent/in-progress` claim untouched for `>= 2h` that may indicate an interrupted run).
 - **Weekly automated release (`0.x.0`) & manual fixes (`0.x.y`)**: regular PRs never bump versions or edit changelogs; see [docs/release-cycle.md](release-cycle.md) and `.agents/skills/release/SKILL.md` (`scripts/release.py`).
