@@ -18,6 +18,14 @@ Validate triaged `bug` issues **after `issue-triage`** and **while in Backlog**.
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting or reproducing (verifies `git status --porcelain` is empty and holds a lock; abort cleanly without discarding local edits if dirty):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash

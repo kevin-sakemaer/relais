@@ -12,11 +12,18 @@ Uses Python 3.12 standard library only and communicates with GitHub via `gh api`
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import pathlib
+import subprocess
 import sys
 from typing import Any
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -1572,6 +1579,100 @@ def execute_merge(
     return "merged"
 
 
+def _run_git(repo_root: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(repo_root), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@contextlib.contextmanager
+def _repo_sync_lock(repo_root: pathlib.Path):
+    res = _run_git(repo_root, "rev-parse", "--git-dir")
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout).strip()
+        raise RuntimeError(f"Not a valid git repository at {repo_root}: {detail}")
+    raw_git_dir = pathlib.Path(res.stdout.strip())
+    git_dir = raw_git_dir if raw_git_dir.is_absolute() else (repo_root / raw_git_dir)
+    lock_path = git_dir / "relais-sync.lock"
+    with lock_path.open("a+", encoding="utf-8") as lock_fh:
+        if fcntl is not None:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+
+
+def sync_main_branch(
+    repo_root: pathlib.Path,
+    fetch_tags: bool = False,
+) -> dict[str, Any]:
+    """Synchronize a clean local clone to latest `origin/main` under an exclusive lock."""
+    root = repo_root.resolve()
+    with _repo_sync_lock(root):
+        status = _run_git(root, "status", "--porcelain")
+        if status.returncode != 0:
+            detail = (status.stderr or status.stdout).strip()
+            raise RuntimeError(f"git status failed in {root}: {detail}")
+        dirty = status.stdout.strip()
+        if dirty:
+            paths = ", ".join(line.strip() for line in dirty.splitlines()[:10])
+            raise RuntimeError(
+                f"Refusing to sync main: working tree is dirty ({paths})"
+            )
+
+        before = _run_git(root, "rev-parse", "HEAD")
+        if before.returncode != 0:
+            detail = (before.stderr or before.stdout).strip()
+            raise RuntimeError(f"git rev-parse HEAD failed in {root}: {detail}")
+        before_sha = before.stdout.strip()
+
+        fetch_args = ("fetch", "origin", "--tags") if fetch_tags else ("fetch", "origin")
+        fetched = _run_git(root, *fetch_args)
+        if fetched.returncode != 0:
+            detail = (fetched.stderr or fetched.stdout).strip()
+            raise RuntimeError(f"git {' '.join(fetch_args)} failed in {root}: {detail}")
+
+        branch = _run_git(root, "rev-parse", "--abbrev-ref", "HEAD")
+        if branch.returncode != 0:
+            detail = (branch.stderr or branch.stdout).strip()
+            raise RuntimeError(f"git rev-parse --abbrev-ref HEAD failed in {root}: {detail}")
+        if branch.stdout.strip() != "main":
+            co = _run_git(root, "checkout", "main")
+            if co.returncode != 0:
+                detail = (co.stderr or co.stdout).strip()
+                raise RuntimeError(f"git checkout main failed in {root}: {detail}")
+
+        pulled = _run_git(root, "pull", "--ff-only", "origin", "main")
+        if pulled.returncode != 0:
+            detail = (pulled.stderr or pulled.stdout).strip()
+            raise RuntimeError(f"git pull --ff-only origin main failed in {root}: {detail}")
+
+        after = _run_git(root, "rev-parse", "HEAD")
+        if after.returncode != 0:
+            detail = (after.stderr or after.stdout).strip()
+            raise RuntimeError(f"git rev-parse HEAD failed in {root}: {detail}")
+        after_sha = after.stdout.strip()
+
+    return {
+        "repo_root": str(root),
+        "branch": "main",
+        "before_sha": before_sha,
+        "head_sha": after_sha,
+        "updated": before_sha != after_sha,
+    }
+
+
+def _cmd_sync_main(args: argparse.Namespace) -> int:
+    result = sync_main_branch(pathlib.Path(args.repo_root), fetch_tags=args.tags)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def _cmd_sync_labels(args: argparse.Namespace) -> int:
     catalog = pc.load_pipeline_labels(pathlib.Path(args.labels_file))
     pc.sync_label_catalog(args.repo, catalog, dry_run=args.dry_run)
@@ -1878,6 +1979,18 @@ def build_parser() -> argparse.ArgumentParser:
         description="Deterministic multi-agent delivery pipeline CLI for Relais."
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p_sync_main = sub.add_parser(
+        "sync-main",
+        help="Safely fast-forward a clean local clone to latest origin/main under a lock.",
+    )
+    p_sync_main.add_argument("--repo-root", default=str(pc.REPO_ROOT))
+    p_sync_main.add_argument(
+        "--tags",
+        action="store_true",
+        help="Also fetch tags from origin (used by release automation).",
+    )
+    p_sync_main.set_defaults(func=_cmd_sync_main)
 
     p_sync = sub.add_parser("sync-labels", help="Sync .github/pipeline-labels.json to GitHub.")
     p_sync.add_argument("--repo", default=pc.DEFAULT_REPO)

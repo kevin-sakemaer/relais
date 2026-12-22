@@ -23,7 +23,7 @@ Scheduled every **Sunday at 18:00 `Europe/Paris`** (`CRON_TZ=Europe/Paris 0 18 *
 ### 1. Sync `main` and Collect Release Inbox
 
 ```bash
-git fetch origin --tags && git checkout main && git pull --ff-only origin main
+python3 scripts/pipeline.py sync-main --tags
 python3 scripts/release.py collect --bump minor --out /tmp/relais-release-inbox.json
 ```
 
@@ -130,7 +130,7 @@ Remove `/tmp/relais-release-inbox.json` and `/tmp/relais-release-plan.json` afte
 
 Used when shipping an urgent fix directly from `main` between scheduled Sunday releases.
 
-1. Run **Step 1** with `--bump patch` instead of `--bump minor`.
+1. Run **Step 1** (`python3 scripts/pipeline.py sync-main --tags` then `scripts/release.py collect --bump patch --out /tmp/relais-release-inbox.json`) instead of `--bump minor`.
 2. Run **Step 2** to draft `/tmp/relais-release-plan.json`.
 3. **Pause for confirmation**: show the maintainer a concise preview containing:
    - Target `versionName` (`0.x.y`) and `versionCode`

@@ -17,6 +17,14 @@ Implement issues promoted to `Todo` with `ac/ready` (`stage/dev`, added by `issu
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting work so `pipeline.py`, `SKILL.md`, and `AGENTS.md` match `origin/main` (verifies `git status --porcelain` is empty and holds a lock; abort cleanly without discarding local edits if dirty):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Work Queue
 
 ```bash

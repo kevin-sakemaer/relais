@@ -16,6 +16,14 @@ Independently verify that pull requests in `stage/review` (with green CI) actual
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting or auditing pull requests (dirty-tree safe and `flock`-locked; never discards local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash

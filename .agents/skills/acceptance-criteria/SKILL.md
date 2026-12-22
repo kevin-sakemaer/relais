@@ -17,6 +17,14 @@ Convert clarified non-bug issues (`stage/ac`) and confirmed/skipped bugs (`bug/c
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before verifying `candidate_files` or collecting candidates (dirty-tree safe and `flock`-locked; never discards local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash

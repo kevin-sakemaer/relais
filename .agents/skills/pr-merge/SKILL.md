@@ -15,6 +15,14 @@ Merge only pull requests that pass every live deterministic gate in `scripts/pip
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting the merge queue (dirty-tree safe and `flock`-locked; never discards local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Merge Queue
 
 ```bash

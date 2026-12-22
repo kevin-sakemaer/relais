@@ -9,7 +9,9 @@ import importlib.util
 import io
 import json
 import pathlib
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -316,6 +318,130 @@ class StaleClaimsAndSkillGuardsTest(unittest.TestCase):
         for skill in ("dev-implement", "bug-repro"):
             content = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
             self.assertIn("git status --porcelain", content)
+
+
+class SyncMainTests(unittest.TestCase):
+    def _git(self, cwd: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", *args],
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+
+    def _create_remote_and_clones(self, tmp_root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:
+        remote = tmp_root / "remote.git"
+        seed = tmp_root / "seed"
+        clone = tmp_root / "clone"
+        self._git(tmp_root, "init", "--bare", "-b", "main", str(remote))
+        self._git(tmp_root, "clone", str(remote), str(seed))
+        self._git(seed, "config", "user.email", "test@example.invalid")
+        self._git(seed, "config", "user.name", "Test User")
+        (seed / "README.md").write_text("v1\n", encoding="utf-8")
+        self._git(seed, "add", "README.md")
+        self._git(seed, "commit", "-m", "chore: seed")
+        self._git(seed, "push", "-u", "origin", "main")
+        self._git(tmp_root, "clone", str(remote), str(clone))
+        self._git(clone, "config", "user.email", "test@example.invalid")
+        self._git(clone, "config", "user.name", "Test User")
+        return remote, seed, clone
+
+    def test_sync_main_updates_behind_clone_switches_branch_and_fetches_tags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, seed, clone = self._create_remote_and_clones(pathlib.Path(tmp))
+            # Advance remote main and push a tag.
+            (seed / "README.md").write_text("v2\n", encoding="utf-8")
+            self._git(seed, "commit", "-am", "feat: v2")
+            self._git(seed, "tag", "v0.9.9")
+            self._git(seed, "push", "origin", "main", "--tags")
+            expected_sha = self._git(seed, "rev-parse", "HEAD").stdout.strip()
+
+            # Switch target clone onto a feature branch before syncing.
+            self._git(clone, "checkout", "-b", "feat/temp")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = pl.main(["sync-main", "--repo-root", str(clone), "--tags"])
+            self.assertEqual(0, rc)
+            result = json.loads(buf.getvalue())
+            self.assertTrue(result["updated"])
+            self.assertEqual("main", result["branch"])
+            self.assertEqual(expected_sha, result["head_sha"])
+            self.assertEqual("v0.9.9", self._git(clone, "tag", "-l", "v0.9.9").stdout.strip())
+            self.assertEqual("main", self._git(clone, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip())
+
+            # Second sync is a clean no-op.
+            buf_second = io.StringIO()
+            with contextlib.redirect_stdout(buf_second):
+                rc_second = pl.main(["sync-main", "--repo-root", str(clone)])
+            self.assertEqual(0, rc_second)
+            second = json.loads(buf_second.getvalue())
+            self.assertFalse(second["updated"])
+            self.assertEqual(expected_sha, second["head_sha"])
+
+    def test_sync_main_refuses_dirty_working_tree_without_discarding_edits(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, _, clone = self._create_remote_and_clones(pathlib.Path(tmp))
+            # Tracked modification.
+            readme = clone / "README.md"
+            readme.write_text("local edit\n", encoding="utf-8")
+            err_mod = io.StringIO()
+            with contextlib.redirect_stderr(err_mod):
+                rc_mod = pl.main(["sync-main", "--repo-root", str(clone)])
+            self.assertEqual(1, rc_mod)
+            self.assertIn("working tree is dirty", err_mod.getvalue())
+            self.assertEqual("local edit\n", readme.read_text(encoding="utf-8"))
+
+            # Revert tracked edit and test untracked file.
+            self._git(clone, "checkout", "--", "README.md")
+            untracked = clone / "notes.tmp"
+            untracked.write_text("keep me\n", encoding="utf-8")
+            err_untracked = io.StringIO()
+            with contextlib.redirect_stderr(err_untracked):
+                rc_untracked = pl.main(["sync-main", "--repo-root", str(clone)])
+            self.assertEqual(1, rc_untracked)
+            self.assertIn("working tree is dirty", err_untracked.getvalue())
+            self.assertEqual("keep me\n", untracked.read_text(encoding="utf-8"))
+
+    def test_sync_main_refuses_diverged_non_ff_main(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _, seed, clone = self._create_remote_and_clones(pathlib.Path(tmp))
+            (seed / "remote.txt").write_text("remote\n", encoding="utf-8")
+            self._git(seed, "add", "remote.txt")
+            self._git(seed, "commit", "-m", "feat: remote")
+            self._git(seed, "push", "origin", "main")
+
+            (clone / "local.txt").write_text("local\n", encoding="utf-8")
+            self._git(clone, "add", "local.txt")
+            self._git(clone, "commit", "-m", "feat: local")
+            local_sha = self._git(clone, "rev-parse", "HEAD").stdout.strip()
+
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                rc = pl.main(["sync-main", "--repo-root", str(clone)])
+            self.assertEqual(1, rc)
+            self.assertIn("--ff-only", err_buf.getvalue())
+            self.assertEqual(local_sha, self._git(clone, "rev-parse", "HEAD").stdout.strip())
+
+    def test_all_pipeline_skills_require_sync_main_before_collect(self) -> None:
+        skills = (
+            "issue-triage",
+            "bug-repro",
+            "grill-me",
+            "acceptance-criteria",
+            "dev-implement",
+            "tech-review",
+            "ac-review",
+            "pr-criticality",
+            "pr-merge",
+            "release",
+        )
+        for skill in skills:
+            content = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("scripts/pipeline.py sync-main", content, skill)
+            sync_pos = content.index("scripts/pipeline.py sync-main")
+            collect_pos = content.index(".py collect")
+            self.assertLess(sync_pos, collect_pos, f"{skill}: sync-main must precede collect")
 
 
 if __name__ == "__main__":
