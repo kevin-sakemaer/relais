@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Live TCP interoperability test harness running Relais (:reticulum-core) against
+Live TCP interoperability test harness running Relais (:reticulum-core & :relais-lxst) against
 unmodified upstream Python rns==1.6.2, lxmf==1.3.2, and lxst==0.6.2:
   - R1: 2 Relais peers behind real rnsd 1.6.2 (2 hops, LRPROOF nextHop, 150 KB file, PATH_RESPONSE)
   - R2: Bidirectional LXMF 1.3.2 (Opportunistic + 64 KB Resource + 0x5201..0x5206 + 0x41/0x42)
@@ -305,7 +305,7 @@ loglevel = 7
 
 def resolve_interop_classpath() -> str:
     res = subprocess.run(
-        ["./gradlew", "-q", ":reticulum-core:printInteropClasspath", "--no-daemon"],
+        ["./gradlew", "-q", ":relais-lxst:printInteropClasspath", "--no-daemon"],
         cwd=REPO_ROOT,
         text=True,
         capture_output=True,

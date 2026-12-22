@@ -311,9 +311,9 @@
     <string name="settings_share_apk_other">Autre…</string>
     <string name="settings_share_apk_other_sub">Ouvrir la feuille de partage Android (Quick Share, Bluetooth…)</string>
     <string name="settings_share_apk_sent">Envoi de l\'APK Relais à %1$s…</string>
-    <string name="settings_licenses">Licences open-source</string>
-    <string name="settings_licenses_sub">Bibliothèques tierces et attributions cartographiques</string>
-    <string name="settings_licenses_intro">Relais s\'appuie sur les bibliothèques, protocoles et données cartographiques open-source suivants. Touche un élément pour consulter sa licence.</string>
+    <string name="settings_licenses">Licences et attributions</string>
+    <string name="settings_licenses_sub">Bibliothèques tierces, protocoles et attributions cartographiques</string>
+    <string name="settings_licenses_intro">Relais (CC BY-NC-SA 4.0, non commercial) s\'appuie sur les protocoles, bibliothèques et données cartographiques suivants. Touche un élément pour consulter sa licence.</string>
     <string name="settings_changelog">Nouveautés &amp; Changelog</string>
     <string name="settings_changelog_sub">Historique des versions et améliorations récentes</string>
     <string name="settings_changelog_intro">Découvrez les nouveautés et correctifs de Relais au fil des versions.</string>

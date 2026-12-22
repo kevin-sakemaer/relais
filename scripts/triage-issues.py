@@ -27,6 +27,8 @@ VALID_MODULES = frozenset(
     {
         ":relais-core",
         ":reticulum-core",
+        ":relais-lxst",
+        ":relais-video",
         ":relais-shared",
         ":android-reticulum-runtime",
         ":app",

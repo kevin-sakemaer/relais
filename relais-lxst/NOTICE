@@ -1,0 +1,23 @@
+:relais-lxst Module Notices
+===========================
+
+LXST (Lightweight Extensible Signal Transport) - LXST 0.6.2
+Author: Mark Qvist (unsigned.io)
+Copyright (c) Mark Qvist
+Website: https://unsigned.io
+Repository: https://github.com/markqvist/LXST
+PyPI: https://pypi.org/project/lxst/
+License: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
+         International (CC BY-NC-ND 4.0)
+         https://creativecommons.org/licenses/by-nc-nd/4.0/
+Full Legal Code: https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
+
+This module contains only Relais's app-specific Kotlin lxst.telephony
+interoperability implementation. The official Python LXST package is not
+bundled in Relais; automated CI tests run unmodified upstream lxst==0.6.2
+from PyPI to verify telephony signaling and profile interoperability.
+
+This module is strictly non-commercial and is explicitly excluded from the
+CC BY-NC-SA 4.0 derivative and ShareAlike permissions in the root LICENSE.
+Do not use commercially, extract as a standalone library, or redistribute
+derivatives without explicit written permission from Mark Qvist.

@@ -311,9 +311,9 @@
     <string name="settings_share_apk_other">Other…</string>
     <string name="settings_share_apk_other_sub">Open Android share sheet (Quick Share, Bluetooth…)</string>
     <string name="settings_share_apk_sent">Sending Relais APK to %1$s…</string>
-    <string name="settings_licenses">Open-source licenses</string>
-    <string name="settings_licenses_sub">Third-party libraries and map attributions</string>
-    <string name="settings_licenses_intro">Relais is built with the following open-source libraries, protocols, and map data. Tap an item to read its license notice.</string>
+    <string name="settings_licenses">Licenses &amp; attributions</string>
+    <string name="settings_licenses_sub">Third-party libraries, protocols, and map attributions</string>
+    <string name="settings_licenses_intro">Relais (CC BY-NC-SA 4.0, non-commercial) uses the following protocols, libraries, and map data. Tap an item to read its license notice.</string>
     <string name="settings_changelog">Changelog</string>
     <string name="settings_changelog_sub">Release history and recent improvements</string>
     <string name="settings_changelog_intro">What’s new in Relais across versions.</string>

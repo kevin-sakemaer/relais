@@ -1,0 +1,44 @@
+LXST Attribution and Non-Commercial / No-Derivatives Notice (:relais-lxst)
+===========================================================================
+
+Upstream Project: LXST (Lightweight Extensible Signal Transport)
+Version Target:   LXST 0.6.2
+Author:           Mark Qvist (unsigned.io)
+Copyright:        Copyright (c) Mark Qvist
+Official Source:  https://github.com/markqvist/LXST
+                  https://pypi.org/project/lxst/
+                  rngit
+Upstream License: Creative Commons Attribution-NonCommercial-NoDerivatives
+                  4.0 International (CC BY-NC-ND 4.0)
+License Summary:  https://creativecommons.org/licenses/by-nc-nd/4.0/
+Full Legal Code:  https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
+
+Scope & Exclusion from Relais CC BY-NC-SA 4.0
+---------------------------------------------
+
+The :relais-lxst Gradle module isolates Relais's app-specific Kotlin
+lxst.telephony interoperability code (package fr.sakemaer.relais.reticulum.lxst)
+from the rest of Relais:
+
+1. Strictly Non-Commercial:
+   This module is used solely within the free, strictly non-commercial Relais
+   application during early development, pending formal app-specific
+   non-commercial licensing permission from Mark Qvist.
+
+2. Excluded from CC BY-NC-SA 4.0 Derivative / Redistribution Grants:
+   Unlike the rest of the Relais repository (CC BY-NC-SA 4.0), :relais-lxst is
+   explicitly EXCLUDED from any ShareAlike, derivative-work, or standalone
+   third-party redistribution permission granted by the root LICENSE.
+
+3. No Commercial Use and No Unauthorized Derivatives:
+   No commercial use, sale, monetization, extraction as a standalone library,
+   modification, or third-party derivative distribution of LXST-derived code is
+   permitted without explicit written permission from Mark Qvist.
+
+4. Separate Video Module:
+   Relais's 1-to-1 encrypted video layer (0x5210..0x5212 over RnsLink
+   CONTEXT_CHANNEL) is NOT part of LXST or :relais-lxst; it lives separately in
+   :relais-video under CC BY-NC-SA 4.0 (see relais-video/LICENSE).
+
+For the full terms of CC BY-NC-ND 4.0, see:
+https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode

@@ -258,6 +258,7 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
         cases = [
             ([{"filename": "relais-core/src/Vault.kt", "status": "added", "additions": 1, "deletions": 0}], []),
             ([{"filename": "reticulum-core/src/Packet.kt", "status": "modified", "additions": 1, "deletions": 0}], []),
+            ([{"filename": "relais-lxst/src/LxstCallEngine.kt", "status": "modified", "additions": 1, "deletions": 0}], []),
             ([{"filename": "app/src/main/AndroidManifest.xml", "status": "modified", "additions": 1, "deletions": 0}], []),
             ([{"filename": "app/src/main/kotlin/RelaisDatabaseSchema.kt", "status": "modified", "additions": 1, "deletions": 0}], []),
             ([{"filename": ".github/workflows/ci.yml", "status": "modified", "additions": 1, "deletions": 0}], []),

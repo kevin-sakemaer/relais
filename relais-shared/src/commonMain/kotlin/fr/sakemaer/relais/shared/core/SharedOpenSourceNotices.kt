@@ -42,10 +42,18 @@ enum class SharedLicenseType(
             Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files, to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the Reticulum License conditions (non-harm and non-AI/ML training dataset clauses).
         """.trimIndent(),
     ),
-    CC_BY_NC_ND_4(
-        spdxLabel = "CC BY-NC-ND 4.0 (Wire Reference Only)",
+    CC_BY_NC_SA_4(
+        spdxLabel = "CC BY-NC-SA 4.0",
         noticeSummary = """
-            Official Python LXST is copyrighted by Mark Qvist and separately licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nc-nd/4.0/). The official LXST framework is not bundled in Relais; Relais implements minimal Kotlin signaling and RFC 6716 Opus framing for lxst.telephony call interoperability.
+            Relais (Copyright (c) 2026 Kevin Segaud) and its :relais-video module are licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-nc-sa/4.0/). Strictly non-commercial: sharing and adaptation are permitted with attribution under the same license for non-commercial purposes only. Excludes :relais-lxst (CC BY-NC-ND 4.0) and :reticulum-core (Reticulum License).
+        """.trimIndent(),
+    ),
+    CC_BY_NC_ND_4(
+        spdxLabel = "CC BY-NC-ND 4.0",
+        noticeSummary = """
+            LXST (Lightweight Extensible Signal Transport) - Copyright (c) Mark Qvist (unsigned.io).
+            Licensed under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International (https://creativecommons.org/licenses/by-nc-nd/4.0/).
+            Relais isolates its strictly non-commercial Kotlin lxst.telephony interoperability code in the dedicated :relais-lxst module (excluded from CC BY-NC-SA 4.0 derivative grants). No commercial use or unauthorized third-party derivatives are permitted without explicit permission from Mark Qvist.
         """.trimIndent(),
     ),
     ODBL(
@@ -81,12 +89,12 @@ object SharedOpenSourceNotices {
             description = "Cryptographic mesh networking, routing, resources, stamps, and LXMF store-and-forward messaging protocols (PyPI / rngit).",
         ),
         SharedOpenSourceLibrary(
-            name = "LXST Telephony Wire Protocol (Interop Reference)",
-            version = "LXST 0.6.2 (Wire Spec)",
+            name = "LXST (Lightweight Extensible Signal Transport)",
+            version = "LXST 0.6.2",
             author = "Mark Qvist (unsigned.io)",
             license = SharedLicenseType.CC_BY_NC_ND_4,
-            url = "https://unsigned.io",
-            description = "Minimal Kotlin signaling and RFC 6716 Opus framing for lxst.telephony call interoperability. Official Python LXST is separately licensed and not bundled.",
+            url = "https://github.com/markqvist/LXST",
+            description = "Copyright (c) Mark Qvist. Real-time telephony and streaming protocol over Reticulum (CC BY-NC-ND 4.0, strictly non-commercial; isolated in :relais-lxst).",
         ),
         SharedOpenSourceLibrary(
             name = "Kotlin Standard Library, Coroutines & Serialization",

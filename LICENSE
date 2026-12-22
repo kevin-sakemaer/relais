@@ -1,26 +1,72 @@
-Reticulum License
+Relais License (CC BY-NC-SA 4.0 with Explicit Module Boundaries)
+================================================================
 
+Relais (fr.sakemaer.relais)
 Copyright (c) 2026 Kevin Segaud
-Portions implementing the Reticulum Network Stack and LXMF specifications:
-Copyright (c) 2016-2026 Mark Qvist
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Except for the explicitly scoped modules listed under "Module Boundaries &
+Upstream Licenses" below, Relais is licensed under the:
 
-- The Software shall not be used in any kind of system which includes amongst
-  its functions the ability to purposefully do harm to human beings.
+  Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+  (CC BY-NC-SA 4.0)
+  Summary:         https://creativecommons.org/licenses/by-nc-sa/4.0/
+  Full Legal Code: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-- The Software shall not be used, directly or indirectly, in the creation of
-  an artificial intelligence, machine learning or language model training
-  dataset, including but not limited to any use that contributes to the
-  training or development of such a model or algorithm.
+Relais is strictly NON-COMMERCIAL. It may not be sold, monetized, or used for
+commercial purposes.
 
-- The above copyright notice and this permission notice shall be included in
-  all copies or substantial portions of the Software.
+------------------------------------------------------------------------
+Module Boundaries & Upstream Licenses
+------------------------------------------------------------------------
+
+1. :relais-lxst (LXST 0.6.2 Telephony Interoperability)
+   Copyright (c) Mark Qvist (unsigned.io)
+   Upstream License: CC BY-NC-ND 4.0
+   (https://creativecommons.org/licenses/by-nc-nd/4.0/)
+   Official Source: https://github.com/markqvist/LXST
+
+   EXCLUDED from CC BY-NC-SA 4.0: The :relais-lxst module is explicitly
+   excluded from the ShareAlike, derivative-work, and standalone redistribution
+   permissions of CC BY-NC-SA 4.0. It is governed strictly by
+   relais-lxst/LICENSE and relais-lxst/NOTICE. No commercial use and no
+   unauthorized third-party derivatives or standalone library redistribution
+   are permitted without explicit written permission from Mark Qvist.
+
+2. :reticulum-core (Reticulum Network Stack RNS 1.6.2 & LXMF 1.3.2)
+   Copyright (c) 2026 Kevin Segaud
+   Portions implementing the Reticulum Network Stack and LXMF specifications:
+   Copyright (c) 2016-2026 Mark Qvist (unsigned.io)
+   License: Reticulum License (verbatim text in reticulum-core/LICENSE),
+   including its non-harm and non-AI/ML training dataset clauses.
+
+3. :relais-video (Relais 1-to-1 Encrypted Video Layer)
+   Copyright (c) 2026 Kevin Segaud
+   License: CC BY-NC-SA 4.0 (see relais-video/LICENSE). Separate from LXST.
+
+------------------------------------------------------------------------
+Key Terms of CC BY-NC-SA 4.0 (Relais Core, Video, Shared, App & Desktop)
+------------------------------------------------------------------------
+
+You are free to:
+- Share: copy and redistribute the material in any medium or format.
+- Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+- Attribution: You must give appropriate credit, provide a link to the license,
+  and indicate if changes were made. You may do so in any reasonable manner,
+  but not in any way that suggests the licensor endorses you or your use.
+- NonCommercial: You may not use the material for commercial purposes.
+- ShareAlike: If you remix, transform, or build upon the material, you must
+  distribute your contributions under the same license as the original.
+- No additional restrictions: You may not apply legal terms or technological
+  measures that legally restrict others from doing anything the license permits.
+
+The full, legally binding text of CC BY-NC-SA 4.0 is available at:
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+------------------------------------------------------------------------
+Disclaimer of Warranties and Limitation of Liability
+------------------------------------------------------------------------
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

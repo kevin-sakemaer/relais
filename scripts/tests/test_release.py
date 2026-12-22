@@ -120,6 +120,8 @@ class ReleaseCliTests(unittest.TestCase):
             "relais-shared/src/desktopMain/kotlin/Foo.kt",
             "relais-core/src/main/kotlin/Foo.kt",
             "reticulum-core/src/main/kotlin/Foo.kt",
+            "relais-lxst/src/main/kotlin/Foo.kt",
+            "relais-video/src/main/kotlin/Foo.kt",
             "android-reticulum-runtime/src/main/kotlin/Foo.kt",
             "native/relais-vpx/relais_vpx.c",
             "packaging/linux/build-appimage.sh",
@@ -147,6 +149,10 @@ class ReleaseCliTests(unittest.TestCase):
             "README.md",
             "LICENSE",
             "NOTICE",
+            "reticulum-core/LICENSE",
+            "relais-lxst/LICENSE",
+            "relais-lxst/NOTICE",
+            "relais-video/LICENSE",
         )
         for path in negative:
             with self.subTest(negative=path):

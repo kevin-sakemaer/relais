@@ -3,31 +3,51 @@ Relais Attributions & Legal Notices
 
 Relais (fr.sakemaer.relais)
 Copyright (c) 2026 Kevin Segaud
-Licensed under the Reticulum License (see LICENSE).
+Licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International (CC BY-NC-SA 4.0, strictly non-commercial; see LICENSE).
+
+Each Gradle module carries a single, clearly separated license:
+- :relais-core, :relais-video, :relais-shared, :android-reticulum-runtime,
+  :app, :desktop: CC BY-NC-SA 4.0 (Copyright (c) 2026 Kevin Segaud; see
+  LICENSE and relais-video/LICENSE).
+- :reticulum-core: Reticulum License (verbatim in reticulum-core/LICENSE).
+- :relais-lxst: LXST 0.6.2 attribution under CC BY-NC-ND 4.0
+  (Copyright (c) Mark Qvist; excluded from CC BY-NC-SA 4.0; see
+  relais-lxst/LICENSE and relais-lxst/NOTICE).
 
 ------------------------------------------------------------------------
 Upstream Protocol & Ecosystem Attributions
 ------------------------------------------------------------------------
 
 1. Reticulum Network Stack (RNS 1.6.2) & LXMF (1.3.2)
+   Module: :reticulum-core
    Author: Mark Qvist (unsigned.io)
    Copyright (c) 2016-2026 Mark Qvist
-   License: Reticulum License
+   License: Reticulum License (see reticulum-core/LICENSE)
    Website: https://reticulum.network
    Source: https://pypi.org/project/rns/ / https://pypi.org/project/lxmf/ / rngit
    Relais implements the RNS 1.6.2 transport, destination, link, resource,
    stamp, and LXMF 1.3.2 message/propagation protocols in Kotlin.
 
-2. LXST Telephony Wire Protocol Interoperability (LXST 0.6.2 Reference)
+2. LXST - Lightweight Extensible Signal Transport (LXST 0.6.2)
+   Module: :relais-lxst (see relais-lxst/LICENSE and relais-lxst/NOTICE)
    Author: Mark Qvist (unsigned.io)
+   Copyright (c) Mark Qvist
+   License: Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
+            International (CC BY-NC-ND 4.0)
+   License URL: https://creativecommons.org/licenses/by-nc-nd/4.0/
+   Full Legal Code: https://creativecommons.org/licenses/by-nc-nd/4.0/legalcode
    Website: https://unsigned.io
-   Source: https://pypi.org/project/lxst/ / rngit
-   Notice: Mark Qvist's official Python LXST framework is separately
-   licensed under CC BY-NC-ND 4.0 (Attribution-NonCommercial-NoDerivatives
-   4.0 International) and is not bundled in Relais. Relais implements minimal
-   Kotlin signaling and RFC 6716 Opus framing in :reticulum-core strictly for
-   lxst.telephony call interoperability, verified in isolated black-box tests
-   against the unmodified upstream lxst==0.6.2 package.
+   Source: https://github.com/markqvist/LXST / https://pypi.org/project/lxst/ / rngit
+   Notice: :relais-lxst isolates Relais's strictly non-commercial, app-specific
+   Kotlin lxst.telephony interoperability implementation (separate from
+   :reticulum-core and from Relais's video layer in :relais-video). The official
+   Python LXST package is not bundled in Relais; automated CI tests run the
+   unmodified upstream lxst==0.6.2 package for interoperability verification.
+   :relais-lxst is explicitly excluded from CC BY-NC-SA 4.0 derivative grants.
+   No commercial use or unauthorized third-party derivatives or standalone
+   library redistribution are permitted without explicit written permission
+   from Mark Qvist.
 
 ------------------------------------------------------------------------
 Third-Party Open-Source Libraries & Data

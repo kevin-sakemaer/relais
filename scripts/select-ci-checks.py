@@ -11,6 +11,8 @@ import sys
 ALL_MODULES: tuple[str, ...] = (
     "relais_core",
     "reticulum_core",
+    "relais_lxst",
+    "relais_video",
     "relais_shared",
     "android_runtime",
     "app",
@@ -20,6 +22,8 @@ ALL_MODULES: tuple[str, ...] = (
 MODULE_TASKS: dict[str, tuple[str, ...]] = {
     "relais_core": (":relais-core:test", ":relais-core:koverVerify"),
     "reticulum_core": (":reticulum-core:test",),
+    "relais_lxst": (":relais-lxst:test",),
+    "relais_video": (":relais-video:test",),
     "relais_shared": (
         ":relais-shared:desktopTest",
         ":relais-shared:testDebugUnitTest",
@@ -171,9 +175,9 @@ def select_checks(
         ):
             continue
 
-        # 2. Docs checked by ReticulumPythonGoldenVectorsTest
+        # 2. Docs checked by ReticulumPythonGoldenVectorsTest & RelaisLxstArchitectureInvariantsTest
         if p in SPEC_VERSION_DOCS:
-            gradle_modules.add("reticulum_core")
+            gradle_modules.update({"reticulum_core", "relais_lxst"})
             continue
 
         # 3. Global build / CI selector / CI workflow files -> FULL SUITE
@@ -236,7 +240,7 @@ def select_checks(
         if p.startswith("scripts/"):
             if p.startswith("scripts/interop/"):
                 run_script_tests = True
-                gradle_modules.add("reticulum_core")
+                gradle_modules.update({"reticulum_core", "relais_lxst"})
                 run_interop = True
             elif p == "scripts/extract-release-info.py":
                 run_release_info = True
@@ -274,9 +278,39 @@ def select_checks(
         # 13. reticulum-core/**
         if p.startswith("reticulum-core/"):
             gradle_modules.update(
-                {"reticulum_core", "relais_shared", "android_runtime", "app", "desktop"}
+                {
+                    "reticulum_core",
+                    "relais_lxst",
+                    "relais_video",
+                    "relais_shared",
+                    "android_runtime",
+                    "app",
+                    "desktop",
+                }
             )
             run_interop = True
+            continue
+
+        # 13b. relais-lxst/**
+        if p.startswith("relais-lxst/"):
+            gradle_modules.update(
+                {
+                    "relais_lxst",
+                    "relais_video",
+                    "relais_shared",
+                    "android_runtime",
+                    "app",
+                    "desktop",
+                }
+            )
+            run_interop = True
+            continue
+
+        # 13c. relais-video/**
+        if p.startswith("relais-video/"):
+            gradle_modules.update(
+                {"relais_video", "relais_shared", "android_runtime", "app", "desktop"}
+            )
             continue
 
         # 14. relais-shared/**
@@ -286,7 +320,7 @@ def select_checks(
                 run_release_info = True
                 run_script_tests = True
             if p == SHARED_NOTICES_FILE:
-                gradle_modules.add("reticulum_core")
+                gradle_modules.update({"reticulum_core", "relais_lxst"})
             continue
 
         # 15. android-reticulum-runtime/**

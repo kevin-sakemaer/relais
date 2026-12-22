@@ -4,8 +4,6 @@ import fr.sakemaer.relais.reticulum.crypto.RnsIdentity
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
-import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
-import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.reticulum.nomad.MicronParser
 import fr.sakemaer.relais.reticulum.nomad.NomadNetClient
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
@@ -27,8 +25,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 class ReticulumM2M3M4Test {
 
@@ -112,139 +108,10 @@ class ReticulumM2M3M4Test {
     }
 
     @Test
-    fun lxstCallEngine_computesTelephonyDestAndEnforcesCallState() = runBlocking {
-        val alice = RnsIdentity.generate()
-        val t = RnsTransport()
-        val expectedDest = RnsDestination.destinationHash(alice, LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)
-        val engine = LxstCallEngine(t, alice) { false }
-        assertArrayEquals(expectedDest, engine.telephonyDestHash)
-        assertEquals(LxstCallEngine.CallState.IDLE, engine.snapshot.value.state)
-        assertFalse(engine.answerIncomingCall())
-        engine.hangup("TEST")
-        assertEquals(LxstCallEngine.CallState.ENDED, engine.snapshot.value.state)
-        engine.resetToIdle()
-        assertEquals(LxstCallEngine.CallState.IDLE, engine.snapshot.value.state)
-    }
-
-    @Test
-    fun lxstCallEngine_fullOutboundInboundHandshakeAndAudioTransfer() = runBlocking {
-        val (ifaceA, ifaceB) = linkedTestCablePair("call")
-        val aliceId = RnsIdentity.generate()
-        val bobId = RnsIdentity.generate()
-        val tAlice = RnsTransport().apply { registerInterface(ifaceA) }
-        val tBob = RnsTransport().apply { registerInterface(ifaceB) }
-
-        val aliceEngine = LxstCallEngine(tAlice, aliceId) { false }
-        val bobEngine = LxstCallEngine(tBob, bobId) { callerHex ->
-            callerHex.equals(aliceId.hexHash, ignoreCase = true)
-        }
-
-        tBob.registerLocalDestination(
-            RnsTransport.LocalDestinationHandler(
-                destHash = bobEngine.telephonyDestHash,
-                identity = bobId,
-                onData = {},
-                onLinkRequest = { reqPkt, ifaceId ->
-                    RnsLink.acceptInbound(tBob, reqPkt, bobId, ifaceId) { link ->
-                        bobEngine.attachIncomingLink(link)
-                    }
-                },
-            ),
-        )
-
-        val bobRxFrame = CompletableDeferred<Pair<Int, ByteArray>>()
-        val aliceRxFrame = CompletableDeferred<Pair<Int, ByteArray>>()
-        bobEngine.onAudioFrameReceived = { codecId, frame -> bobRxFrame.complete(codecId to frame) }
-        aliceEngine.onAudioFrameReceived = { codecId, frame -> aliceRxFrame.complete(codecId to frame) }
-
-        assertTrue(aliceEngine.startOutboundCall(bobEngine.telephonyDestHash, bobId))
-        withTimeout(5_000L) {
-            bobEngine.snapshot.first { it.state == LxstCallEngine.CallState.INCOMING_RINGING }
-            aliceEngine.snapshot.first { it.state == LxstCallEngine.CallState.OUTGOING_RINGING }
-        }
-        assertEquals(aliceId.hexHash, bobEngine.snapshot.value.peerIdentityHex)
-
-        assertTrue(bobEngine.answerIncomingCall())
-        withTimeout(5_000L) {
-            bobEngine.snapshot.first { it.state == LxstCallEngine.CallState.ACTIVE }
-            aliceEngine.snapshot.first { it.state == LxstCallEngine.CallState.ACTIVE }
-        }
-
-        val sampleOpusA = byteArrayOf(0x48, 0x11, 0x22, 0x33, 0x44)
-        val sampleOpusB = byteArrayOf(0x48, 0x55, 0x66, 0x77, 0x88.toByte())
-        assertTrue(aliceEngine.sendAudioFrame(LxstConstants.CODEC_OPUS, sampleOpusA))
-        assertTrue(bobEngine.sendAudioFrame(LxstConstants.CODEC_OPUS, sampleOpusB))
-
-        val gotBob = withTimeout(5_000L) { bobRxFrame.await() }
-        val gotAlice = withTimeout(5_000L) { aliceRxFrame.await() }
-        assertEquals(LxstConstants.CODEC_OPUS, gotBob.first)
-        assertArrayEquals(sampleOpusA, gotBob.second)
-        assertEquals(LxstConstants.CODEC_OPUS, gotAlice.first)
-        assertArrayEquals(sampleOpusB, gotAlice.second)
-
-        bobEngine.hangup()
-        withTimeout(5_000L) {
-            bobEngine.snapshot.first { it.state == LxstCallEngine.CallState.ENDED }
-            aliceEngine.snapshot.first { it.state == LxstCallEngine.CallState.ENDED }
-        }
-
-        tAlice.shutdown()
-        tBob.shutdown()
-    }
-
-    @Test
-    fun lxstCallEngine_allowsRetryAfterEndedAndEnforcesFirewallBusy() = runBlocking {
-        val (ifaceA, ifaceB) = linkedTestCablePair("retry")
-        val aliceId = RnsIdentity.generate()
-        val bobId = RnsIdentity.generate()
-        val tAlice = RnsTransport().apply { registerInterface(ifaceA) }
-        val tBob = RnsTransport().apply { registerInterface(ifaceB) }
-
-        val allowAlice = AtomicBoolean(false)
-        val aliceEngine = LxstCallEngine(tAlice, aliceId) { false }
-        val bobEngine = LxstCallEngine(tBob, bobId) { allowAlice.get() }
-
-        tBob.registerLocalDestination(
-            RnsTransport.LocalDestinationHandler(
-                destHash = bobEngine.telephonyDestHash,
-                identity = bobId,
-                onData = {},
-                onLinkRequest = { reqPkt, ifaceId ->
-                    RnsLink.acceptInbound(tBob, reqPkt, bobId, ifaceId) { link ->
-                        bobEngine.attachIncomingLink(link)
-                    }
-                },
-            ),
-        )
-
-        // 1. Unreachable destination fails cleanly -> ENDED(UNREACHABLE), retry works without manual reset
-        val deadDest = ByteArray(16) { 0x5A }
-        assertFalse(aliceEngine.startOutboundCall(deadDest, establishTimeoutMs = 300L))
-        assertEquals(LxstCallEngine.CallState.ENDED, aliceEngine.snapshot.value.state)
-        assertEquals("UNREACHABLE", aliceEngine.snapshot.value.reason)
-
-        // 2. Call blocked by firewall -> BUSY on caller, Bob stays idle/ended
-        assertTrue(aliceEngine.startOutboundCall(bobEngine.telephonyDestHash, bobId))
-        withTimeout(5_000L) {
-            aliceEngine.snapshot.first { it.state == LxstCallEngine.CallState.ENDED && it.reason == "BUSY" }
-        }
-
-        // 3. Now allow Alice -> immediate retry from ENDED succeeds without resetToIdle()
-        allowAlice.set(true)
-        assertTrue(aliceEngine.startOutboundCall(bobEngine.telephonyDestHash, bobId))
-        withTimeout(5_000L) {
-            bobEngine.snapshot.first { it.state == LxstCallEngine.CallState.INCOMING_RINGING }
-        }
-        aliceEngine.hangup("CANCEL")
-        tAlice.shutdown()
-        tBob.shutdown()
-    }
-
-    @Test
     fun transport_doesNotDeduplicateLinkKeepalives() = runBlocking {
         val (ifaceA, ifaceB) = linkedTestCablePair("ka")
         val bobId = RnsIdentity.generate()
-        val bobDest = RnsDestination.destinationHash(bobId, LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)
+        val bobDest = RnsDestination.destinationHash(bobId, "lxst", "telephony")
         val tAlice = RnsTransport().apply { registerInterface(ifaceA) }
         val tBob = RnsTransport().apply { registerInterface(ifaceB) }
 

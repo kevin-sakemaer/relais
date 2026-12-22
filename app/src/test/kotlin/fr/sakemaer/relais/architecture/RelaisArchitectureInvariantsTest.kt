@@ -140,6 +140,8 @@ class RelaisArchitectureInvariantsTest {
         val roots = listOf(
             "relais-core/src/main",
             "reticulum-core/src/main",
+            "relais-lxst/src/main",
+            "relais-video/src/main",
             "android-reticulum-runtime/src/main",
             "app/src/main",
         )

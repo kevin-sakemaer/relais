@@ -28,6 +28,8 @@ VALID_MODULES = frozenset(
     {
         ":relais-core",
         ":reticulum-core",
+        ":relais-lxst",
+        ":relais-video",
         ":relais-shared",
         ":android-reticulum-runtime",
         ":app",
@@ -43,6 +45,8 @@ VALID_MODULES = frozenset(
 GRADLE_MODULE_PREFIXES = (
     "relais-core/",
     "reticulum-core/",
+    "relais-lxst/",
+    "relais-video/",
     "relais-shared/",
     "android-reticulum-runtime/",
     "app/",

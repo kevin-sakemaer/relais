@@ -151,6 +151,8 @@ kotlin {
             dependencies {
                 api(project(":relais-core"))
                 api(project(":reticulum-core"))
+                api(project(":relais-lxst"))
+                api(project(":relais-video"))
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)

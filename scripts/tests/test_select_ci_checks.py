@@ -18,6 +18,8 @@ WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 FULL_GRADLE_TASKS = (
     ":relais-core:test :relais-core:koverVerify "
     ":reticulum-core:test "
+    ":relais-lxst:test "
+    ":relais-video:test "
     ":relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify "
     ":android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify "
     ":app:testDebugUnitTest :app:koverVerify "
@@ -92,7 +94,7 @@ class SelectCiChecksRulesTests(unittest.TestCase):
                 self.assertFalse(plan["run_scripts"])
                 self.assertFalse(plan["run_vpx"])
                 self.assertTrue(plan["run_gradle"])
-                self.assertEqual(":reticulum-core:test", plan["gradle_tasks"])
+                self.assertEqual(":reticulum-core:test :relais-lxst:test", plan["gradle_tasks"])
                 self.assertFalse(plan["run_interop"])
 
     def test_site_and_pages_workflow_rules(self) -> None:
@@ -248,6 +250,7 @@ class SelectCiChecksRulesTests(unittest.TestCase):
         self.assertTrue(shared_notices["run_script_tests"])
         self.assertEqual(
             ":reticulum-core:test "
+            ":relais-lxst:test "
             ":relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify "
             ":app:testDebugUnitTest :app:koverVerify :desktop:test",
             shared_notices["gradle_tasks"],
@@ -259,10 +262,37 @@ class SelectCiChecksRulesTests(unittest.TestCase):
         self.assertNotIn(":relais-core:", str(ret["gradle_tasks"]))
         self.assertEqual(
             ":reticulum-core:test "
+            ":relais-lxst:test "
+            ":relais-video:test "
             ":relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify "
             ":android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify "
             ":app:testDebugUnitTest :app:koverVerify :desktop:test",
             ret["gradle_tasks"],
+        )
+
+        lxst = active_tasks(self.mod, ["relais-lxst/src/main/kotlin/Foo.kt"])
+        self.assertTrue(lxst["run_interop"])
+        self.assertTrue(lxst["run_vpx"])
+        self.assertNotIn(":reticulum-core:", str(lxst["gradle_tasks"]))
+        self.assertEqual(
+            ":relais-lxst:test "
+            ":relais-video:test "
+            ":relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify "
+            ":android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify "
+            ":app:testDebugUnitTest :app:koverVerify :desktop:test",
+            lxst["gradle_tasks"],
+        )
+
+        video = active_tasks(self.mod, ["relais-video/src/main/kotlin/Foo.kt"])
+        self.assertFalse(video["run_interop"])
+        self.assertTrue(video["run_vpx"])
+        self.assertNotIn(":relais-lxst:", str(video["gradle_tasks"]))
+        self.assertEqual(
+            ":relais-video:test "
+            ":relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify "
+            ":android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify "
+            ":app:testDebugUnitTest :app:koverVerify :desktop:test",
+            video["gradle_tasks"],
         )
 
         core = active_tasks(self.mod, ["relais-core/src/main/kotlin/Foo.kt"])
@@ -283,7 +313,7 @@ class SelectCiChecksRulesTests(unittest.TestCase):
         self.assertFalse(interop["run_site_verify"])
         self.assertFalse(interop["run_shell_syntax"])
         self.assertFalse(interop["run_vpx"])
-        self.assertEqual(":reticulum-core:test", interop["gradle_tasks"])
+        self.assertEqual(":reticulum-core:test :relais-lxst:test", interop["gradle_tasks"])
         self.assertTrue(interop["run_interop"])
 
         extract = active_tasks(self.mod, ["scripts/extract-release-info.py"])

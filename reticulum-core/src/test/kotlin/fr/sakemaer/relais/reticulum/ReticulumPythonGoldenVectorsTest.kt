@@ -9,7 +9,6 @@ import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfMessage
 import fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec
-import fr.sakemaer.relais.reticulum.lxst.LxstConstants
 import fr.sakemaer.relais.reticulum.rns.PathSelectionPolicy
 import fr.sakemaer.relais.reticulum.rns.ReticulumSpecVersions
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
@@ -200,7 +199,7 @@ class ReticulumPythonGoldenVectorsTest {
         )
         assertEquals(
             rns["dest_a_lxst_telephony_hex"],
-            RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(idA, LxstConstants.APP_NAME, LxstConstants.ASPECT_TELEPHONY)),
+            RelaisCryptoPrimitives.toHexLower(RnsDestination.destinationHash(idA, "lxst", "telephony")),
         )
 
         val annRaw = RelaisCryptoPrimitives.hexToBytes(rns["announce_standard_raw_hex"] as String)
@@ -306,29 +305,5 @@ class ReticulumPythonGoldenVectorsTest {
         assertNotNull(oppMsg)
         assertEquals(lxmf["lxm_hash_hex"], oppMsg!!.messageHashHex)
         assertTrue(oppMsg.signatureValid)
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    @Test
-    fun lxst062ConstantsMatchPyPiVectors() {
-        val lxst = loadVectors()["lxst"] as Map<String, Any?>
-        assertEquals((lxst["status_busy"] as Number).toInt(), LxstConstants.STATUS_BUSY)
-        assertEquals((lxst["status_rejected"] as Number).toInt(), LxstConstants.STATUS_REJECTED)
-        assertEquals((lxst["status_calling"] as Number).toInt(), LxstConstants.STATUS_CALLING)
-        assertEquals((lxst["status_available"] as Number).toInt(), LxstConstants.STATUS_AVAILABLE)
-        assertEquals((lxst["status_ringing"] as Number).toInt(), LxstConstants.STATUS_RINGING)
-        assertEquals((lxst["status_connecting"] as Number).toInt(), LxstConstants.STATUS_CONNECTING)
-        assertEquals((lxst["status_established"] as Number).toInt(), LxstConstants.STATUS_ESTABLISHED)
-        assertEquals((lxst["preferred_mode"] as Number).toInt(), LxstConstants.PREFERRED_MODE)
-        assertEquals((lxst["preferred_profile"] as Number).toInt(), LxstConstants.PREFERRED_PROFILE)
-        assertEquals((lxst["mode_full_duplex"] as Number).toInt(), LxstConstants.MODE_FULL_DUPLEX)
-        assertEquals((lxst["mode_half_duplex"] as Number).toInt(), LxstConstants.MODE_HALF_DUPLEX)
-        assertEquals((lxst["profile_quality_medium"] as Number).toInt(), LxstConstants.PROFILE_QUALITY_MEDIUM)
-        assertEquals((lxst["profile_quality_high"] as Number).toInt(), LxstConstants.PROFILE_QUALITY_HIGH)
-        assertEquals((lxst["profile_quality_max"] as Number).toInt(), LxstConstants.PROFILE_QUALITY_MAX)
-        assertEquals((lxst["profile_latency_ultra_low"] as Number).toInt(), LxstConstants.PROFILE_LATENCY_ULTRA_LOW)
-        assertEquals((lxst["profile_latency_low"] as Number).toInt(), LxstConstants.PROFILE_LATENCY_LOW)
-        assertEquals((lxst["profile_stream_balanced"] as Number).toInt(), LxstConstants.PROFILE_STREAM_BALANCED)
-        assertEquals((lxst["profile_stream_high"] as Number).toInt(), LxstConstants.PROFILE_STREAM_HIGH)
     }
 }

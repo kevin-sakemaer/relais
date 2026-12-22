@@ -46,6 +46,8 @@ relais.key.password=<key-password>
   :relais-core:test \
   :relais-core:koverVerify \
   :reticulum-core:test \
+  :relais-lxst:test \
+  :relais-video:test \
   :relais-shared:desktopTest \
   :relais-shared:testDebugUnitTest \
   :relais-shared:koverVerify \
@@ -88,7 +90,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 All architectural rules are enforced automatically by tests and documented in [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md):
 
 1. **CLEAN *feature-first* architecture**: shared pure-Kotlin business logic lives in `:relais-shared/commonMain`; `domain/` must remain **100% pure Kotlin** (zero `android.*`, `androidx.*`, `java.sql.*`, `org.maplibre.*`, `java.awt.*`, or `javax.swing.*` imports) and maintain **100% line coverage** (`:relais-core:koverVerify`, `:relais-shared:koverVerify`, `:android-reticulum-runtime:koverVerify`, and `:app:koverVerify`). See [ARCHITECTURE.md](ARCHITECTURE.md) for the *"Where Does Code Go & Why?"* decision matrix and Canonical Precedence Rule.
-2. **400-line ceiling**: every main `.kt` file across `:relais-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, and `:desktop` must stay `<= 400` lines.
+2. **400-line ceiling**: every main `.kt` file across `:relais-core`, `:reticulum-core`, `:relais-lxst`, `:relais-video`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, and `:desktop` must stay `<= 400` lines.
 3. **Iron Rule on tests**:
    - Every bugfix must include an anti-regression test written to fail before the fix.
    - Never silently modify or weaken an existing test to make a build pass.

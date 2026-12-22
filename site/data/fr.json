@@ -27,8 +27,8 @@
   "footer_col_compare": "Comparer Relais",
   "footer_home": "Accueil",
   "footer_compare_all": "Vue d'ensemble & Tableau",
-  "footer_tagline": "Messagerie privée, appels vocaux et visio libres sur Android, Linux, macOS et Windows.",
-  "footer_attribution": "Sous licence Reticulum License (Kevin Segaud). Basé sur le réseau ouvert Reticulum (Mark Qvist) avec Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
+  "footer_tagline": "Messagerie privée, appels vocaux et visio gratuits et non commerciaux sur Android, Linux, macOS et Windows.",
+  "footer_attribution": "Relais et :relais-video : CC BY-NC-SA 4.0 (Kevin Segaud, non commercial). RNS/LXMF (:reticulum-core) : Reticulum License (Mark Qvist). LXST (:relais-lxst) : Copyright (c) Mark Qvist, CC BY-NC-ND 4.0. Basé sur Compose Multiplatform, MapLibre et OpenStreetMap (ODbL).",
   "footer_releases": "Versions",
   "footer_discussions": "Discussions",
   "footer_issues": "Signaler un bug",
@@ -56,7 +56,7 @@
     "canonical": "https://relais.sakemaer.fr/fr/",
     "alt_canonical": "https://relais.sakemaer.fr/",
     "alt_href": "/",
-    "eyebrow": "Développement v{VERSION} · Reticulum License · Android & Linux (macOS/Windows exp.)",
+    "eyebrow": "Développement v{VERSION} · CC BY-NC-SA 4.0 (Non commercial) · Android & Linux (macOS/Windows exp.)",
     "h1_prefix": "La messagerie privée qui fonctionne ",
     "h1_accent": "même sans Internet.",
     "sub": "Envoyez des messages, notes vocales, photos et appels vocaux ou visio 1-à-1 chiffrés à vos proches sur Android et Linux (avec builds CI expérimentales macOS et Windows). Zéro numéro de téléphone, zéro inscription, zéro serveur central.",
@@ -136,7 +136,7 @@
       {
         "span": "span-12",
         "badge": "Multi-appareils",
-        "title": "Une même interface fluide et libre sur téléphone et ordinateur",
+        "title": "Une même interface fluide et non commerciale sur téléphone et ordinateur",
         "body": "Retrouvez la même clarté sur Android, tablette et Linux (avec builds CI expérimentales non testées pour macOS et Windows), glisser-déposer et code source vérifiable.",
         "chips": ["Android 8.0+", "Linux", "macOS (exp.)", "Windows (exp.)"]
       }
@@ -234,7 +234,7 @@
       },
       {
         "q": "Puis-je communiquer avec Sideband, Columba ou MeshChat ?",
-        "a": "Oui. Relais implémente les protocoles ouverts Reticulum, LXMF et LXST pour discuter avec les autres applications compatibles de l'écosystème."
+        "a": "Oui. Relais implémente RNS 1.6.2, LXMF 1.3.2 (Reticulum License) et l'interopérabilité téléphonique non commerciale LXST 0.6.2 (CC BY-NC-ND 4.0, Copyright (c) Mark Qvist) pour échanger avec les autres applications compatibles de l'écosystème Reticulum."
       },
       {
         "q": "Comment transférer mes discussions et contacts vers un nouvel appareil ?",
@@ -291,7 +291,7 @@
         "badge": "Couche 4 : Protocoles",
         "title": "Interopérabilité RNS 1.6.2, LXMF 1.3.2 & LXST 0.6.2",
         "items": [
-          "<strong>Compatibilité ouverte :</strong> Implémente RNS 1.6.2, LXMF 1.3.2, la signalisation Kotlin indépendante lxst.telephony (interop filaire LXST 0.6.2) et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x5201</code>, fiches contact <code>0x5202</code>, capacités <code>0x5203</code>, position explicite <code>0x5204</code>, retrait de réaction <code>0x5205</code>, écriture <code>0x5206</code>) et les messages de canal vidéo (<code>0x5210..0x5212</code>) sont ignorés sans erreur par les autres clients.",
+          "<strong>Compatibilité protocolaire :</strong> Implémente RNS 1.6.2 et LXMF 1.3.2 (:reticulum-core, Reticulum License), l'interopérabilité Kotlin non commerciale lxst.telephony spécifique à Relais (:relais-lxst, Copyright (c) Mark Qvist, CC BY-NC-ND 4.0) et les pages Micron NomadNet pour échanger avec Sideband, Columba et MeshChat. Les extensions Relais (accusés <code>0x5201</code>, fiches contact <code>0x5202</code>, capacités <code>0x5203</code>, position explicite <code>0x5204</code>, retrait de réaction <code>0x5205</code>, écriture <code>0x5206</code>) et les messages de canal vidéo (<code>0x5210..0x5212</code>, isolés dans :relais-video sous CC BY-NC-SA 4.0) sont ignorés sans erreur par les autres clients.",
           "<strong>Nœuds de propagation :</strong> Stockage différé chiffré pour joindre un contact hors-ligne, avec sélection automatique du nœud le plus proche ou manuel, et bascule automatique après 2 échecs de synchro.",
           "<strong>Isolation IFAC :</strong> Les liens TCP supportent les codes d'accès d'interface (dérivés via SHA-256 et HKDF-SHA256) afin de réserver un relais privé à votre famille ou équipe."
         ]
@@ -317,7 +317,7 @@
     "limits_title": "Périmètre réel et limites actuelles",
     "limits_sub": "La transparence technique impose de préciser ce que Relais ne fait pas aujourd'hui :",
     "limits_items": [
-      "<strong>Statut pré-1.0 &amp; audit de sécurité :</strong> Relais est un logiciel en développement actif (v0.x.x) développé par Kevin Segaud (avec assistance IA déclarée) sous Reticulum License. Les frontières critiques imposent 100 % de couverture unitaire et une validation d'interopérabilité live contre RNS 1.6.2, LXMF 1.3.2 et LXST 0.6.2, mais le projet n'a pas encore subi d'audit cryptographique externe indépendant.",
+      "<strong>Statut pré-1.0 &amp; audit de sécurité :</strong> Relais est un logiciel en développement actif (v0.x.x) développé par Kevin Segaud (avec assistance IA déclarée) sous licence strictement non commerciale CC BY-NC-SA 4.0 (avec :reticulum-core sous Reticulum License, :relais-lxst portant l'attribution Copyright (c) Mark Qvist CC BY-NC-ND 4.0 exclue des droits dérivés, et :relais-video sous CC BY-NC-SA 4.0). Les frontières critiques imposent 100 % de couverture unitaire et une validation d'interopérabilité live contre RNS 1.6.2, LXMF 1.3.2 et LXST 0.6.2, mais le projet n'a pas encore subi d'audit cryptographique externe indépendant.",
       "<strong>Systèmes &amp; matériels radio :</strong> Relais est testé au quotidien sur Android 8.0+ et Linux (pas encore d'iOS). Les installeurs macOS (.dmg) et Windows (.msi) sont compilés en CI, non signés/non notarisés et pas encore testés sur matériel physique (sous macOS Gatekeeper : Confidentialité et sécurité -> Ouvrir quand même ou <code>xattr -cr /Applications/Relais.app</code>). Les tests radio réels portent sur Wi-Fi LAN, BLE et relais TCP/IFAC avec Sideband ; les pilotes LoRa RNode USB/BT restent expérimentaux et non testés sur matériel physique.",
       "<strong>Choix cryptographiques face à Signal :</strong> Reticulum utilise des courbes classiques X25519 + Ed25519 et des clés éphémères par lien avec ratchets optionnels, adaptées aux paquets radio étroits. Il n'intègre pas de KEM post-quantique (Signal PQXDH) ni de Double Ratchet par message.",
       "<strong>Métadonnées sur relais Internet :</strong> Les paquets Reticulum ne contiennent pas d'adresse source et aucun annuaire central n'existe. Toutefois, en TCP sur Internet, le relais auquel vous vous connectez voit votre adresse IP source sauf passage par un relais auto-hébergé, le réseau local/radio ou un VPN/Tor.",
@@ -340,7 +340,7 @@
       },
       {
         "q": "Relais a-t-il fait l'objet d'un audit de sécurité indépendant ?",
-        "a": "Pas encore. Même si les modules centraux (relais-core et reticulum-core) imposent 100 % de couverture sur leurs domaines et une validation automatisée contre Python RNS/LXMF/LXST, Relais est en développement pré-1.0 sans audit cryptographique tiers à ce jour."
+        "a": "Pas encore. Même si les modules centraux (relais-core, reticulum-core, relais-lxst et relais-video) imposent 100 % de couverture sur leurs domaines et une validation automatisée contre Python RNS/LXMF/LXST, Relais est en développement pré-1.0 sans audit cryptographique tiers à ce jour."
       }
     ],
     "sources_title": "Sources techniques de référence",
@@ -349,7 +349,7 @@
       { "label": "Implémentation de référence Reticulum", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/Reticulum" },
       { "label": "Spécification et code LXMF", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/LXMF" },
       { "label": "Spécification LXST (Voix & Flux)", "publisher": "github.com/markqvist", "url": "https://github.com/markqvist/LXST" },
-      { "label": "Code source Relais (relais-core & reticulum-core)", "publisher": "github.com/kevin-sakemaer", "url": "https://github.com/kevin-sakemaer/relais" }
+      { "label": "Code source Relais (:relais-core, :reticulum-core, :relais-lxst & :relais-video)", "publisher": "github.com/kevin-sakemaer", "url": "https://github.com/kevin-sakemaer/relais" }
     ]
   }
 }

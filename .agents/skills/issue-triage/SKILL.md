@@ -69,7 +69,7 @@ For every candidate in `candidates`, perform these checks in strict order:
      - Required labels: at least one actionable type (`bug`, `enhancement`, `documentation`, `accessibility`, `chore`), at least one `area/*`, and exactly one `priority/*`.
      - If **owner issue** (`effective_author_association == "OWNER"` and `is_external_author == false`): `outcome: "agent_ready"` with `"agent/ready"`.
      - If **external author** (`is_external_author == true`): `outcome: "needs_approval"` with `"status/needs-approval"` (never `"agent/ready"`).
-     - Set a concise 1–2 sentence `summary` (`<= 400` chars) and `impacted_modules` (subset of `VALID_MODULES`: `:relais-core`, `:reticulum-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`, `site`, `packaging`, `.github`, `scripts`, `docs`).
+     - Set a concise 1–2 sentence `summary` (`<= 400` chars) and `impacted_modules` (subset of `VALID_MODULES`: `:relais-core`, `:reticulum-core`, `:relais-lxst`, `:relais-video`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`, `site`, `packaging`, `.github`, `scripts`, `docs`).
      - If `reason == "needs_info_updated"`, include `"status/needs-info"` in `remove_labels`.
 
 ### 3. Build Plan JSON & Validate

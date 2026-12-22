@@ -189,7 +189,7 @@ jobs:
         run: pip install --no-cache-dir -r scripts/interop/requirements-spec.txt
 
       - name: Verify offline PyPI golden vectors
-        run: ./gradlew :reticulum-core:test --tests "fr.sakemaer.relais.reticulum.ReticulumPythonGoldenVectorsTest" --no-daemon --console=plain
+        run: ./gradlew :reticulum-core:test --tests "fr.sakemaer.relais.reticulum.ReticulumPythonGoldenVectorsTest" :relais-lxst:test --tests "fr.sakemaer.relais.reticulum.lxst.LxstPythonGoldenVectorsTest" --no-daemon --console=plain
 
       - name: Run live TCP interop against upstream RNS, LXMF & LXST
         run: python3 scripts/interop/run-live-python-interop.py

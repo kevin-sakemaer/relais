@@ -46,7 +46,7 @@ python3 scripts/extract-release-info.py --check
 python3 scripts/build-and-verify-site.py --verify
 python3 -m unittest discover -s scripts/tests -v
 bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh
-env -u DISPLAY -u WAYLAND_DISPLAY ./gradlew :relais-core:test :relais-core:koverVerify :reticulum-core:test :relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify :android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify :app:testDebugUnitTest :app:koverVerify :desktop:test --no-daemon --console=plain
+env -u DISPLAY -u WAYLAND_DISPLAY ./gradlew :relais-core:test :relais-core:koverVerify :reticulum-core:test :relais-lxst:test :relais-video:test :relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify :android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify :app:testDebugUnitTest :app:koverVerify :desktop:test --no-daemon --console=plain
 ```
 
 ### 4. Commit, Push, Open/Update PR, and Hand Off
