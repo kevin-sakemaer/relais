@@ -54,8 +54,6 @@ GRADLE_MODULE_PREFIXES = (
 )
 
 STAGE_LABELS = (
-    "stage/backlog",
-    "stage/todo",
     "stage/grill-me",
     "stage/ac",
     "stage/dev",
@@ -66,6 +64,13 @@ STAGE_LABELS = (
     "stage/human-approval",
     "stage/ready-to-merge",
 )
+
+LEGACY_STAGE_LABELS = frozenset({"stage/backlog", "stage/todo"})
+AC_READY_LABEL = "ac/ready"
+ACTIONABLE_TYPE_LABELS = frozenset(
+    {"bug", "enhancement", "documentation", "accessibility", "chore"}
+)
+NON_BUG_ACTIONABLE_TYPE_LABELS = ACTIONABLE_TYPE_LABELS - {"bug"}
 
 REPRO_LABELS = ("bug/confirmed", "bug/unreproducible", "bug/skip-repro")
 RISK_LABELS = ("risk/low", "risk/medium", "risk/high", "risk/critical")
@@ -896,6 +901,28 @@ def get_issue_status_category(issue: dict[str, Any]) -> str | None:
         return None
     category = status.get("category")
     return str(category).lower() if category else None
+
+
+def is_issue_in_draft(issue: dict[str, Any], config: dict[str, Any]) -> bool:
+    """Return True when an issue's native GitHub status is Draft."""
+    return get_issue_status_id(issue) == int(config["issue_statuses"]["draft_id"])
+
+
+def is_issue_in_todo(issue: dict[str, Any], config: dict[str, Any]) -> bool:
+    """Return True when an issue's native GitHub status is Todo (planned)."""
+    status_id = get_issue_status_id(issue)
+    return (
+        status_id == int(config["issue_statuses"]["todo_id"])
+        or get_issue_status_category(issue) == "planned"
+    )
+
+
+def is_issue_in_backlog(issue: dict[str, Any], config: dict[str, Any]) -> bool:
+    """Return True when an issue's native GitHub status is Backlog (or unset/legacy)."""
+    status_id = get_issue_status_id(issue)
+    if status_id is not None:
+        return status_id == int(config["issue_statuses"]["backlog_id"])
+    return get_issue_status_category(issue) in (None, "backlog")
 
 
 def set_native_issue_status(

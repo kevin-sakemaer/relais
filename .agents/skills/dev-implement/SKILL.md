@@ -5,7 +5,7 @@ description: Implement stage/dev issues and fix stage/dev-rework pull requests o
 
 # Relais Dev Implementation Playbook
 
-Implement issues in `stage/dev` and address feedback on PRs in `stage/dev-rework` (capped at **5 iterations**). All repository Markdown, commit messages, and PR descriptions MUST be written in **English only**.
+Implement issues promoted to `Todo` with `ac/ready` (`stage/dev`, added by `issue-status-sync` or matched directly on `Todo` + `ac/ready` for race safety) and address feedback on PRs in `stage/dev-rework` (capped at **5 iterations**). All repository Markdown, commit messages, and PR descriptions MUST be written in **English only**.
 
 ## Hard Safety & Governance Rules
 
@@ -29,7 +29,7 @@ If `candidates` is empty, report `"No issues in stage/dev or PRs in stage/dev-re
 
 0. **Dirty-tree guard (mandatory before switching branches)**: verify `git status --porcelain` is completely empty before running `git checkout main` or checking out a PR branch. If the working tree is dirty, abort cleanly without discarding unexpected local edits and report the dirty paths.
 1. For **`dev_initial`**:
-   - Claim the issue: `gh issue edit <number> -R kevin-sakemaer/relais --add-label "agent/in-progress"`.
+   - Claim the issue (ensuring `stage/dev` is present even if `issue-status-sync` is still running, so native status flips to `In progress`): `gh issue edit <number> -R kevin-sakemaer/relais --add-label "stage/dev" --add-label "agent/in-progress"`.
    - Sync `main` (`git fetch origin && git checkout main && git pull --ff-only origin main`) and create a descriptive branch (`feat/...`, `fix/...`, `refactor/...`, `chore/...`).
    - Implement strictly against `ac_spec`, obeying `AGENTS.md`:
      - Main `.kt` files `<= 400` lines; pure-Kotlin `domain/`; 100% Kover on the 4 enforced modules.

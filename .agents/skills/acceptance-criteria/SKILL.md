@@ -1,11 +1,11 @@
 ---
 name: acceptance-criteria
-description: Write testable Acceptance Criteria (AC-1..N), verified candidate files, architecture constraints, and verification commands for stage/ac issues and confirmed bug issues in stage/todo on kevin-sakemaer/relais.
+description: Write testable Acceptance Criteria (AC-1..N), verified candidate files, architecture constraints, and verification commands for stage/ac issues and confirmed/skipped bug issues in Backlog on kevin-sakemaer/relais, marking them ac/ready for Todo promotion.
 ---
 
 # Relais Acceptance Criteria Playbook
 
-Convert clarified features (`stage/ac`) and confirmed/skipped bugs (`stage/todo` + `bug/confirmed` or `bug/skip-repro`) into a precise, testable engineering specification and advance them to `stage/dev`. All GitHub comments MUST be written in **English only**.
+Convert clarified non-bug issues (`stage/ac`) and confirmed/skipped bugs (`bug/confirmed` or `bug/skip-repro`) in **Backlog** (skipping unapproved `status/needs-approval` issues) into a precise, testable engineering specification and mark them `ac/ready` so moving them to `Todo` starts `dev-implement` directly. All GitHub comments MUST be written in **English only**.
 
 ## Hard Safety & Governance Rules
 
@@ -79,4 +79,4 @@ python3 scripts/pipeline.py apply --stage ac --inbox /tmp/relais-ac-inbox.json -
 
 ### 4. Digest
 
-End with a concise Markdown table summarizing every issue advanced to `stage/dev` (or escalated to `needs_human`).
+End with a concise Markdown table summarizing every issue marked `ac/ready` in Backlog (or escalated to `needs_human`).

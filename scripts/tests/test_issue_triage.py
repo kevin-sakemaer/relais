@@ -862,9 +862,37 @@ class IssueTriageTests(unittest.TestCase):
         open_issues = [
             {"number": 90, "title": "In dev", "body": "", "labels": [{"name": "bug"}, {"name": "stage/dev"}]},
             {"number": 91, "title": "Needs triage", "body": "", "labels": [{"name": "bug"}]},
+            {"number": 92, "title": "AC ready", "body": "", "labels": [{"name": "enhancement"}, {"name": "ac/ready"}]},
         ]
         cands = self.mod.select_triage_candidates(open_issues, {})
         self.assertEqual([91], [c["number"] for c in cands])
+
+    def test_collect_skips_bug_repro_needs_info_and_keeps_triage_needs_info(self) -> None:
+        sha = self.mod.compute_body_sha256("Crash", "Body")
+        open_issues = [
+            # Triaged owner bug that later entered bug-repro needs_info (last triage marker outcome=agent_ready).
+            {"number": 93, "title": "Crash", "body": "Body", "labels": [{"name": "bug"}, {"name": "status/needs-info"}]},
+            # Triaged external bug in bug-repro needs_info (carries status/needs-approval).
+            {"number": 94, "title": "ExtCrash", "body": "Body", "labels": [{"name": "bug"}, {"name": "status/needs-approval"}, {"name": "status/needs-info"}]},
+            # Genuine triage needs_info issue with new human reply.
+            {"number": 95, "title": "Missing", "body": "Body", "labels": [{"name": "bug"}, {"name": "status/needs-info"}]},
+        ]
+        comments = {
+            93: [
+                {"id": 1, "body": f"<!-- relais-triage:v1 outcome=agent_ready round=0 last_comment_id=0 body_sha256={sha} -->"},
+                {"id": 2, "body": "Here are extra logs"},
+            ],
+            94: [
+                {"id": 1, "body": f"<!-- relais-triage:v1 outcome=needs_info round=1 last_comment_id=0 body_sha256={sha} -->"},
+                {"id": 2, "body": "Here are extra logs"},
+            ],
+            95: [
+                {"id": 1, "body": f"<!-- relais-triage:v1 outcome=needs_info round=1 last_comment_id=0 body_sha256={sha} -->"},
+                {"id": 2, "body": "Here are extra logs"},
+            ],
+        }
+        cands = self.mod.select_triage_candidates(open_issues, comments)
+        self.assertEqual([95], [c["number"] for c in cands])
 
     def test_external_command_detection_clean_diagnostics_and_signals(self) -> None:
         clean_text = (

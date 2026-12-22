@@ -286,13 +286,15 @@ class StaleClaimsAndSkillGuardsTest(unittest.TestCase):
             pl.pc,
             "run_gh_api",
             return_value=[
-                {"number": 50, "labels": ["stage/dev", "agent/in-progress"], "updated_at": fresh_updated}
+                {"number": 50, "labels": ["stage/dev", "agent/in-progress"], "updated_at": fresh_updated},
+                {"number": 52, "labels": ["enhancement", "ac/ready", "stage/backlog"], "updated_at": fresh_updated},
             ],
         ):
             buf_clean = io.StringIO()
             with contextlib.redirect_stdout(buf_clean):
                 rc_clean = pl.main(["status"])
             self.assertEqual(0, rc_clean)
+            self.assertIn("| `ac/ready` | 1 | #52 |", buf_clean.getvalue())
             self.assertIn("| `stage/dev` | 1 | #50 |", buf_clean.getvalue())
             self.assertNotIn("Warning: stale `agent/in-progress`", buf_clean.getvalue())
 

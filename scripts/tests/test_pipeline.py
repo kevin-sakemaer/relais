@@ -38,13 +38,15 @@ class PipelineCatalogAndSkillsTest(unittest.TestCase):
         triage = pc.load_triage_labels()
         pipeline = pc.load_pipeline_labels()
         self.assertEqual(32, len(triage))
-        self.assertEqual(19, len(pipeline))
+        self.assertEqual(18, len(pipeline))
         self.assertEqual(set(), set(triage.keys()) & set(pipeline.keys()))
         merged = pc.load_all_labels()
-        self.assertEqual(51, len(merged))
+        self.assertEqual(50, len(merged))
 
-        for name in (*pc.STAGE_LABELS, *pc.REPRO_LABELS, *pc.RISK_LABELS, "status/needs-human-approval"):
+        for name in (*pc.STAGE_LABELS, pc.AC_READY_LABEL, *pc.REPRO_LABELS, *pc.RISK_LABELS, "status/needs-human-approval"):
             self.assertIn(name, pipeline)
+        for deprecated in ("stage/backlog", "stage/todo"):
+            self.assertNotIn(deprecated, pipeline)
 
     def test_pipeline_config_valid_and_matches_approved_limits(self) -> None:
         cfg = pc.load_pipeline_config()
@@ -90,51 +92,136 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
             "body": f"### Automated Triage\n<!-- relais-triage:v1 outcome=agent_ready round=0 last_comment_id=0 body_sha256={sha} -->",
         }
 
-    def test_bug_repro_selection_prioritizes_todo_and_allows_external_bugs(self) -> None:
+    def test_bug_repro_selection_in_backlog_and_preserves_external_approval(self) -> None:
+        backlog_status = {"id": 2, "name": "Backlog", "category": "backlog"}
+        todo_status = {"id": 3, "name": "Todo", "category": "planned"}
+        draft_status = {"id": 0, "name": "Draft", "category": "backlog"}
+
         bug_backlog_ext = {
             "number": 10,
             "title": "External bug",
             "body": "Repro steps",
+            "status": backlog_status,
             "labels": ["bug", "priority/p1-high", "status/needs-approval", "stage/backlog"],
             "user": {"login": "alice"},
         }
-        bug_todo_owner = {
+        bug_backlog_owner = {
             "number": 11,
-            "title": "Todo bug",
+            "title": "Owner bug",
             "body": "Repro steps",
+            "status": backlog_status,
             "labels": ["bug", "priority/p2-normal", "agent/ready", "stage/todo"],
             "user": {"login": "kevin-sakemaer"},
         }
-        untriaged_bug = {
+        bug_todo = {
             "number": 12,
+            "title": "Todo bug",
+            "body": "Should be ignored outside Backlog",
+            "status": todo_status,
+            "labels": ["bug", "agent/ready"],
+            "user": {"login": "kevin-sakemaer"},
+        }
+        bug_draft = {
+            "number": 13,
+            "title": "Draft bug",
+            "body": "Draft",
+            "status": draft_status,
+            "labels": ["bug"],
+            "user": {"login": "kevin-sakemaer"},
+        }
+        bug_ac_ready = {
+            "number": 14,
+            "title": "AC ready bug",
+            "body": "Done",
+            "status": backlog_status,
+            "labels": ["bug", "ac/ready"],
+            "user": {"login": "kevin-sakemaer"},
+        }
+        untriaged_bug = {
+            "number": 15,
             "title": "Untriaged bug",
             "body": "No marker",
+            "status": backlog_status,
             "labels": ["bug"],
             "user": {"login": "alice"},
         }
         confirmed_bug = {
-            "number": 13,
+            "number": 16,
             "title": "Already confirmed",
             "body": "Done",
-            "labels": ["bug", "bug/confirmed", "stage/backlog"],
+            "status": backlog_status,
+            "labels": ["bug", "bug/confirmed"],
             "user": {"login": "alice"},
+        }
+        dev_bug = {
+            "number": 17,
+            "title": "In dev",
+            "body": "Active",
+            "status": backlog_status,
+            "labels": ["bug", "stage/dev"],
+            "user": {"login": "kevin-sakemaer"},
         }
         comments = {
             10: [self._triage_comment(1)],
             11: [self._triage_comment(2)],
-            12: [],
-            13: [self._triage_comment(3)],
+            12: [self._triage_comment(3)],
+            13: [self._triage_comment(4)],
+            14: [self._triage_comment(5)],
+            15: [],
+            16: [self._triage_comment(6)],
+            17: [self._triage_comment(7)],
         }
         cands = pl.select_bug_repro_candidates(
-            [bug_backlog_ext, bug_todo_owner, untriaged_bug, confirmed_bug], comments, self.cfg
+            [bug_backlog_ext, bug_backlog_owner, bug_todo, bug_draft, bug_ac_ready, untriaged_bug, confirmed_bug, dev_bug],
+            comments,
+            self.cfg,
         )
-        self.assertEqual([11, 10], [c["number"] for c in cands])
+        self.assertEqual([10, 11], [c["number"] for c in cands])
 
         # Respect reproduce_external_bugs=False when flipped.
         strict_cfg = json.loads(json.dumps(self.cfg))
         strict_cfg["limits"]["reproduce_external_bugs"] = False
-        cands_strict = pl.select_bug_repro_candidates([bug_backlog_ext, bug_todo_owner], comments, strict_cfg)
+        cands_strict = pl.select_bug_repro_candidates([bug_backlog_ext, bug_backlog_owner], comments, strict_cfg)
         self.assertEqual([11], [c["number"] for c in cands_strict])
+
+        # apply_stage_plan MUST preserve status/needs-approval across all bug-repro outcomes.
+        sha = pc.compute_body_sha256("External bug", "Repro steps")
+        for outcome in ("confirmed", "needs_info", "unreproducible", "already_fixed", "needs_human"):
+            calls: list[tuple[str, str, dict | None]] = []
+
+            def fake_gh(endpoint: str, method: str = "GET", payload=None, paginate: bool = False, token_env=None):
+                calls.append((method, endpoint, payload))
+                if method == "GET" and endpoint == "repos/kevin-sakemaer/relais/issues/10":
+                    return {
+                        "number": 10,
+                        "state": "open",
+                        "status": backlog_status,
+                        "labels": [{"name": "bug"}, {"name": "status/needs-approval"}],
+                    }
+                return {}
+
+            dec = {
+                "number": 10,
+                "reason": "bug_repro_initial",
+                "previous_round": 0,
+                "latest_comment_id": 1,
+                "body_sha256": sha,
+                "outcome": outcome,
+                "summary": "Repro summary",
+                "reproduction_evidence": "Failing test",
+                "questions": ["Which OS?"],
+                "escalation_reason": "Hardware only",
+            }
+            with mock.patch.object(pc, "run_gh_api", side_effect=fake_gh):
+                pl.apply_stage_plan("kevin-sakemaer/relais", "bug-repro", {"schema_version": 1, "decisions": [dec]}, self.cfg)
+            self.assertFalse(
+                any(m == "DELETE" and "status%2Fneeds-approval" in ep for m, ep, _ in calls),
+                f"status/needs-approval was stripped on outcome={outcome}",
+            )
+            self.assertFalse(
+                any(m == "PATCH" for m, _, _ in calls),
+                f"native status unexpectedly changed on outcome={outcome}",
+            )
 
     def test_bug_repro_needs_info_recollects_on_reply_and_caps_at_two_rounds(self) -> None:
         sha = pc.compute_body_sha256("Crash", "Old body")
@@ -143,6 +230,7 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
             "number": 20,
             "title": "Crash",
             "body": "Old body",
+            "status": {"id": 2, "name": "Backlog", "category": "backlog"},
             "labels": ["bug", "status/needs-info", "stage/backlog"],
             "user": {"login": "alice"},
         }
@@ -176,38 +264,62 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
         errs = pl.validate_stage_plan("bug-repro", plan_bad, self.cfg, REPO_ROOT)
         self.assertTrue(any("round limit (2) reached" in e for e in errs))
 
-    def test_grill_me_excludes_bugs_and_wakes_only_on_owner_reply(self) -> None:
+    def test_grill_me_runs_in_backlog_for_non_bug_actionable_types_without_in_progress(self) -> None:
+        backlog_status = {"id": 2, "name": "Backlog", "category": "backlog"}
+        todo_status = {"id": 3, "name": "Todo", "category": "planned"}
+        draft_status = {"id": 0, "name": "Draft", "category": "backlog"}
         sha = pc.compute_body_sha256("Feature", "Add widget")
         marker = pc.format_stage_marker("grill_me", "waiting", round=1, last_comment_id=10, body_sha256=sha)
-        bug_in_todo = {"number": 1, "title": "Bug", "body": "", "labels": ["bug", "stage/todo"]}
-        feat_todo = {"number": 2, "title": "Feat", "body": "", "labels": ["enhancement", "stage/todo"]}
-        feat_wait_third_party = {"number": 3, "title": "Feature", "body": "Add widget", "labels": ["enhancement", "stage/grill-me"]}
-        feat_wait_owner = {"number": 4, "title": "Feature", "body": "Add widget", "labels": ["enhancement", "stage/grill-me"]}
+
+        bug_backlog = {"number": 1, "title": "Bug", "body": "", "status": backlog_status, "labels": ["bug"]}
+        feat_backlog = {"number": 2, "title": "Feat", "body": "", "status": backlog_status, "labels": ["enhancement", "stage/backlog"]}
+        doc_backlog = {"number": 3, "title": "Doc", "body": "", "status": backlog_status, "labels": ["documentation"]}
+        a11y_backlog = {"number": 4, "title": "A11y", "body": "", "status": backlog_status, "labels": ["accessibility"]}
+        chore_backlog = {"number": 5, "title": "Chore", "body": "", "status": backlog_status, "labels": ["chore"]}
+        ext_backlog = {"number": 6, "title": "Ext", "body": "", "status": backlog_status, "labels": ["enhancement", "status/needs-approval"]}
+        decision_backlog = {"number": 7, "title": "Decision", "body": "", "status": backlog_status, "labels": ["enhancement", "status/needs-decision"]}
+        ac_ready_backlog = {"number": 8, "title": "Ready", "body": "", "status": backlog_status, "labels": ["enhancement", "ac/ready"]}
+        feat_todo = {"number": 9, "title": "Todo", "body": "", "status": todo_status, "labels": ["enhancement"]}
+        feat_draft = {"number": 10, "title": "Draft", "body": "", "status": draft_status, "labels": ["enhancement"]}
+        untriaged_feat = {"number": 11, "title": "Untriaged", "body": "", "status": backlog_status, "labels": ["enhancement"]}
+        feat_wait_third_party = {"number": 12, "title": "Feature", "body": "Add widget", "status": backlog_status, "labels": ["enhancement", "stage/grill-me"]}
+        feat_wait_owner = {"number": 13, "title": "Feature", "body": "Add widget", "status": backlog_status, "labels": ["enhancement", "stage/grill-me"]}
+        feat_stage_ac = {"number": 14, "title": "In AC", "body": "", "status": backlog_status, "labels": ["enhancement", "stage/ac"]}
+
         comments = {
-            1: [],
-            2: [],
-            3: [
-                {"id": 10, "user": {"login": "kevin-sakemaer"}, "body": f"Q?\n{marker}"},
-                {"id": 11, "user": {"login": "random-user"}, "body": "My opinion"},
-            ],
-            4: [
-                {"id": 10, "user": {"login": "kevin-sakemaer"}, "body": f"Q?\n{marker}"},
-                {"id": 12, "user": {"login": "kevin-sakemaer"}, "body": "Go with option A."},
-            ],
+            i: [self._triage_comment(i)]
+            for i in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14)
         }
+        comments[11] = []
+        comments[12] = [
+            self._triage_comment(12, sha),
+            {"id": 10, "user": {"login": "kevin-sakemaer"}, "body": f"Q?\n{marker}"},
+            {"id": 11, "user": {"login": "random-user"}, "body": "My opinion"},
+        ]
+        comments[13] = [
+            self._triage_comment(13, sha),
+            {"id": 10, "user": {"login": "kevin-sakemaer"}, "body": f"Q?\n{marker}"},
+            {"id": 12, "user": {"login": "kevin-sakemaer"}, "body": "Go with option A."},
+        ]
         cands = pl.select_grill_me_candidates(
-            [bug_in_todo, feat_todo, feat_wait_third_party, feat_wait_owner], comments, self.cfg
+            [
+                bug_backlog, feat_backlog, doc_backlog, a11y_backlog, chore_backlog,
+                ext_backlog, decision_backlog, ac_ready_backlog, feat_todo, feat_draft,
+                untriaged_feat, feat_wait_third_party, feat_wait_owner, feat_stage_ac,
+            ],
+            comments,
+            self.cfg,
         )
-        self.assertEqual([2, 4], [c["number"] for c in cands])
+        self.assertEqual([2, 3, 4, 5, 13], [c["number"] for c in cands])
         self.assertEqual("grill_me_initial", cands[0]["reason"])
-        self.assertEqual("grill_me_owner_replied", cands[1]["reason"])
+        self.assertEqual("grill_me_owner_replied", cands[-1]["reason"])
 
         # Round 5 limit enforcement.
         plan_cap = {
             "schema_version": 1,
             "decisions": [
                 {
-                    "number": 4,
+                    "number": 13,
                     "reason": "grill_me_owner_replied",
                     "previous_round": 5,
                     "latest_comment_id": 12,
@@ -220,12 +332,58 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
         errs = pl.validate_stage_plan("grill-me", plan_cap, self.cfg, REPO_ROOT)
         self.assertTrue(any("round limit (5) reached" in e for e in errs))
 
-    def test_ac_selects_stage_ac_and_confirmed_or_skipped_todo_bugs_and_checks_paths(self) -> None:
-        feat_ac = {"number": 5, "title": "Feat", "body": "", "labels": ["enhancement", "stage/ac"]}
-        bug_confirmed = {"number": 6, "title": "Bug", "body": "", "labels": ["bug", "bug/confirmed", "stage/todo"]}
-        bug_skipped = {"number": 7, "title": "Bug", "body": "", "labels": ["bug", "bug/skip-repro", "stage/todo"]}
-        bug_unconfirmed = {"number": 8, "title": "Bug", "body": "", "labels": ["bug", "stage/todo"]}
-        cands = pl.select_ac_candidates([feat_ac, bug_confirmed, bug_skipped, bug_unconfirmed], {})
+        # apply_stage_plan transitions waiting -> stage/grill-me and done -> stage/ac WITHOUT PATCHing native status.
+        for outcome, expected_stage in (("waiting", "stage/grill-me"), ("done", "stage/ac")):
+            calls: list[tuple[str, str, dict | None]] = []
+
+            def fake_gh(endpoint: str, method: str = "GET", payload=None, paginate: bool = False, token_env=None):
+                calls.append((method, endpoint, payload))
+                if method == "GET" and endpoint == "repos/kevin-sakemaer/relais/issues/2":
+                    return {
+                        "number": 2,
+                        "state": "open",
+                        "status": backlog_status,
+                        "labels": [{"name": "enhancement"}, {"name": "agent/ready"}],
+                    }
+                return {}
+
+            dec = {
+                "number": 2,
+                "reason": "grill_me_initial",
+                "previous_round": 0,
+                "latest_comment_id": 2,
+                "body_sha256": pc.compute_body_sha256("Feat", ""),
+                "outcome": outcome,
+                "questions": ["Scope?"],
+                "decisions_summary": ["Option A"],
+            }
+            with mock.patch.object(pc, "run_gh_api", side_effect=fake_gh):
+                pl.apply_stage_plan("kevin-sakemaer/relais", "grill-me", {"schema_version": 1, "decisions": [dec]}, self.cfg)
+            self.assertTrue(any(m == "POST" and ep.endswith("/labels") and p == {"labels": [expected_stage]} for m, ep, p in calls))
+            self.assertFalse(any(m == "PATCH" for m, _, _ in calls))
+
+    def test_ac_runs_in_backlog_checks_paths_and_marks_ac_ready(self) -> None:
+        backlog_status = {"id": 2, "name": "Backlog", "category": "backlog"}
+        todo_status = {"id": 3, "name": "Todo", "category": "planned"}
+        draft_status = {"id": 0, "name": "Draft", "category": "backlog"}
+
+        feat_ac = {"number": 5, "title": "Feat", "body": "", "status": backlog_status, "labels": ["enhancement", "stage/ac"]}
+        bug_confirmed = {"number": 6, "title": "Bug", "body": "", "status": backlog_status, "labels": ["bug", "bug/confirmed", "stage/backlog"]}
+        bug_skipped = {"number": 7, "title": "Bug", "body": "", "status": backlog_status, "labels": ["bug", "bug/skip-repro"]}
+        bug_unconfirmed = {"number": 8, "title": "Bug", "body": "", "status": backlog_status, "labels": ["bug"]}
+        bug_ext_confirmed = {"number": 9, "title": "ExtBug", "body": "", "status": backlog_status, "labels": ["bug", "bug/confirmed", "status/needs-approval"]}
+        already_ready = {"number": 10, "title": "Ready", "body": "", "status": backlog_status, "labels": ["enhancement", "stage/ac", "ac/ready"]}
+        untriaged_ac = {"number": 11, "title": "Untriaged", "body": "", "status": backlog_status, "labels": ["enhancement", "stage/ac"]}
+        todo_ac = {"number": 12, "title": "Todo", "body": "", "status": todo_status, "labels": ["enhancement", "stage/ac"]}
+        draft_ac = {"number": 13, "title": "Draft", "body": "", "status": draft_status, "labels": ["enhancement", "stage/ac"]}
+        comments = {i: [self._triage_comment(i)] for i in (5, 6, 7, 8, 9, 10, 12, 13)}
+        comments[11] = []
+
+        cands = pl.select_ac_candidates(
+            [feat_ac, bug_confirmed, bug_skipped, bug_unconfirmed, bug_ext_confirmed, already_ready, untriaged_ac, todo_ac, draft_ac],
+            comments,
+            self.cfg,
+        )
         self.assertEqual([5, 6, 7], [c["number"] for c in cands])
         self.assertEqual("ac_after_grill_me", cands[0]["reason"])
         self.assertEqual("ac_bug_direct", cands[1]["reason"])
@@ -249,6 +407,92 @@ class PipelineSelectionAndValidationTest(unittest.TestCase):
         errs = pl.validate_stage_plan("ac", bad_plan, self.cfg, REPO_ROOT)
         self.assertTrue(any("escapes repo root" in e for e in errs))
         self.assertTrue(any("does not exist" in e for e in errs))
+
+        # apply_stage_plan clears stage/ac and adds ac/ready WITHOUT setting stage/dev or PATCHing native status.
+        calls: list[tuple[str, str, dict | None]] = []
+
+        def fake_gh(endpoint: str, method: str = "GET", payload=None, paginate: bool = False, token_env=None):
+            calls.append((method, endpoint, payload))
+            if method == "GET" and endpoint == "repos/kevin-sakemaer/relais/issues/5":
+                return {
+                    "number": 5,
+                    "state": "open",
+                    "status": backlog_status,
+                    "labels": [{"name": "enhancement"}, {"name": "stage/ac"}],
+                }
+            return {}
+
+        good_plan = {
+            "schema_version": 1,
+            "decisions": [
+                {
+                    "number": 5,
+                    "reason": "ac_after_grill_me",
+                    "body_sha256": pc.compute_body_sha256("Feat", ""),
+                    "outcome": "done",
+                    "problem": "Add feature cleanly",
+                    "impacted_modules": ["scripts"],
+                    "candidate_files": ["scripts/pipeline.py"],
+                    "acceptance_criteria": ["AC-1"],
+                    "verification_commands": ["python3 -m unittest"],
+                }
+            ],
+        }
+        with mock.patch.object(pc, "run_gh_api", side_effect=fake_gh):
+            pl.apply_stage_plan("kevin-sakemaer/relais", "ac", good_plan, self.cfg)
+        self.assertTrue(any(m == "POST" and ep.endswith("/labels") and p == {"labels": ["ac/ready"]} for m, ep, p in calls))
+        self.assertTrue(any(m == "DELETE" and ep.endswith("/labels/stage%2Fac") for m, ep, _ in calls))
+        self.assertFalse(any(m == "POST" and p and "stage/dev" in (p.get("labels") or []) for m, _, p in calls))
+        self.assertFalse(any(m == "PATCH" for m, _, _ in calls))
+
+    def test_dev_selection_and_status_reflection_rules(self) -> None:
+        backlog_status = {"id": 2, "name": "Backlog", "category": "backlog"}
+        todo_status = {"id": 3, "name": "Todo", "category": "planned"}
+        draft_status = {"id": 0, "name": "Draft", "category": "backlog"}
+
+        stage_dev = {"number": 50, "title": "StageDev", "body": "", "status": todo_status, "labels": ["enhancement", "ac/ready", "stage/dev"]}
+        todo_ac_ready = {"number": 51, "title": "TodoReady", "body": "", "status": todo_status, "labels": ["enhancement", "ac/ready"]}
+        backlog_ac_ready = {"number": 52, "title": "BacklogReady", "body": "", "status": backlog_status, "labels": ["enhancement", "ac/ready"]}
+        todo_not_ready = {"number": 53, "title": "TodoNoAC", "body": "", "status": todo_status, "labels": ["enhancement"]}
+        todo_draft = {"number": 54, "title": "Draft", "body": "", "status": draft_status, "labels": ["enhancement", "ac/ready", "stage/dev"]}
+        todo_needs_approval = {"number": 55, "title": "Ext", "body": "", "status": todo_status, "labels": ["enhancement", "ac/ready", "status/needs-approval"]}
+
+        cands = pl.select_dev_candidates(
+            [stage_dev, todo_ac_ready, backlog_ac_ready, todo_not_ready, todo_draft, todo_needs_approval],
+            [],
+            {},
+            {},
+            self.cfg,
+        )
+        self.assertEqual([50, 51], [c["number"] for c in cands])
+
+        # _sync_native_status_for_stage maps only stage/dev-rework to In progress (and review stages to In review).
+        patch_calls: list[tuple[str, str, dict | None]] = []
+
+        def fake_patch(endpoint: str, method: str = "GET", payload=None, paginate: bool = False, token_env=None):
+            patch_calls.append((method, endpoint, payload))
+            return {}
+
+        with mock.patch.object(pc, "run_gh_api", side_effect=fake_patch):
+            for untouched in ("stage/grill-me", "stage/ac", "stage/dev"):
+                pl._sync_native_status_for_stage(
+                    "kevin-sakemaer/relais", 60, {"status": backlog_status}, untouched, self.cfg
+                )
+            self.assertEqual([], patch_calls)
+
+            pl._sync_native_status_for_stage(
+                "kevin-sakemaer/relais", 60, {"status": todo_status}, "stage/dev-rework", self.cfg
+            )
+            pl._sync_native_status_for_stage(
+                "kevin-sakemaer/relais", 61, {"status": {"id": 4, "name": "In progress", "category": "started"}}, "stage/review", self.cfg
+            )
+        self.assertEqual(
+            [
+                ("PATCH", "repos/kevin-sakemaer/relais/issues/60", {"status": "In progress"}),
+                ("PATCH", "repos/kevin-sakemaer/relais/issues/61", {"status": "In review"}),
+            ],
+            patch_calls,
+        )
 
     def test_criticality_hard_triggers_and_downgrade_protection(self) -> None:
         # Glob matches both root and nested AndroidManifest.xml.

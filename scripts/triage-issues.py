@@ -509,7 +509,7 @@ def select_triage_candidates(
         number = int(issue["number"])
         labels = _extract_label_names(issue)
         label_set = set(labels)
-        if any(lbl.startswith("stage/") for lbl in label_set):
+        if any(lbl.startswith("stage/") for lbl in label_set) or "ac/ready" in label_set:
             continue
         comments = comments_by_issue.get(number, [])
 
@@ -531,6 +531,7 @@ def select_triage_candidates(
         if (
             "status/needs-info" in label_set
             and "status/needs-human" not in label_set
+            and "status/needs-approval" not in label_set
             and "agent/ready" not in label_set
         ):
             sorted_comments = sorted(comments, key=lambda c: int(c.get("id", 0)))
@@ -546,6 +547,8 @@ def select_triage_candidates(
             )
 
             if last_marker is not None:
+                if last_marker.get("outcome") != "needs_info":
+                    continue
                 try:
                     last_comment_id = int(last_marker["last_comment_id"])
                     prev_round = max(1, int(last_marker["round"]))
@@ -1525,7 +1528,7 @@ def _cmd_collect(args: argparse.Namespace) -> int:
         if "pull_request" in issue or _is_draft_issue(issue):
             continue
         labels = set(_extract_label_names(issue))
-        if any(lbl.startswith("stage/") for lbl in labels):
+        if any(lbl.startswith("stage/") for lbl in labels) or "ac/ready" in labels:
             continue
         if (not (labels & TRIAGE_DONE_LABELS) or "status/needs-info" in labels) and int(
             issue.get("comments", 0)

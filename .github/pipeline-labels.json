@@ -2,16 +2,10 @@
   "schema_version": 1,
   "labels": [
     {
-      "name": "stage/backlog",
-      "color": "c5def5",
-      "description": "Triaged issue waiting in Project Backlog",
-      "category": "stage"
-    },
-    {
-      "name": "stage/todo",
-      "color": "bfd4f2",
-      "description": "Promoted to Project Todo, entering delivery pipeline",
-      "category": "stage"
+      "name": "ac/ready",
+      "color": "0e8a16",
+      "description": "Acceptance Criteria complete in Backlog; ready for Todo promotion",
+      "category": "ac"
     },
     {
       "name": "stage/grill-me",
