@@ -123,7 +123,7 @@ class RnsTransport(
     fun getRegisteredInterfaces(): List<RnsInterface> =
         ArrayList<RnsInterface>().apply { interfaces.values.forEach { add(it) } }
 
-    internal fun launchLinkTask(block: suspend CoroutineScope.() -> Unit): Job =
+    fun launchLinkTask(block: suspend CoroutineScope.() -> Unit): Job =
         transportScope.launch(block = block)
 
     fun registerLocalDestination(handler: LocalDestinationHandler) {

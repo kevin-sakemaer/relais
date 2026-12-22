@@ -37,6 +37,7 @@
     "critical_path_prefixes": [
       "relais-core/",
       "reticulum-core/",
+      "relais-lxst/",
       ".github/workflows/",
       "packaging/"
     ],

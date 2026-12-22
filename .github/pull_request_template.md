@@ -10,7 +10,7 @@ Paste concrete results observed locally **after the final edit** (never write ge
   - `python3 scripts/extract-release-info.py --check` ->
   - `python3 scripts/build-and-verify-site.py --verify` ->
   - `bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh` ->
-  - `./gradlew :relais-core:test :relais-core:koverVerify :reticulum-core:test :relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify :android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify :app:testDebugUnitTest :app:koverVerify :desktop:test --console=plain` ->
+  - `./gradlew :relais-core:test :relais-core:koverVerify :reticulum-core:test :relais-lxst:test :relais-video:test :relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify :android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify :app:testDebugUnitTest :app:koverVerify :desktop:test --console=plain` ->
 - **Bugfix / Concurrency proof** *(if applicable)*:
   - Anti-regression test(s) added:
   - Stress run (`--rerun-tasks`) result:

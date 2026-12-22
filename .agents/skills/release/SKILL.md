@@ -96,6 +96,8 @@ bash -n packaging/linux/build-tarball.sh packaging/linux/build-appimage.sh scrip
 env -u DISPLAY -u WAYLAND_DISPLAY ./gradlew \
   :relais-core:test :relais-core:koverVerify \
   :reticulum-core:test \
+  :relais-lxst:test \
+  :relais-video:test \
   :relais-shared:desktopTest :relais-shared:testDebugUnitTest :relais-shared:koverVerify \
   :android-reticulum-runtime:testDebugUnitTest :android-reticulum-runtime:koverVerify \
   :app:testDebugUnitTest :app:koverVerify \

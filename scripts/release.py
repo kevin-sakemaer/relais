@@ -41,6 +41,10 @@ _PR_NUM_RE = re.compile(r"\(#(\d+)\)")
 _EXCLUDED_EXACT = {
     "version.properties",
     "packaging/linux/fr.sakemaer.relais.metainfo.xml",
+    "reticulum-core/LICENSE",
+    "relais-lxst/LICENSE",
+    "relais-lxst/NOTICE",
+    "relais-video/LICENSE",
 }
 _EXCLUDED_PREFIXES = (
     "docs/",
@@ -57,7 +61,7 @@ _EXCLUDED_TEST_MARKERS = (
     "/src/desktopTest/",
 )
 _PROD_SRC_RE = re.compile(
-    r"^(?:app|desktop|relais-core|reticulum-core|android-reticulum-runtime)/src/main/"
+    r"^(?:app|desktop|relais-core|reticulum-core|relais-lxst|relais-video|android-reticulum-runtime)/src/main/"
 )
 _SHARED_SRC_RE = re.compile(r"^relais-shared/src/(?:commonMain|androidMain|desktopMain)/")
 _GRADLE_BUILD_FILES = {
@@ -69,6 +73,8 @@ _GRADLE_BUILD_FILES = {
     "relais-shared/build.gradle.kts",
     "relais-core/build.gradle.kts",
     "reticulum-core/build.gradle.kts",
+    "relais-lxst/build.gradle.kts",
+    "relais-video/build.gradle.kts",
     "android-reticulum-runtime/build.gradle.kts",
 }
 

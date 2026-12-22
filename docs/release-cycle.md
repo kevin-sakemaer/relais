@@ -34,7 +34,7 @@ flowchart TD
 1. **`collect --bump <minor|patch>`**:
    - Reads `version.properties`, finds the highest `v*` semver tag, computes the next version and `versionCode + 1`, and checks idempotency (`tag_exists` and `already_open_pr` for open `release/v*` branches).
    - Filters commits in `<latest_tag>..HEAD` through `is_release_worthy_path()`:
-     - **Included**: `app/src/main/`, `desktop/src/main/`, `relais-shared/src/{commonMain,androidMain,desktopMain}/`, `relais-core/src/main/`, `reticulum-core/src/main/`, `android-reticulum-runtime/src/main/`, `native/`, `packaging/` (excluding `metainfo.xml`), `gradle/`, root Gradle files, and module `build.gradle.kts` files.
+     - **Included**: `app/src/main/`, `desktop/src/main/`, `relais-shared/src/{commonMain,androidMain,desktopMain}/`, `relais-core/src/main/`, `reticulum-core/src/main/`, `relais-lxst/src/main/`, `relais-video/src/main/`, `android-reticulum-runtime/src/main/`, `native/`, `packaging/` (excluding `metainfo.xml`), `gradle/`, root Gradle files, and module `build.gradle.kts` files.
      - **Excluded**: `docs/`, `site/`, `.agents/`, `.github/`, `scripts/`, `architecture/`, `*/src/*Test/`, root metadata files (`*.md`, `LICENSE`, `NOTICE`), `version.properties`, and `packaging/linux/fr.sakemaer.relais.metainfo.xml`.
    - Returns `skip_no_app_changes` when no commit modifies an included path.
 2. **`validate --inbox <path> --plan <path>`**:

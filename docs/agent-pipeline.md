@@ -90,7 +90,7 @@ flowchart TD
 - **Anti-loop caps**: `max_grill_me_rounds = 5`, `max_dev_iterations = 5`, `max_ci_retries = 3`, `max_repro_needs_info_rounds = 2`.
 - **External bug reproduction**: `reproduce_external_bugs = true` (reproduced in Backlog before `Todo`, keeping `status/needs-approval` intact until maintainer sets status to `Todo`).
 - **Auto-merge toggle**: `auto_merge_non_critical = true` (set `false` to require maintainer approval on every PR while observing).
-- **Deterministic critical floor** (AI can escalate, never downgrade): `relais-core/`, `reticulum-core/`, `.github/workflows/`, `packaging/`, `SECURITY.md`, `version.properties`, root Gradle files, `**/AndroidManifest.xml`, `*DatabaseSchema*`, `*Vault*`, `*Backup*`, `*Keystore*`, `*Keyring*`, `*SharedChangelog*`, any edit/delete/rename of an existing test file, `> 500` changed lines, `> 15` files, `>= 3` Gradle modules, or linked issue labels `priority/p0-critical`, `security`, `area/crypto`, `area/protocol`.
+- **Deterministic critical floor** (AI can escalate, never downgrade): `relais-core/`, `reticulum-core/`, `relais-lxst/`, `.github/workflows/`, `packaging/`, `SECURITY.md`, `version.properties`, root Gradle files, `**/AndroidManifest.xml`, `*DatabaseSchema*`, `*Vault*`, `*Backup*`, `*Keystore*`, `*Keyring*`, `*SharedChangelog*`, any edit/delete/rename of an existing test file, `> 500` changed lines, `> 15` files, `>= 3` Gradle modules, or linked issue labels `priority/p0-critical`, `security`, `area/crypto`, `area/protocol`.
 
 ## One-Time Setup
 

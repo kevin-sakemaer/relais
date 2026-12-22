@@ -21,6 +21,14 @@ Relais lets you send end-to-end encrypted messages, photos, voice notes, and rea
 
 Behind a clean, familiar everyday interface, Relais runs on the decentralized **Reticulum** network: at home over local Wi-Fi, nearby over Bluetooth, across miles with a small LoRa radio, or globally over public or self-hosted relays.
 
+> **Non-Commercial Licensing & Upstream Attribution**
+> Relais is strictly **non-commercial** software licensed under **[CC BY-NC-SA 4.0](LICENSE)** (`Copyright (c) 2026 Kevin Segaud`), with one license per Gradle module:
+> - **Reticulum (`RNS 1.6.2`) & LXMF (`1.3.2`)** in `:reticulum-core`: `Copyright (c) 2016-2026 Mark Qvist` ([Reticulum License](reticulum-core/LICENSE)).
+> - **LXST (`0.6.2`) telephony interoperability** in `:relais-lxst`: **`Copyright (c) Mark Qvist` (`unsigned.io`)**, upstream license **[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)** ([`github.com/markqvist/LXST`](https://github.com/markqvist/LXST)). Explicitly **excluded** from `CC BY-NC-SA 4.0` derivative or standalone redistribution grants (see [relais-lxst/LICENSE](relais-lxst/LICENSE) and [relais-lxst/NOTICE](relais-lxst/NOTICE)).
+> - **1-to-1 encrypted video** in `:relais-video`: `Copyright (c) 2026 Kevin Segaud` ([CC BY-NC-SA 4.0](relais-video/LICENSE)), separate from LXST.
+>
+> See **[Licenses & Attributions](#licenses--attributions)** and **[NOTICE](NOTICE)** for full details.
+
 ---
 
 ## Quick Preview
@@ -87,7 +95,7 @@ Ready-to-run installers are published on **[GitHub Releases](https://github.com/
 
 ## Donate
 
-Relais is free and open-source software with no ads, no tracking, and no central servers. If you would like to support ongoing development, you can donate via:
+Relais is free, strictly non-commercial software (CC BY-NC-SA 4.0) with no ads, no paid tiers, no tracking, and no central servers. Optional voluntary donations help cover hardware and development costs:
 
 - **Bitcoin (BTC)**:
   ```text
@@ -110,12 +118,14 @@ Relais is free and open-source software with no ads, no tracking, and no central
 ## Development & Provenance
 
 - **Author & maintainer**: Developed by **Kevin Segaud**, with AI-assisted coding workflows documented in [AGENTS.md](AGENTS.md).
-- **Protocol conformance**: `:reticulum-core` implements **RNS `1.6.2`**, **LXMF `1.3.2`**, and wire-interoperable **`lxst.telephony` (`LXST 0.6.2`)** from the authoritative **PyPI / `rngit`** releases, verified offline via PyPI-generated golden vectors and live over TCP against unmodified upstream Python nodes (`rns==1.6.2`, `lxmf==1.3.2`, `lxst==0.6.2`).
+- **Protocol conformance**: `:reticulum-core` implements **RNS `1.6.2`** and **LXMF `1.3.2`**, and `:relais-lxst` isolates Relais's app-specific, strictly non-commercial Kotlin **`lxst.telephony` (`LXST 0.6.2`)** interoperability layer (separate from `:relais-video`'s 1-to-1 encrypted video layer). Implementations target the authoritative **PyPI / `rngit`** releases and are verified offline via PyPI-generated golden vectors and live over TCP against unmodified upstream Python packages (`rns==1.6.2`, `lxmf==1.3.2`, `lxst==0.6.2`).
 - **Real-device testing**: Daily hardware interoperability testing is performed on **Android** and **Linux** (primarily against **Sideband** and `rnsd` over Wi-Fi LAN, BLE, and TCP/IFAC), excluding physical LoRa hardware, macOS, and Windows.
 
 ## Licenses & Attributions
 
-Relais is licensed under the **[Reticulum License](LICENSE)** (`Copyright (c) 2026 Kevin Segaud`), incorporating protocol attributions and third-party dependency notices in **[NOTICE](NOTICE)**:
-- **Reticulum Network Stack (`RNS 1.6.2`) & LXMF (`1.3.2`)**: **Mark Qvist** (`unsigned.io`, `Copyright (c) 2016-2026 Mark Qvist`, Reticulum License).
-- **LXST (`0.6.2`) telephony wire interoperability**: Minimal Kotlin signaling and RFC 6716 Opus framing for `lxst.telephony` call interoperability (`:reticulum-core`). Mark Qvist's official Python LXST framework is separately licensed under `CC BY-NC-ND 4.0` and is **not** bundled in Relais.
-- **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **libvpx (BSD-3-Clause)**, **openpnp-capture-java (MIT)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Open-source licenses**.
+Relais uses **one license per Gradle module** and is strictly **non-commercial**. Full notices are in **[LICENSE](LICENSE)** and **[NOTICE](NOTICE)**:
+- **Relais core, shared domain, Android & Desktop (`:relais-core`, `:relais-shared`, `:android-reticulum-runtime`, `:app`, `:desktop`)**: `Copyright (c) 2026 Kevin Segaud`, licensed under **[CC BY-NC-SA 4.0](LICENSE)** (`https://creativecommons.org/licenses/by-nc-sa/4.0/`).
+- **Relais 1-to-1 encrypted video layer (`:relais-video`)**: `Copyright (c) 2026 Kevin Segaud`, licensed under **[CC BY-NC-SA 4.0](relais-video/LICENSE)** (separate from LXST).
+- **Reticulum Network Stack (`RNS 1.6.2`) & LXMF (`1.3.2`) (`:reticulum-core`)**: **Mark Qvist** (`unsigned.io`, `Copyright (c) 2016-2026 Mark Qvist`), verbatim **[Reticulum License](reticulum-core/LICENSE)** (including non-harm and non-AI/ML training dataset clauses).
+- **LXST (`0.6.2`) telephony interoperability (`:relais-lxst`)**: **Mark Qvist** (`unsigned.io`, **`Copyright (c) Mark Qvist`**, [`https://github.com/markqvist/LXST`](https://github.com/markqvist/LXST)). Upstream LXST is licensed under **[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)** (`Attribution-NonCommercial-NoDerivatives 4.0 International`). The official Python LXST package is **not** bundled in Relais. `:relais-lxst` is strictly non-commercial, app-specific, and explicitly **excluded** from the `CC BY-NC-SA 4.0` derivative and standalone redistribution grants of the root license; see **[relais-lxst/LICENSE](relais-lxst/LICENSE)** and **[relais-lxst/NOTICE](relais-lxst/NOTICE)**.
+- **Third-party libraries**: **Kotlin & Jetpack Compose / Compose Multiplatform**, **Koin**, **MapLibre Native**, **OpenStreetMap (ODbL)**, **Concentus (Opus)**, **libvpx (BSD-3-Clause)**, **openpnp-capture-java (MIT)**, **ZXing**, and **SQLite**. Full library versions and license texts are embedded in the app under **Settings -> Licenses & attributions**.

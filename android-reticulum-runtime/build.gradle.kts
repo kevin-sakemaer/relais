@@ -33,6 +33,8 @@ kotlin {
 
 dependencies {
     api(project(":reticulum-core"))
+    api(project(":relais-lxst"))
+    api(project(":relais-video"))
     api(project(":relais-core"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.zxing.core)

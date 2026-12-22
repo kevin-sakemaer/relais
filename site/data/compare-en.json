@@ -68,9 +68,9 @@
         ]
       },
       {
-        "criterion": "Open-source transparency",
+        "criterion": "Public source transparency",
         "cells": [
-          { "tone": "yes", "badge": "Full stack", "detail": "Client + protocol" },
+          { "tone": "yes", "badge": "Full stack", "detail": "Non-commercial source" },
           { "tone": "no", "badge": "Closed", "detail": "Proprietary" },
           { "tone": "yes", "badge": "Open", "detail": "GPLv3 + AGPLv3" },
           { "tone": "partial", "badge": "Mixed", "detail": "Closed server" },
@@ -122,7 +122,7 @@
         { "criterion": "Network Metadata & Servers", "relais": { "tone": "yes", "badge": "Decentralized", "detail": "No central directory. Local Wi-Fi/radio reveals no Internet IP; self-hostable rnsd/lxmd relays." }, "other": { "tone": "no", "badge": "Meta central servers", "detail": "Meta servers route all traffic and retain account, device, IP, and contact graph metadata." } },
         { "criterion": "Encrypted Backups", "relais": { "tone": "yes", "badge": "Local PBKDF2 + GCM", "detail": "User-exported .relaisbackup file; zero automatic third-party cloud uploads." }, "other": { "tone": "partial", "badge": "Opt-in E2EE", "detail": "Cloud backups on iCloud/Google Drive require enabling E2EE backups (OPAQUE/HSM)." } },
         { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Works locally over Wi-Fi subnet, and on Android over BLE Mesh or experimental LoRa RNode (untested on HW)." }, "other": { "tone": "no", "badge": "Internet required", "detail": "Cannot deliver messages when Internet access to Meta servers is unavailable." } },
-        { "criterion": "Source Code Transparency", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Public Kotlin source code for app, protocol stack, and tests on GitHub." }, "other": { "tone": "no", "badge": "Proprietary", "detail": "Both WhatsApp client apps and server backends are closed source." } },
+        { "criterion": "Source Code Transparency", "relais": { "tone": "yes", "badge": "Source-available", "detail": "Public non-commercial Kotlin code on GitHub (CC BY-NC-SA 4.0; RNS/LXMF Reticulum License; LXST CC BY-NC-ND 4.0)." }, "other": { "tone": "no", "badge": "Proprietary", "detail": "Both WhatsApp client apps and server backends are closed source." } },
         { "criterion": "Supported Platforms", "relais": { "tone": "partial", "badge": "Android, Linux + exp. PC", "detail": "Tested on Android 8.0+ and Linux; experimental unsigned CI builds for macOS & Windows. No iOS client yet." }, "other": { "tone": "yes", "badge": "All major OS + iOS", "detail": "Android, iOS, Windows, macOS, and WhatsApp Web." } }
       ],
       "competitor_strengths": [
@@ -133,12 +133,12 @@
       "relais_strengths": [
         "No phone number, SIM card, or corporate account required to start communicating.",
         "Keeps working without Internet over local Wi-Fi, Android Bluetooth Mesh, or experimental LoRa RNode drivers.",
-        "Fully open-source client and protocol implementation with self-hostable family or team relays."
+        "Public non-commercial client and protocol stack (CC BY-NC-SA 4.0, Reticulum License, LXST CC BY-NC-ND 4.0) with self-hostable family or team relays."
       ],
       "when_other": "Keep WhatsApp when you need effortless reachability with nearly anyone on iOS and Android or frequent video calls over normal Internet.",
       "when_relais": "Use Relais when you want messaging without exposing a phone number, private local/off-grid communication, or infrastructure you control.",
       "faq_items": [
-        { "q": "Is WhatsApp content encryption weaker than Relais?", "a": "No. WhatsApp uses the Signal Protocol (X3DH and Double Ratchet), which offers stronger per-message key rotation than Reticulum. The main differences are identity (phone number vs local key), metadata control, closed vs open source, and offline mesh capability." },
+        { "q": "Is WhatsApp content encryption weaker than Relais?", "a": "No. WhatsApp uses the Signal Protocol (X3DH and Double Ratchet), which offers stronger per-message key rotation than Reticulum. The main differences are identity (phone number vs local key), metadata control, closed vs public non-commercial source, and offline mesh capability." },
         { "q": "Does Meta read WhatsApp message content?", "a": "According to the WhatsApp Security Whitepaper, personal 1:1 and group chat content is encrypted end-to-end, while Meta processes account, device, IP, and delivery metadata needed to operate its servers." },
         { "q": "Can I switch entirely from WhatsApp to Relais with iPhone friends?", "a": "Not directly today because Relais currently supports Android and Linux (plus experimental macOS and Windows builds) without an iOS app yet." }
       ],
@@ -165,7 +165,7 @@
         { "criterion": "Metadata Protection", "relais": { "tone": "yes", "badge": "No directory, local hops", "detail": "No central server over Wi-Fi/radio; relays can be self-hosted (rnsd/lxmd)." }, "other": { "tone": "yes", "badge": "Sealed Sender + SGX", "detail": "Sealed Sender hides sender identity from Signal servers; contact discovery uses SGX enclaves." } },
         { "criterion": "Infrastructure & Federation", "relais": { "tone": "yes", "badge": "Decentralized", "detail": "Public or private IFAC-isolated relays, plus P2P direct links." }, "other": { "tone": "no", "badge": "Single operator", "detail": "AGPLv3 server is open source, but official clients connect strictly to Signal servers." } },
         { "criterion": "Off-Grid Operation", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Works without Internet on Wi-Fi LAN, and Android BLE Mesh or experimental LoRa RNode (untested on HW)." }, "other": { "tone": "no", "badge": "Internet required", "detail": "All messages and calls route through Signal's Internet servers." } },
-        { "criterion": "Open-Source Licensing", "relais": { "tone": "partial", "badge": "Reticulum License (no 3rd-party audit yet)", "detail": "Open client and RNS/LXMF core under Reticulum License; pre-1.0, not yet independently audited." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3 (audited)", "detail": "Both Signal client apps and Signal server code are open source and independently audited." } },
+        { "criterion": "Source Licensing", "relais": { "tone": "partial", "badge": "CC BY-NC-SA 4.0 (no audit yet)", "detail": "Relais & :relais-video under CC BY-NC-SA 4.0 (non-commercial); :reticulum-core under Reticulum License; :relais-lxst under Mark Qvist CC BY-NC-ND 4.0 attribution. Pre-1.0, unaudited." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3 (audited)", "detail": "Both Signal client apps and Signal server code are open source and independently audited." } },
         { "criterion": "Platforms & Calls", "relais": { "tone": "partial", "badge": "Android + 3 PC OS", "detail": "Voice (FDX/PTT) and 1:1 video calls; no iOS app or group video yet." }, "other": { "tone": "yes", "badge": "iOS, Android, Desktop", "detail": "Includes native iPhone support plus encrypted group audio and video calls." } }
       ],
       "competitor_strengths": [

@@ -1,0 +1,32 @@
+Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+
+Copyright (c) 2026 Kevin Segaud
+
+Module Scope (:relais-video)
+----------------------------
+This module contains only Relais's original, strictly non-commercial 1-to-1
+encrypted video signaling and RTP transport layer (0x5210..0x5212 multiplexed
+over RnsLink CONTEXT_CHANNEL). It is separate from upstream LXST and does not
+contain LXST telephony protocol code (which is isolated in :relais-lxst under
+Mark Qvist's copyright and CC BY-NC-ND 4.0 attribution).
+
+License Summary: https://creativecommons.org/licenses/by-nc-sa/4.0/
+Full Legal Code: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+You are free to:
+- Share: copy and redistribute the material in any medium or format.
+- Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+- Attribution: You must give appropriate credit, provide a link to the license,
+  and indicate if changes were made.
+- NonCommercial: You may not use the material for commercial purposes.
+- ShareAlike: If you remix, transform, or build upon the material, you must
+  distribute your contributions under the same license (CC BY-NC-SA 4.0).
+- No additional restrictions: You may not apply legal terms or technological
+  measures that legally restrict others from doing anything the license permits.
+
+DISCLAIMER:
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.

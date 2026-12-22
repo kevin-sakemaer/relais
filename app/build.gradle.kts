@@ -125,6 +125,8 @@ kotlin {
 dependencies {
     implementation(project(":android-reticulum-runtime"))
     implementation(project(":relais-shared"))
+    implementation(project(":relais-video"))
+    implementation(project(":relais-lxst"))
     implementation(project(":reticulum-core"))
     implementation(project(":relais-core"))
 

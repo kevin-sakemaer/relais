@@ -7,7 +7,6 @@ import fr.sakemaer.relais.reticulum.interfaces.AutoInterfaceIpv4Lan
 import fr.sakemaer.relais.reticulum.interfaces.RnsInterface
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfRouter
-import fr.sakemaer.relais.reticulum.lxst.LxstCallEngine
 import fr.sakemaer.relais.reticulum.rns.PathTable
 import fr.sakemaer.relais.reticulum.rns.RnsConstants
 import fr.sakemaer.relais.reticulum.rns.RnsDestination
@@ -374,10 +373,8 @@ class DirectLanRoutingPriorityTest {
 
         val id = RnsIdentity.generate()
         val router = LxmfRouter(t, id, "Alice")
-        val callEngine = LxstCallEngine(t, id) { true }
         try {
             assertFalse(router.announce())
-            assertFalse(callEngine.announceTelephony())
             assertEquals(0L, wire.txBytes)
         } finally {
             router.stop()

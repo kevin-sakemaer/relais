@@ -68,9 +68,9 @@
         ]
       },
       {
-        "criterion": "Transparence Open Source",
+        "criterion": "Transparence du code source",
         "cells": [
-          { "tone": "yes", "badge": "Complète", "detail": "App + protocole" },
+          { "tone": "yes", "badge": "Complète", "detail": "Sources non commerciales" },
           { "tone": "no", "badge": "Fermé", "detail": "Propriétaire" },
           { "tone": "yes", "badge": "Ouvert", "detail": "GPLv3 + AGPLv3" },
           { "tone": "partial", "badge": "Partielle", "detail": "Serveur fermé" },
@@ -122,7 +122,7 @@
         { "criterion": "Métadonnées & Serveurs", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Aucun annuaire central. En Wi-Fi local ou radio, aucune IP Internet exposée ; relais rnsd/lxmd privés possibles." }, "other": { "tone": "no", "badge": "Serveurs centraux Meta", "detail": "Meta achemine tout le trafic et collecte numéro, appareil, IP et graphe de contacts." } },
         { "criterion": "Sauvegardes chiffrées", "relais": { "tone": "yes", "badge": "Fichier local PBKDF2", "detail": "Export manuel .relaisbackup chiffré, sans envoi vers un cloud tiers." }, "other": { "tone": "partial", "badge": "Optionnel en E2EE", "detail": "Les sauvegardes iCloud/Google Drive nécessitent d'activer le chiffrement E2EE (OPAQUE/HSM)." } },
         { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Fonctionne en Wi-Fi local, et sur Android via Bluetooth Mesh ou pilote LoRa RNode expérimental (non testé matériel)." }, "other": { "tone": "no", "badge": "Internet indispensable", "detail": "Impossible d'envoyer un message sans accès aux serveurs Meta." } },
-        { "criterion": "Ouverture du code source", "relais": { "tone": "yes", "badge": "Open Source", "detail": "Code client et pile Reticulum/LXMF/LXST ouverts sur GitHub." }, "other": { "tone": "no", "badge": "Propriétaire fermé", "detail": "Applications clientes et serveurs WhatsApp entièrement fermés." } },
+        { "criterion": "Ouverture du code source", "relais": { "tone": "yes", "badge": "Sources publiques", "detail": "Code Kotlin public et non commercial sur GitHub (CC BY-NC-SA 4.0 ; RNS/LXMF Reticulum License ; LXST CC BY-NC-ND 4.0)." }, "other": { "tone": "no", "badge": "Propriétaire fermé", "detail": "Applications clientes et serveurs WhatsApp entièrement fermés." } },
         { "criterion": "Systèmes supportés", "relais": { "tone": "partial", "badge": "Android, Linux + PC exp.", "detail": "Testé sur Android 8.0+ et Linux ; builds CI expérimentales non signées pour macOS et Windows. Pas d'app iOS pour le moment." }, "other": { "tone": "yes", "badge": "Tous OS + iOS", "detail": "Android, iOS, Windows, macOS et WhatsApp Web." } }
       ],
       "competitor_strengths": [
@@ -133,7 +133,7 @@
       "relais_strengths": [
         "Zéro numéro de téléphone, carte SIM ou compte d'entreprise demandé.",
         "Continue de fonctionner sans Internet via Wi-Fi local, Bluetooth Android ou pilote expérimental LoRa RNode.",
-        "Code entièrement ouvert avec possibilité d'héberger son propre relais familial privé."
+        "Code client et pile protocolaire publics et non commerciaux (CC BY-NC-SA 4.0, Reticulum License, LXST CC BY-NC-ND 4.0) avec relais familiaux auto-hébergeables."
       ],
       "when_other": "Gardez WhatsApp pour joindre facilement vos proches équipés d'iPhone ou passer des appels vidéo classiques sur Internet.",
       "when_relais": "Utilisez Relais pour échanger sans numéro de téléphone, rester joignable hors-réseau ou garder la maîtrise complète de vos relais.",
@@ -165,7 +165,7 @@
         { "criterion": "Protection des métadonnées", "relais": { "tone": "yes", "badge": "Pas d'annuaire central", "detail": "Zéro serveur en local/radio ; relais rnsd/lxmd privés auto-hébergeables." }, "other": { "tone": "yes", "badge": "Sealed Sender + SGX", "detail": "Sealed Sender cache l'expéditeur au serveur ; découverte par enclaves SGX." } },
         { "criterion": "Architecture & Fédération", "relais": { "tone": "yes", "badge": "Décentralisé", "detail": "Relais publics ou privés isolés par IFAC, plus liens directs P2P." }, "other": { "tone": "no", "badge": "Opérateur unique", "detail": "Serveur AGPLv3 ouvert mais clients officiels reliés uniquement aux serveurs Signal." } },
         { "criterion": "Fonctionnement hors-ligne", "relais": { "tone": "yes", "badge": "Wi-Fi, BLE, LoRa (exp.)", "detail": "Sans Internet en Wi-Fi local, et sur Android en Bluetooth Mesh ou pilote LoRa RNode expérimental (non testé matériel)." }, "other": { "tone": "no", "badge": "Internet requis", "detail": "Tout message et appel transite par les serveurs Signal sur Internet." } },
-        { "criterion": "Licences Open Source", "relais": { "tone": "partial", "badge": "Reticulum License (sans audit tiers encore)", "detail": "Code client et cœur RNS/LXMF sous Reticulum License ; pré-1.0 sans audit externe indépendant pour le moment." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3 (audité)", "detail": "Clients et serveur ouverts, audités de façon indépendante." } },
+        { "criterion": "Licences & Audit", "relais": { "tone": "partial", "badge": "CC BY-NC-SA 4.0 (sans audit encore)", "detail": "Relais et :relais-video sous CC BY-NC-SA 4.0 (non commercial) ; :reticulum-core sous Reticulum License ; :relais-lxst attribué à Mark Qvist sous CC BY-NC-ND 4.0. Pré-1.0 sans audit externe." }, "other": { "tone": "yes", "badge": "GPLv3 + AGPLv3 (audité)", "detail": "Clients et serveur ouverts, audités de façon indépendante." } },
         { "criterion": "Plateformes & Appels", "relais": { "tone": "partial", "badge": "Android + 3 OS PC", "detail": "Appels audio (FDX/PTT) et visio 1:1 ; pas encore d'iOS ni de visio de groupe." }, "other": { "tone": "yes", "badge": "iOS, Android, PC", "detail": "Support iPhone natif et appels audio/vidéo de groupe chiffrés." } }
       ],
       "competitor_strengths": [
