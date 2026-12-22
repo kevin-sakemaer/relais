@@ -22,6 +22,14 @@ Clarify product, UX, architecture, and scope decisions on triaged **non-bug** ac
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before inspecting files or collecting candidates (dirty-tree safe and `flock`-locked; in interactive chat on a dirty primary dev checkout, do not discard local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash

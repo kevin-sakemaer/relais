@@ -16,6 +16,14 @@ Evaluate risk for PRs in `stage/criticality` after CI is green and both `tech-re
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting or assessing pull requests (dirty-tree safe and `flock`-locked; never discards local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash

@@ -16,6 +16,14 @@ Perform an independent, strictly read-only technical review of pull requests in 
 
 ## Step-by-Step Workflow
 
+### 0. Sync `main`
+
+Always synchronize the local clone before collecting or reviewing pull requests (dirty-tree safe and `flock`-locked; never discards local edits):
+
+```bash
+python3 scripts/pipeline.py sync-main
+```
+
 ### 1. Collect Candidates
 
 ```bash
