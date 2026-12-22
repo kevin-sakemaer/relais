@@ -80,7 +80,7 @@ internal object LxmfLinkInlineSender {
                     if (!transport.sendPacket(pkt, link.currentAttachedInterfaceId)) {
                         false
                     } else {
-                        val awaitCapMs = timeoutBaseMs.coerceIn(500L, 10_000L)
+                        val awaitCapMs = timeoutBaseMs.coerceIn(500L, LxmfOpportunisticSender.MAX_HOP_SCALED_DIRECT_LINK_TIMEOUT_MS)
                         val proved = withTimeoutOrNull(awaitCapMs) { outcome.await() } == true
                         if (proved) {
                             onProgress?.invoke(1f)
