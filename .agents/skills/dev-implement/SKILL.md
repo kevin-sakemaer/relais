@@ -27,6 +27,7 @@ If `candidates` is empty, report `"No issues in stage/dev or PRs in stage/dev-re
 
 ### 2. Claim & Implement One Item (Rework First, Priority `p0` -> `p3`)
 
+0. **Dirty-tree guard (mandatory before switching branches)**: verify `git status --porcelain` is completely empty before running `git checkout main` or checking out a PR branch. If the working tree is dirty, abort cleanly without discarding unexpected local edits and report the dirty paths.
 1. For **`dev_initial`**:
    - Claim the issue: `gh issue edit <number> -R kevin-sakemaer/relais --add-label "agent/in-progress"`.
    - Sync `main` (`git fetch origin && git checkout main && git pull --ff-only origin main`) and create a descriptive branch (`feat/...`, `fix/...`, `refactor/...`, `chore/...`).
@@ -58,4 +59,4 @@ env -u DISPLAY -u WAYLAND_DISPLAY ./gradlew :relais-core:test :relais-core:kover
    ```bash
    python3 scripts/pipeline.py dev-handoff --issue <issue_number> --pr <pr_number> --summary "Short English summary of implemented changes and local verification."
    ```
-5. On unresolvable blocker: remove `agent/in-progress`, add `agent/blocked` and `status/needs-human`, and post a concise explanation comment.
+5. On any abort, failure, or unresolvable blocker after adding `agent/in-progress`: ALWAYS remove `agent/in-progress` so the issue or PR does not remain silently orphaned. For unresolvable blockers, also add `agent/blocked` and `status/needs-human` and post a concise explanation comment.

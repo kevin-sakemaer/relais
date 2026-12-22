@@ -28,6 +28,8 @@ If `candidates` is empty, report `"No triaged bugs awaiting reproduction."` and 
 
 ### 2. Reproduce Each Bug Safely Against `main`
 
+Before syncing `main` or writing any temporary reproduction test, verify `git status --porcelain` is completely empty. If the working tree is dirty, abort cleanly without discarding local edits and never run `git checkout -- .` on a pre-existing dirty tree.
+
 For each candidate (note that `stage/todo` unconfirmed bugs are already sorted first):
 
 1. Inspect the relevant modules and source files on `main` using read-only searches and file reads.

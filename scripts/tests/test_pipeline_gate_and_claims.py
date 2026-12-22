@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import importlib.util
 import io
 import json
@@ -221,6 +222,98 @@ class ActionableAndHasWorkTest(unittest.TestCase):
                 rc_err = pl.main(["has-work", "--stage", "merge"])
             self.assertEqual(1, rc_err)
             self.assertIn("ERROR: boom", buf_err.getvalue())
+
+
+class StaleClaimsAndSkillGuardsTest(unittest.TestCase):
+    def test_find_stale_in_progress_items_filters_correctly(self) -> None:
+        now = dt.datetime(2026, 12, 22, 12, 0, 0, tzinfo=dt.timezone.utc)
+        items = [
+            {
+                "number": 101,
+                "labels": ["agent/in-progress", "stage/dev"],
+                "updated_at": "2026-12-22T09:30:00Z",  # 2.5h -> stale
+            },
+            {
+                "number": 102,
+                "pull_request": {"url": "https://api.github.com/repos/x/y/pulls/102"},
+                "labels": ["agent/in-progress", "stage/dev-rework"],
+                "updated_at": "2026-12-22T07:00:00Z",  # 5.0h -> stale, sorted first
+            },
+            {
+                "number": 103,
+                "labels": ["agent/in-progress", "stage/dev"],
+                "updated_at": "2026-12-22T11:00:00Z",  # 1.0h -> fresh
+            },
+            {
+                "number": 104,
+                "labels": ["agent/in-progress", "agent/blocked", "stage/dev"],
+                "updated_at": "2026-12-22T06:00:00Z",  # blocked -> excluded
+            },
+            {
+                "number": 105,
+                "labels": ["agent/in-progress", "status/needs-human", "stage/dev"],
+                "updated_at": "2026-12-22T06:00:00Z",  # needs-human -> excluded
+            },
+            {
+                "number": 106,
+                "labels": ["agent/in-progress", "stage/dev"],
+                "updated_at": "not-a-timestamp",  # malformed -> safely skipped
+            },
+            {
+                "number": 107,
+                "labels": ["agent/in-progress", "stage/dev"],
+            },
+        ]
+
+        stale = pl.find_stale_in_progress_items(items, now=now)
+        self.assertEqual(
+            [
+                {"number": 102, "kind": "pull_request", "stage": "stage/dev-rework", "age_hours": 5.0},
+                {"number": 101, "kind": "issue", "stage": "stage/dev", "age_hours": 2.5},
+            ],
+            stale,
+        )
+
+    def test_status_warns_only_when_stale_claims_exist(self) -> None:
+        fresh_updated = (
+            dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=30)
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        stale_updated = (
+            dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=4)
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        with mock.patch.object(
+            pl.pc,
+            "run_gh_api",
+            return_value=[
+                {"number": 50, "labels": ["stage/dev", "agent/in-progress"], "updated_at": fresh_updated}
+            ],
+        ):
+            buf_clean = io.StringIO()
+            with contextlib.redirect_stdout(buf_clean):
+                rc_clean = pl.main(["status"])
+            self.assertEqual(0, rc_clean)
+            self.assertIn("| `stage/dev` | 1 | #50 |", buf_clean.getvalue())
+            self.assertNotIn("Warning: stale `agent/in-progress`", buf_clean.getvalue())
+
+        with mock.patch.object(
+            pl.pc,
+            "run_gh_api",
+            return_value=[
+                {"number": 51, "labels": ["stage/dev", "agent/in-progress"], "updated_at": stale_updated}
+            ],
+        ):
+            buf_stale = io.StringIO()
+            with contextlib.redirect_stdout(buf_stale):
+                rc_stale = pl.main(["status"])
+            self.assertEqual(0, rc_stale)
+            self.assertIn("Warning: stale `agent/in-progress`", buf_stale.getvalue())
+            self.assertIn("#51 (stage/dev,", buf_stale.getvalue())
+
+    def test_dev_and_bug_repro_skills_include_dirty_tree_guards(self) -> None:
+        for skill in ("dev-implement", "bug-repro"):
+            content = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("git status --porcelain", content)
 
 
 if __name__ == "__main__":

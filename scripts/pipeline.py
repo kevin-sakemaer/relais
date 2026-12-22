@@ -48,6 +48,7 @@ BLOCKING_META_LABELS = frozenset(
     {"security", "duplicate", "invalid", "wontfix", "question"}
 )
 RISK_LEVELS = ("low", "medium", "high", "critical")
+STALE_IN_PROGRESS_HOURS = 2
 
 
 def _stage_label(labels: set[str]) -> str | None:
@@ -1496,6 +1497,55 @@ def _cmd_sync_labels(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_iso_utc(raw: str | None) -> dt.datetime | None:
+    if not raw or not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = dt.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=dt.timezone.utc)
+    return parsed.astimezone(dt.timezone.utc)
+
+
+def find_stale_in_progress_items(
+    open_items: list[dict[str, Any]],
+    now: dt.datetime | None = None,
+    threshold_hours: int = STALE_IN_PROGRESS_HOURS,
+) -> list[dict[str, Any]]:
+    """Return open items carrying `agent/in-progress` untouched past `threshold_hours`."""
+    reference = now or dt.datetime.now(dt.timezone.utc)
+    threshold_seconds = threshold_hours * 3600
+    stale: list[dict[str, Any]] = []
+    for item in open_items:
+        labels = set(pc.extract_label_names(item))
+        if "agent/in-progress" not in labels:
+            continue
+        if labels & {"agent/blocked", "status/needs-human"}:
+            continue
+        updated_at = _parse_iso_utc(item.get("updated_at"))
+        if updated_at is None:
+            continue
+        age_seconds = (reference - updated_at).total_seconds()
+        if age_seconds >= threshold_seconds:
+            stale.append(
+                {
+                    "number": int(item["number"]),
+                    "kind": "pull_request" if "pull_request" in item else "issue",
+                    "stage": _stage_label(labels) or "-",
+                    "age_hours": round(age_seconds / 3600.0, 1),
+                }
+            )
+    stale.sort(key=lambda r: (-r["age_hours"], r["number"]))
+    return stale
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     open_items = pc.run_gh_api(f"repos/{args.repo}/issues?state=open&per_page=100", paginate=True) or []
     counts: dict[str, list[str]] = {lbl: [] for lbl in pc.STAGE_LABELS}
@@ -1510,6 +1560,16 @@ def _cmd_status(args: argparse.Namespace) -> int:
     for lbl in pc.STAGE_LABELS:
         items = ", ".join(counts[lbl]) if counts[lbl] else "-"
         print(f"| `{lbl}` | {len(counts[lbl])} | {items} |")
+    stale = find_stale_in_progress_items(open_items)
+    if stale:
+        print()
+        print(f"Warning: stale `agent/in-progress` claim(s) (>= {STALE_IN_PROGRESS_HOURS}h, possible interrupted run):")
+        for entry in stale:
+            prefix = "PR#" if entry["kind"] == "pull_request" else "#"
+            print(
+                f"- {prefix}{entry['number']} ({entry['stage']}, {entry['age_hours']}h) "
+                "-- inspect and remove `agent/in-progress` if abandoned."
+            )
     return 0
 
 
