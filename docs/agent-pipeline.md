@@ -1,6 +1,6 @@
 # Multi-Agent Delivery Pipeline (Backlog -> Merge)
 
-Relais extends automated weekday issue triage (`docs/triage-automation.md`) with a **modular, single-responsibility delivery pipeline** backed by deterministic Python 3.12 CLIs (`scripts/pipeline.py`, `scripts/pipeline_common.py`, `scripts/issue-status-sync.py`), versioned policy (`.github/pipeline-config.json`), and a dedicated 19-label taxonomy (`.github/pipeline-labels.json`).
+Relais extends automated weekday issue triage (`docs/triage-automation.md`) with a **modular, single-responsibility delivery pipeline** backed by deterministic Python 3.12 CLIs (`scripts/pipeline.py`, `scripts/pipeline_common.py`, `scripts/issue-status-sync.py`), versioned policy (`.github/pipeline-config.json`), and a dedicated 18-label taxonomy (`.github/pipeline-labels.json`).
 
 **Zero extra tokens, zero secrets, and no GitHub Project v2 required:** the pipeline integrates directly with **GitHub native Issue Statuses** (`Draft`, `Backlog`, `Todo`, `In progress`, `In review`, `Done`, `Not planned`, `Duplicate`) using the built-in `GITHUB_TOKEN`.
 
@@ -14,23 +14,25 @@ flowchart TD
     NEW["New Issue (Backlog, unlabeled)"] --> TRIAGE["1. issue-triage"]
     TRIAGE -->|"external_command"| CLOSED["Auto-closed (Not planned)<br/>Warning (+ repeat-offender escalation)"]
     TRIAGE -->|"security / needs-info / needs-decision /<br/>needs-human / duplicate / invalid"| HOLD["Held outside pipeline"]
-    TRIAGE -->|"Triaged"| BACKLOG["Status: Backlog (stage/backlog)"]
+    TRIAGE -->|"Triaged bug"| REPRO["1b. bug-repro in Backlog<br/>(no commit/push; external allowed)"]
+    TRIAGE -->|"Triaged non-bug actionable<br/>(approved)"| GRILL["2. grill-me in Backlog<br/>(hybrid: GH comments or chat)"]
 
-    BACKLOG -->|"If bug (after triage)"| REPRO["1b. bug-repro (no commit/push)"]
-    REPRO -->|"confirmed"| BUG_OK["Backlog + bug/confirmed"]
+    REPRO -->|"confirmed"| BUG_OK["Backlog + bug/confirmed<br/>(waits for approval if external)"]
     REPRO -->|"needs_info / unreproducible / already_fixed"| HOLD
 
-    BACKLOG -->|"Maintainer sets status: Todo"| TODO_FEAT["Status: Todo (non-bug)"]
-    BUG_OK -->|"Maintainer sets status: Todo"| TODO_BUG["Status: Todo (bug/confirmed)"]
-
-    TODO_FEAT --> GRILL["2. grill-me (hybrid: GH comments or chat)"]
-    GRILL -->|"questions"| GRILL_WAIT["stage/grill-me (In progress, max 5 rounds)"]
+    GRILL -->|"questions (max 5 rounds)"| GRILL_WAIT["Backlog + stage/grill-me"]
     GRILL_WAIT -->|"OWNER reply"| GRILL
-    GRILL -->|"decisions"| AC_Q["stage/ac (In progress)"]
+    GRILL -->|"decisions / unambiguous"| AC_Q["Backlog + stage/ac"]
 
-    TODO_BUG -->|"Skips grill-me"| AC["3. acceptance-criteria"]
+    BUG_OK -->|"Approved (skips grill-me)"| AC["3. acceptance-criteria in Backlog"]
     AC_Q --> AC
-    AC --> DEV["4. dev-implement (In progress, max 5 iterations)"]
+    AC --> AC_READY["Backlog + ac/ready"]
+
+    AC_READY -->|"Maintainer sets status: Todo"| TODO_GATE["Todo + stage/dev<br/>(native status stays Todo)"]
+    HOLD -.->|"Premature Todo (no ac/ready)"| REVERT["Reverted to Backlog<br/>(explains missing ac/ready)"]
+    EXT_WAIT["Backlog + status/needs-approval<br/>(no ac/ready)"] -.->|"Maintainer sets status: Todo"| EXT_APP["Approved (+agent/ready, -status/needs-approval)<br/>returned to Backlog for AC prep"]
+
+    TODO_GATE -->|"dev-implement claims<br/>(+agent/in-progress)"| DEV["4. dev-implement (In progress, max 5 iterations)"]
 
     DEV --> CI["5. CI Gate (.github/workflows/ci-gate.yml)"]
     CI -->|"red (< 3 retries)"| REWORK["stage/dev-rework (In progress)"]
@@ -60,12 +62,14 @@ flowchart TD
 
 ## Native GitHub Issue Status Mapping
 
+The redundant `stage/backlog` and `stage/todo` labels are replaced by GitHub's native `Backlog` and `Todo` statuses plus `ac/ready`.
+
 | Native Status (ID) | Pipeline Meaning | Sync Direction |
 | --- | --- | --- |
 | `Draft` (`0`) | Work-in-progress draft — ignored by `issue-triage` and `issue-status-sync` | Untouched |
-| `Backlog` (`2`) | Triaged issues waiting for maintainer selection (`stage/backlog`); bugs undergo `bug-repro` here | Human `Backlog <-> Todo` authoritative |
-| `Todo` (`3`) | Promoted to delivery pipeline (`stage/todo`); clears `status/needs-approval` and adds `agent/ready` for external issues | Human `Backlog <-> Todo` authoritative |
-| `In progress` (`4`) | Active `stage/grill-me`, `stage/ac`, `stage/dev`, or `stage/dev-rework` | Reflective (pipeline -> status) |
+| `Backlog` (`2`) | Triaged issues and all pre-implementation prep (`bug-repro`, `grill-me` / `stage/grill-me`, `acceptance-criteria` / `stage/ac`, and `ac/ready`). Dragging unclaimed `stage/dev` back to `Backlog` clears `stage/dev`. | Authoritative |
+| `Todo` (`3`) | Strict gate: `ac/ready` issues gain `stage/dev` (status stays `Todo` until claimed). Unapproved `status/needs-approval` issues without `ac/ready` are approved (`-status/needs-approval`, `+agent/ready`) and returned to `Backlog` for AC prep (or promoted to `stage/dev` if already `ac/ready`). Any other issue without `ac/ready` is reverted to `Backlog` with an explanatory comment. | Authoritative (enforced gate) |
+| `In progress` (`4`) | Claimed implementation (`stage/dev` + `agent/in-progress`) or `stage/dev-rework` | Reflective (pipeline -> status) |
 | `In review` (`8`) | Active `stage/ci`, `stage/review`, `stage/criticality`, `stage/human-approval`, or `stage/ready-to-merge` | Reflective (pipeline -> status) |
 | `Done` (`5`), `Not planned` (`6`), `Duplicate` (`7`) | Closed issue states managed natively by GitHub | Managed by GitHub |
 
@@ -73,13 +77,13 @@ flowchart TD
 
 | Stage | Skill | Allowed Write / Action | Label Transition |
 | --- | --- | --- | --- |
-| Triage | `issue-triage` | `scripts/triage-issues.py` only | Triaged -> `stage/backlog` (via sync); `Draft` skipped; `external_command` -> `invalid` + closed `not_planned` |
-| Bug Repro | `bug-repro` | Isolated local tests (cleaned), `pipeline.py` (`bug-repro`) | Adds `bug/confirmed`, `status/needs-info`, `bug/unreproducible`, or `status/needs-human` (keeps `stage/backlog` / `stage/todo` & `status/needs-approval`) |
-| Design Q&A | `grill-me` | Read-only repo, `pipeline.py` (`grill-me`), chat `ask_question` | `stage/todo` -> `stage/grill-me` -> `stage/ac` (never bugs) |
-| Spec | `acceptance-criteria` | Read-only repo, `pipeline.py` (`ac`) | `stage/ac` or confirmed `bug` in `stage/todo` -> `stage/dev` |
-| Implement | `dev-implement` | Edit code, local tests/Kover, push feature branch, `gh pr create`, `pipeline.py dev-handoff` | `stage/dev` / `stage/dev-rework` -> `stage/ci` |
+| Triage | `issue-triage` | `scripts/triage-issues.py` only | Triaged issues stay in `Backlog` (`Draft` skipped; `external_command` -> `invalid` + closed `not_planned`) |
+| Bug Repro | `bug-repro` | Isolated local tests (cleaned), `pipeline.py` (`bug-repro`) | Backlog only: adds `bug/confirmed`, `status/needs-info`, `bug/unreproducible`, or `status/needs-human` (always preserves `status/needs-approval`) |
+| Design Q&A | `grill-me` | Read-only repo, `pipeline.py` (`grill-me`), chat `ask_question` | Backlog non-bug actionable issues (approved): `stage/grill-me` -> `stage/ac` (never bugs) |
+| Spec | `acceptance-criteria` | Read-only repo, `pipeline.py` (`ac`) | Backlog `stage/ac` or confirmed/skipped `bug` (approved) -> removes `stage/ac`, adds `ac/ready` |
+| Implement | `dev-implement` | Edit code, local tests/Kover, push feature branch, `gh pr create`, `pipeline.py dev-handoff` | Claims `stage/dev` (+ `agent/in-progress` -> `In progress`) or `stage/dev-rework` -> `stage/ci` |
 | CI Gate | GitHub Actions | `ci-gate.yml` (checks out `main` only) | `stage/ci` -> `stage/review` or `stage/dev-rework` |
-| Status Sync | GitHub Actions | `issue-status-sync.yml` (`issues.status_changed`, built-in `GITHUB_TOKEN`) | Syncs native Issue Statuses <-> `stage/*` labels instantaneously |
+| Status Sync | GitHub Actions | `issue-status-sync.yml` (`issues.status_changed`, built-in `GITHUB_TOKEN`) | Enforces `Todo` gate (`ac/ready` -> `stage/dev`), approves external issues, strips legacy `stage/backlog` / `stage/todo`, and reflects `In progress` / `In review` |
 | Tech Review | `tech-review` | Read-only repo/diff, `pipeline.py` (`tech-review`) | Both approved on same `head_sha` -> `stage/criticality`; else `stage/dev-rework` |
 | AC Review | `ac-review` | Read-only repo/diff, `pipeline.py` (`ac-review`) | Both approved on same `head_sha` -> `stage/criticality`; else `stage/dev-rework` |
 | Risk | `pr-criticality` | Read-only repo/diff, `pipeline.py` (`criticality`) | `risk/*` + `stage/ready-to-merge` or `stage/human-approval` |
@@ -170,9 +174,9 @@ When running all 8 delivery roles alongside local development, keep them isolate
 
 ## Daily Maintainer Commands
 
-- **Promote work**: change the issue's native GitHub status dropdown from **`Backlog`** to **`Todo`** (external issues set to `Todo` automatically clear `status/needs-approval` and add `agent/ready`).
+- **Promote work**: once an issue has `ac/ready` in **`Backlog`**, change its native GitHub status dropdown from **`Backlog`** to **`Todo`** to add `stage/dev` and queue `dev-implement` directly (moving an issue without `ac/ready` reverts it to `Backlog`; moving a `status/needs-approval` issue without `ac/ready` approves it and returns it to `Backlog` for AC prep).
 - **Pause before triage**: leave new issues in **`Draft`** until ready for `issue-triage`.
-- **Skip bug repro**: add label `bug/skip-repro` to move a known bug straight to `acceptance-criteria` once in `Todo`.
+- **Skip bug repro**: add label `bug/skip-repro` to move a known bug straight to `acceptance-criteria` in Backlog.
 - **Interactive Grill Me**: invoke the `grill-me` skill directly in Antigravity chat to answer via `ask_question` instead of waiting on GitHub comments.
 - **Approve a high/critical PR**: comment **`/approve <short_sha>`** matching the PR's exact `head_sha` (or submit a standard GitHub `APPROVED` review for external-author PRs). Any new commit automatically invalidates prior approvals.
 - **Request rework**: comment **`/rework <reason>`** on any PR in `stage/ready-to-merge` or `stage/human-approval`.

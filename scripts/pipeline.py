@@ -51,9 +51,9 @@ RISK_LEVELS = ("low", "medium", "high", "critical")
 STALE_IN_PROGRESS_HOURS = 2
 
 
-def _stage_label(labels: set[str]) -> str | None:
+def _active_stage_label(labels: set[str]) -> str | None:
     for lbl in sorted(labels):
-        if lbl.startswith("stage/"):
+        if lbl.startswith("stage/") and lbl not in pc.LEGACY_STAGE_LABELS:
             return lbl
     return None
 
@@ -215,35 +215,34 @@ def select_bug_repro_candidates(
     comments_by_issue: dict[int, list[dict[str, Any]]],
     config: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Select triaged bugs waiting for reproduction (prioritizing Todo over Backlog)."""
+    """Select triaged bugs waiting for reproduction in Backlog."""
     repro_external = bool(config["limits"]["reproduce_external_bugs"])
     excluded = BLOCKING_META_LABELS | {
         "bug/confirmed",
         "bug/unreproducible",
         "bug/skip-repro",
+        pc.AC_READY_LABEL,
+        "agent/blocked",
         "status/needs-human",
         "status/needs-decision",
     }
     candidates: list[dict[str, Any]] = []
     for issue in open_issues:
-        if "pull_request" in issue:
+        if "pull_request" in issue or not pc.is_issue_in_backlog(issue, config):
             continue
         labels = set(pc.extract_label_names(issue))
         if "bug" not in labels or (labels & excluded):
             continue
         if "status/needs-approval" in labels and not repro_external:
             continue
-        stage = _stage_label(labels)
-        if stage not in (None, "stage/backlog", "stage/todo"):
+        if _active_stage_label(labels) is not None:
             continue
         num = int(issue["number"])
         comments = comments_by_issue.get(num, [])
         if not _has_triage_marker(comments):
             continue
         if "status/needs-info" not in labels:
-            rec = _base_issue_record(issue, comments, "bug_repro_initial", 0)
-            rec["in_todo"] = stage == "stage/todo"
-            candidates.append(rec)
+            candidates.append(_base_issue_record(issue, comments, "bug_repro_initial", 0))
             continue
 
         repro_markers = pc.parse_stage_markers(comments, stage="bug_repro")
@@ -261,11 +260,11 @@ def select_bug_repro_candidates(
             for c in comments
         )
         if new_human or current_sha != last_marker.get("body_sha256"):
-            rec = _base_issue_record(issue, comments, "bug_repro_needs_info_updated", prev_round)
-            rec["in_todo"] = stage == "stage/todo"
-            candidates.append(rec)
+            candidates.append(
+                _base_issue_record(issue, comments, "bug_repro_needs_info_updated", prev_round)
+            )
 
-    candidates.sort(key=lambda r: (0 if r["in_todo"] else 1, r["priority_rank"], r["number"]))
+    candidates.sort(key=lambda r: (r["priority_rank"], r["number"]))
     return candidates
 
 
@@ -274,25 +273,32 @@ def select_grill_me_candidates(
     comments_by_issue: dict[int, list[dict[str, Any]]],
     config: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Select non-bug Todo issues ready for initial or follow-up Grill Me."""
+    """Select triaged non-bug actionable Backlog issues ready for initial or follow-up Grill Me."""
     owner = config["owner"]
     excluded = BLOCKING_META_LABELS | {
         "bug",
+        pc.AC_READY_LABEL,
+        "agent/blocked",
         "status/needs-human",
         "status/needs-info",
+        "status/needs-decision",
         "status/needs-approval",
     }
     candidates: list[dict[str, Any]] = []
     for issue in open_issues:
-        if "pull_request" in issue:
+        if "pull_request" in issue or not pc.is_issue_in_backlog(issue, config):
             continue
         labels = set(pc.extract_label_names(issue))
-        if labels & excluded:
+        if not (labels & pc.NON_BUG_ACTIONABLE_TYPE_LABELS) or (labels & excluded):
             continue
-        stage = _stage_label(labels)
+        stage = _active_stage_label(labels)
+        if stage not in (None, "stage/grill-me"):
+            continue
         num = int(issue["number"])
         comments = comments_by_issue.get(num, [])
-        if stage == "stage/todo":
+        if not _has_triage_marker(comments):
+            continue
+        if stage is None:
             candidates.append(_base_issue_record(issue, comments, "grill_me_initial", 0))
         elif stage == "stage/grill-me":
             markers = pc.parse_stage_markers(comments, stage="grill_me")
@@ -323,9 +329,13 @@ def select_grill_me_candidates(
 def select_ac_candidates(
     open_issues: list[dict[str, Any]],
     comments_by_issue: dict[int, list[dict[str, Any]]],
+    config: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Select issues in stage/ac or confirmed/skipped bugs in stage/todo (skipping Grill Me)."""
+    """Select Backlog issues in stage/ac or confirmed/skipped bugs ready for Acceptance Criteria."""
+    cfg = config or pc.load_pipeline_config()
     excluded = BLOCKING_META_LABELS | {
+        pc.AC_READY_LABEL,
+        "agent/blocked",
         "status/needs-human",
         "status/needs-info",
         "status/needs-decision",
@@ -333,21 +343,23 @@ def select_ac_candidates(
     }
     candidates: list[dict[str, Any]] = []
     for issue in open_issues:
-        if "pull_request" in issue:
+        if "pull_request" in issue or not pc.is_issue_in_backlog(issue, cfg):
             continue
         labels = set(pc.extract_label_names(issue))
-        if labels & excluded:
+        if not (labels & pc.ACTIONABLE_TYPE_LABELS) or (labels & excluded):
             continue
-        stage = _stage_label(labels)
+        stage = _active_stage_label(labels)
         is_bug_fast_track = (
             "bug" in labels
-            and stage == "stage/todo"
+            and stage is None
             and bool(labels & {"bug/confirmed", "bug/skip-repro"})
         )
         if stage != "stage/ac" and not is_bug_fast_track:
             continue
         num = int(issue["number"])
         comments = comments_by_issue.get(num, [])
+        if not _has_triage_marker(comments):
+            continue
         reason = "ac_bug_direct" if is_bug_fast_track else "ac_after_grill_me"
         rec = _base_issue_record(issue, comments, reason, 0)
         rec["grill_me_summary"] = _extract_latest_stage_body(comments, "grill_me", "done")
@@ -365,15 +377,28 @@ def select_dev_candidates(
     pr_bundles: dict[int, dict[str, Any]],
     config: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Select stage/dev issues and stage/dev-rework PRs sorted by priority."""
-    blocked_labels = {"agent/in-progress", "agent/blocked", "status/needs-human"}
+    """Select stage/dev (or Todo + ac/ready) issues and stage/dev-rework PRs sorted by priority."""
+    pr_blocked_labels = {"agent/in-progress", "agent/blocked", "status/needs-human"}
+    issue_blocked_labels = BLOCKING_META_LABELS | pr_blocked_labels | {
+        "status/needs-approval",
+        "status/needs-info",
+        "status/needs-decision",
+    }
     candidates: list[dict[str, Any]] = []
 
     for issue in open_issues:
-        if "pull_request" in issue:
+        if "pull_request" in issue or pc.is_issue_in_draft(issue, config):
             continue
         labels = set(pc.extract_label_names(issue))
-        if "stage/dev" not in labels or (labels & blocked_labels):
+        if labels & issue_blocked_labels:
+            continue
+        stage = _active_stage_label(labels)
+        is_ready_in_todo = (
+            pc.is_issue_in_todo(issue, config)
+            and pc.AC_READY_LABEL in labels
+            and stage is None
+        )
+        if stage != "stage/dev" and not is_ready_in_todo:
             continue
         num = int(issue["number"])
         comments = comments_by_issue.get(num, [])
@@ -386,7 +411,7 @@ def select_dev_candidates(
         if pr.get("draft"):
             continue
         labels = set(pc.extract_label_names(pr))
-        if "stage/dev-rework" not in labels or (labels & blocked_labels):
+        if "stage/dev-rework" not in labels or (labels & pr_blocked_labels):
             continue
         pr_num = int(pr["number"])
         bundle = pr_bundles.get(pr_num)
@@ -394,7 +419,7 @@ def select_dev_candidates(
             continue
         linked = bundle["linked_issue"]
         linked_labels = set(pc.extract_label_names(linked)) if linked else set()
-        if linked_labels & blocked_labels:
+        if linked_labels & pr_blocked_labels:
             continue
         linked_comments = bundle["linked_comments"]
         pr_comments = bundle["comments"]
@@ -846,8 +871,8 @@ def _render_bug_repro_comment(dec: dict[str, Any]) -> str:
             "### Bug Reproduction — Confirmed\n\n"
             f"{dec['summary'].strip()}\n\n"
             f"**Evidence:**\n{dec['reproduction_evidence'].strip()}\n\n"
-            "This bug stays in Backlog until its GitHub Issue status is set to `Todo`, "
-            "where it will skip `Grill Me` and go straight to `Acceptance Criteria`.\n\n"
+            "This bug stays in Backlog and skips `Grill Me`. Once approved (if external), "
+            "`Acceptance Criteria` will prepare `ac/ready` in Backlog before moving to `Todo`.\n\n"
             f"{marker}"
         )
     if outcome == "needs_info":
@@ -898,7 +923,7 @@ def _render_grill_me_comment(dec: dict[str, Any]) -> str:
         return (
             f"### Grill Me — Design Decisions Summary ({mode})\n\n"
             f"{bullets}\n\n"
-            "Moving to `stage/ac` for Acceptance Criteria specification.\n\n"
+            "Moving to `stage/ac` in Backlog for Acceptance Criteria specification.\n\n"
             f"{marker}"
         )
     return (
@@ -941,7 +966,8 @@ def _render_ac_comment(dec: dict[str, Any]) -> str:
         f"### User-Facing Release Impact\n\n{user_facing}\n\n"
         "### Verification Commands\n\n"
         f"```bash\n{cmds}\n```\n\n"
-        "Moving to `stage/dev`.\n\n"
+        "Acceptance Criteria complete (`ac/ready`). Ready in Backlog — set the native "
+        "GitHub Issue status to `Todo` to start `dev-implement`.\n\n"
         f"{marker}"
     )
 
@@ -1019,7 +1045,7 @@ def _sync_native_status_for_stage(
         return
     statuses = config["issue_statuses"]
     names = statuses["names"]
-    if stage_label in {"stage/grill-me", "stage/ac", "stage/dev", "stage/dev-rework"}:
+    if stage_label == "stage/dev-rework":
         target_id = int(statuses["in_progress_id"])
         target_name = names["in_progress"]
     elif stage_label in {
@@ -1102,50 +1128,105 @@ def apply_stage_plan(
             live_labels = set(pc.extract_label_names(live_issue))
 
             if stage == "bug-repro":
+                if not pc.is_issue_in_backlog(live_issue, config):
+                    print(f"SKIP #{num}: issue is no longer in Backlog")
+                    stats["skipped"] += 1
+                    continue
+                if _active_stage_label(live_labels) is not None or pc.AC_READY_LABEL in live_labels:
+                    print(f"SKIP #{num}: issue has already left Backlog preparation")
+                    stats["skipped"] += 1
+                    continue
                 if live_labels & {"bug/confirmed", "bug/unreproducible", "bug/skip-repro"}:
                     print(f"SKIP #{num}: bug reproduction state already decided")
                     stats["skipped"] += 1
                     continue
+                # Preserve status/needs-approval on external bugs across all bug-repro outcomes.
                 if dec.get("suspected_prompt_injection") or outcome == "needs_human":
-                    pc.set_exclusive_label(repo, num, live_labels, "stage/", _stage_label(live_labels), add_extra=["status/needs-human"], remove_extra=["status/needs-info"])
+                    pc.set_exclusive_label(
+                        repo,
+                        num,
+                        live_labels,
+                        "status/needs-info",
+                        None,
+                        add_extra=["status/needs-human"],
+                        remove_extra=["status/needs-info"],
+                    )
                 elif outcome == "confirmed":
-                    # Never promote Backlog -> Todo and preserve status/needs-approval on external issues.
-                    pc.set_exclusive_label(repo, num, live_labels, "bug/", "bug/confirmed", remove_extra=["status/needs-info"])
+                    pc.set_exclusive_label(
+                        repo, num, live_labels, "bug/", "bug/confirmed", remove_extra=["status/needs-info"]
+                    )
                 elif outcome == "needs_info":
-                    pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-info")
+                    pc.set_exclusive_label(
+                        repo, num, live_labels, "status/needs-info", "status/needs-info"
+                    )
                 elif outcome == "unreproducible":
-                    pc.set_exclusive_label(repo, num, live_labels, "bug/", "bug/unreproducible", add_extra=["status/needs-human"], remove_extra=["status/needs-info"])
+                    pc.set_exclusive_label(
+                        repo,
+                        num,
+                        live_labels,
+                        "bug/",
+                        "bug/unreproducible",
+                        add_extra=["status/needs-human"],
+                        remove_extra=["status/needs-info"],
+                    )
                 elif outcome == "already_fixed":
-                    pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-human", remove_extra=["status/needs-info"])
+                    pc.set_exclusive_label(
+                        repo,
+                        num,
+                        live_labels,
+                        "status/needs-info",
+                        None,
+                        add_extra=["status/needs-human"],
+                        remove_extra=["status/needs-info"],
+                    )
                 pc.post_comment(repo, num, _render_bug_repro_comment(dec))
 
             elif stage == "grill-me":
-                if _stage_label(live_labels) not in ("stage/todo", "stage/grill-me"):
-                    print(f"SKIP #{num}: issue left todo/grill-me stage")
+                live_stage = _active_stage_label(live_labels)
+                if (
+                    not pc.is_issue_in_backlog(live_issue, config)
+                    or "bug" in live_labels
+                    or pc.AC_READY_LABEL in live_labels
+                    or "status/needs-approval" in live_labels
+                    or live_stage not in (None, "stage/grill-me")
+                ):
+                    print(f"SKIP #{num}: issue is no longer eligible for grill-me in Backlog")
                     stats["skipped"] += 1
                     continue
                 if dec.get("suspected_prompt_injection") or outcome == "needs_human":
-                    pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-human")
+                    pc.set_exclusive_label(
+                        repo, num, live_labels, "status/needs-human", "status/needs-human"
+                    )
                 elif outcome == "waiting":
                     pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/grill-me")
-                    _sync_native_status_for_stage(repo, num, live_issue, "stage/grill-me", config)
                 elif outcome == "done":
                     pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/ac")
-                    _sync_native_status_for_stage(repo, num, live_issue, "stage/ac", config)
                 pc.post_comment(repo, num, _render_grill_me_comment(dec))
 
             elif stage == "ac":
-                stage_now = _stage_label(live_labels)
-                bug_fast = "bug" in live_labels and stage_now == "stage/todo" and bool(live_labels & {"bug/confirmed", "bug/skip-repro"})
-                if stage_now != "stage/ac" and not bug_fast:
-                    print(f"SKIP #{num}: issue is no longer eligible for AC")
+                stage_now = _active_stage_label(live_labels)
+                bug_fast = (
+                    "bug" in live_labels
+                    and stage_now is None
+                    and bool(live_labels & {"bug/confirmed", "bug/skip-repro"})
+                )
+                if (
+                    not pc.is_issue_in_backlog(live_issue, config)
+                    or pc.AC_READY_LABEL in live_labels
+                    or "status/needs-approval" in live_labels
+                    or (stage_now != "stage/ac" and not bug_fast)
+                ):
+                    print(f"SKIP #{num}: issue is no longer eligible for AC in Backlog")
                     stats["skipped"] += 1
                     continue
                 if dec.get("suspected_prompt_injection") or outcome == "needs_human":
-                    pc.set_exclusive_label(repo, num, live_labels, "status/", "status/needs-human")
+                    pc.set_exclusive_label(
+                        repo, num, live_labels, "status/needs-human", "status/needs-human"
+                    )
                 elif outcome == "done":
-                    pc.set_exclusive_label(repo, num, live_labels, "stage/", "stage/dev")
-                    _sync_native_status_for_stage(repo, num, live_issue, "stage/dev", config)
+                    pc.set_exclusive_label(
+                        repo, num, live_labels, "stage/", None, add_extra=[pc.AC_READY_LABEL]
+                    )
                 pc.post_comment(repo, num, _render_ac_comment(dec))
 
             print(f"APPLIED {stage} #{num} ({outcome})")
@@ -1538,7 +1619,7 @@ def find_stale_in_progress_items(
                 {
                     "number": int(item["number"]),
                     "kind": "pull_request" if "pull_request" in item else "issue",
-                    "stage": _stage_label(labels) or "-",
+                    "stage": _active_stage_label(labels) or "-",
                     "age_hours": round(age_seconds / 3600.0, 1),
                 }
             )
@@ -1548,16 +1629,23 @@ def find_stale_in_progress_items(
 
 def _cmd_status(args: argparse.Namespace) -> int:
     open_items = pc.run_gh_api(f"repos/{args.repo}/issues?state=open&per_page=100", paginate=True) or []
-    counts: dict[str, list[str]] = {lbl: [] for lbl in pc.STAGE_LABELS}
+    ordered_rows: list[str] = []
+    for lbl in pc.STAGE_LABELS:
+        ordered_rows.append(lbl)
+        if lbl == "stage/ac":
+            ordered_rows.append(pc.AC_READY_LABEL)
+    counts: dict[str, list[str]] = {lbl: [] for lbl in ordered_rows}
     for item in open_items:
         labels = set(pc.extract_label_names(item))
-        stage = _stage_label(labels)
+        stage = _active_stage_label(labels)
         if stage in counts:
             prefix = "PR#" if "pull_request" in item else "#"
             counts[stage].append(f"{prefix}{item['number']}")
+        elif stage is None and "pull_request" not in item and pc.AC_READY_LABEL in labels:
+            counts[pc.AC_READY_LABEL].append(f"#{item['number']}")
     print("| Stage | Count | Items |")
     print("| --- | --- | --- |")
-    for lbl in pc.STAGE_LABELS:
+    for lbl in ordered_rows:
         items = ", ".join(counts[lbl]) if counts[lbl] else "-"
         print(f"| `{lbl}` | {len(counts[lbl])} | {items} |")
     stale = find_stale_in_progress_items(open_items)
@@ -1602,10 +1690,36 @@ def _collect_stage_candidates(
                 continue
             labels = set(pc.extract_label_names(issue))
             if int(issue.get("comments", 0)) > 0:
+                active_stage = _active_stage_label(labels)
                 should_fetch = (
-                    (stage == "bug-repro" and "bug" in labels)
-                    or (stage == "grill-me" and bool(labels & {"stage/todo", "stage/grill-me"}))
-                    or (stage == "ac" and bool(labels & {"stage/ac", "stage/todo"}))
+                    (
+                        stage == "bug-repro"
+                        and pc.is_issue_in_backlog(issue, config)
+                        and "bug" in labels
+                        and active_stage is None
+                    )
+                    or (
+                        stage == "grill-me"
+                        and pc.is_issue_in_backlog(issue, config)
+                        and bool(labels & pc.NON_BUG_ACTIONABLE_TYPE_LABELS)
+                        and pc.AC_READY_LABEL not in labels
+                        and "status/needs-approval" not in labels
+                        and active_stage in (None, "stage/grill-me")
+                    )
+                    or (
+                        stage == "ac"
+                        and pc.is_issue_in_backlog(issue, config)
+                        and pc.AC_READY_LABEL not in labels
+                        and "status/needs-approval" not in labels
+                        and (
+                            active_stage == "stage/ac"
+                            or (
+                                "bug" in labels
+                                and active_stage is None
+                                and bool(labels & {"bug/confirmed", "bug/skip-repro"})
+                            )
+                        )
+                    )
                 )
                 if should_fetch:
                     num = int(issue["number"])
@@ -1614,13 +1728,21 @@ def _collect_stage_candidates(
             return select_bug_repro_candidates(open_issues, comments_by_issue, config)
         if stage == "grill-me":
             return select_grill_me_candidates(open_issues, comments_by_issue, config)
-        return select_ac_candidates(open_issues, comments_by_issue)
+        return select_ac_candidates(open_issues, comments_by_issue, config)
     if stage == "dev":
         open_issues = pc.run_gh_api(f"repos/{repo}/issues?state=open&per_page=100", paginate=True) or []
         open_prs = pc.run_gh_api(f"repos/{repo}/pulls?state=open&per_page=100", paginate=True) or []
         comments_by_issue = {}
         for issue in open_issues:
-            if "pull_request" not in issue and "stage/dev" in set(pc.extract_label_names(issue)):
+            if "pull_request" in issue:
+                continue
+            labels = set(pc.extract_label_names(issue))
+            active_stage = _active_stage_label(labels)
+            if active_stage == "stage/dev" or (
+                pc.is_issue_in_todo(issue, config)
+                and pc.AC_READY_LABEL in labels
+                and active_stage is None
+            ):
                 num = int(issue["number"])
                 comments_by_issue[num] = _fetch_issue_comments(repo, num)
         pr_bundles = {

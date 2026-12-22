@@ -22,7 +22,6 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import pipeline_common as pc  # noqa: E402
 
-IN_PROGRESS_STAGES = frozenset({"stage/grill-me", "stage/ac", "stage/dev", "stage/dev-rework"})
 IN_REVIEW_STAGES = frozenset(
     {
         "stage/ci",
@@ -33,12 +32,57 @@ IN_REVIEW_STAGES = frozenset(
     }
 )
 
+TODO_BLOCKING_LABELS = frozenset(
+    {
+        "status/needs-info",
+        "status/needs-decision",
+        "status/needs-human",
+        "agent/blocked",
+    }
+)
 
-def _current_stage(labels: set[str]) -> str | None:
+
+def _active_stage(labels: set[str]) -> str | None:
     for lbl in sorted(labels):
-        if lbl.startswith("stage/"):
+        if lbl.startswith("stage/") and lbl not in pc.LEGACY_STAGE_LABELS:
             return lbl
     return None
+
+
+def _explain_todo_rejection(
+    labels: set[str],
+    has_triage: bool,
+    active_stage: str | None,
+) -> str:
+    if not has_triage:
+        return "Issue has not been triaged yet (`issue-triage` must complete in Backlog first)."
+    blocking = sorted(labels & TODO_BLOCKING_LABELS)
+    if blocking:
+        formatted = ", ".join(f"`{lbl}`" for lbl in blocking)
+        return f"Issue currently carries blocking/hold label(s): {formatted}."
+    if active_stage == "stage/grill-me":
+        return "Design clarification (`grill-me`) is still in progress in Backlog."
+    if active_stage == "stage/ac":
+        return (
+            "Acceptance Criteria (`acceptance-criteria`) are queued in Backlog "
+            "and have not added `ac/ready` yet."
+        )
+    if "bug" in labels and not (labels & {"bug/confirmed", "bug/skip-repro"}):
+        return (
+            "Bug reproduction (`bug-repro`) and Acceptance Criteria (`ac/ready`) must "
+            "complete in Backlog first (or add `bug/skip-repro` to skip reproduction)."
+        )
+    if "bug" in labels and (labels & {"bug/confirmed", "bug/skip-repro"}):
+        return "Bug is confirmed/skipped and awaiting Acceptance Criteria (`ac/ready`) in Backlog."
+    if not (labels & pc.ACTIONABLE_TYPE_LABELS):
+        return (
+            "Issue does not have an actionable type label "
+            "(`bug`, `enhancement`, `documentation`, `accessibility`, `chore`)."
+        )
+    return (
+        "Pre-implementation preparation (`grill-me` -> `acceptance-criteria` -> `ac/ready`) "
+        "must complete in Backlog first."
+    )
 
 
 def _has_triage_marker(comments: list[dict[str, Any]]) -> bool:
@@ -54,8 +98,6 @@ def reconcile_issue_status(
     statuses = config["issue_statuses"]
     names = statuses["names"]
     draft_id = int(statuses["draft_id"])
-    backlog_id = int(statuses["backlog_id"])
-    todo_id = int(statuses["todo_id"])
     in_progress_id = int(statuses["in_progress_id"])
     in_review_id = int(statuses["in_review_id"])
 
@@ -64,7 +106,9 @@ def reconcile_issue_status(
         "issue_number": num,
         "set_native_status": None,
         "set_stage_label": None,
+        "remove_labels": [],
         "approve_external": False,
+        "reject_todo_reason": None,
         "reason": "no_op",
     }
 
@@ -72,49 +116,81 @@ def reconcile_issue_status(
         return action
 
     status_id = pc.get_issue_status_id(issue)
-    status_cat = pc.get_issue_status_category(issue)
     if status_id == draft_id:
         return action
 
     labels = set(pc.extract_label_names(issue))
-    stage = _current_stage(labels)
     if labels & pc.NON_PIPELINE_TERMINAL_LABELS:
         return action
 
-    if not _has_triage_marker(comments):
-        return action
+    legacy_labels = sorted(labels & pc.LEGACY_STAGE_LABELS)
+    active_stage = _active_stage(labels)
+    has_triage = _has_triage_marker(comments)
+    has_ac_ready = pc.AC_READY_LABEL in labels
+    needs_approval = "status/needs-approval" in labels
+    claimed = "agent/in-progress" in labels
 
-    # Reflective updates from active pipeline stages -> native GitHub Issue Status.
-    if stage in IN_PROGRESS_STAGES:
-        if status_id != in_progress_id:
-            action["set_native_status"] = names["in_progress"]
-            action["reason"] = f"reflect_{stage}"
-        return action
-
-    if stage in IN_REVIEW_STAGES:
+    # Reflective updates from active review stages -> native GitHub Issue Status.
+    if active_stage in IN_REVIEW_STAGES:
+        action["remove_labels"] = legacy_labels
         if status_id != in_review_id:
             action["set_native_status"] = names["in_review"]
-            action["reason"] = f"reflect_{stage}"
+            action["reason"] = f"reflect_{active_stage}"
+        elif legacy_labels:
+            action["reason"] = "cleanup_legacy_stage_labels"
         return action
 
-    # Authoritative human native Issue Status (Todo <-> Backlog) -> stage/* labels.
-    if status_id == todo_id or status_cat == "planned":
-        if stage in (None, "stage/backlog"):
-            action["set_stage_label"] = "stage/todo"
-            action["reason"] = "status_promoted_to_todo"
-            if "status/needs-approval" in labels:
-                action["approve_external"] = True
+    # Reflective updates when implementation is claimed or in rework -> In progress.
+    if active_stage == "stage/dev-rework" or (active_stage == "stage/dev" and claimed):
+        action["remove_labels"] = legacy_labels
+        if status_id != in_progress_id:
+            action["set_native_status"] = names["in_progress"]
+            action["reason"] = f"reflect_{active_stage}"
+        elif legacy_labels:
+            action["reason"] = "cleanup_legacy_stage_labels"
         return action
 
-    if status_id == backlog_id or status_id is None:
-        if stage == "stage/todo":
-            action["set_stage_label"] = "stage/backlog"
+    # Unclaimed stage/dev dragged back to Backlog clears stage/dev cleanly.
+    if active_stage == "stage/dev":
+        if pc.is_issue_in_backlog(issue, config):
+            action["remove_labels"] = sorted({"stage/dev"} | set(legacy_labels))
             action["reason"] = "status_reverted_to_backlog"
-        elif stage is None:
-            action["set_stage_label"] = "stage/backlog"
-            action["reason"] = "triaged_issue_backlog"
+        elif legacy_labels:
+            action["remove_labels"] = legacy_labels
+            action["reason"] = "cleanup_legacy_stage_labels"
         return action
 
+    # Authoritative strict Todo gate.
+    if pc.is_issue_in_todo(issue, config):
+        if needs_approval and has_triage:
+            if has_ac_ready and not (labels & TODO_BLOCKING_LABELS):
+                action["approve_external"] = True
+                action["set_stage_label"] = "stage/dev"
+                action["remove_labels"] = legacy_labels
+                action["reason"] = "approved_and_promoted_to_dev"
+            else:
+                action["approve_external"] = True
+                action["set_native_status"] = names["backlog"]
+                action["remove_labels"] = legacy_labels
+                action["reason"] = "approved_external_returned_to_backlog"
+            return action
+
+        if has_ac_ready and not needs_approval and not (labels & TODO_BLOCKING_LABELS):
+            action["set_stage_label"] = "stage/dev"
+            action["remove_labels"] = legacy_labels
+            action["reason"] = "ac_ready_promoted_to_dev"
+            return action
+
+        action["set_native_status"] = names["backlog"]
+        action["remove_labels"] = legacy_labels
+        action["reject_todo_reason"] = _explain_todo_rejection(labels, has_triage, active_stage)
+        action["reason"] = "todo_gate_missing_ac_ready"
+        return action
+
+    # Backlog / other statuses: leave stage/grill-me, stage/ac, or None untouched.
+    if legacy_labels:
+        action["remove_labels"] = legacy_labels
+        action["reason"] = "cleanup_legacy_stage_labels"
     return action
 
 
@@ -142,7 +218,13 @@ def sync_issue_statuses(
         )
         issues = [item for item in raw if isinstance(item, dict) and "pull_request" not in item]
 
-    stats = {"status_updated": 0, "labels_updated": 0, "approved": 0, "skipped": 0}
+    stats = {
+        "status_updated": 0,
+        "labels_updated": 0,
+        "approved": 0,
+        "reverted": 0,
+        "skipped": 0,
+    }
     draft_id = int(config["issue_statuses"]["draft_id"])
 
     for issue in issues:
@@ -168,8 +250,11 @@ def sync_issue_statuses(
         if act["reason"] == "no_op":
             continue
 
+        # 1. Update native status FIRST so follow-up label webhooks see the settled status.
         if act["set_native_status"]:
             stats["status_updated"] += 1
+            if act["reject_todo_reason"]:
+                stats["reverted"] += 1
             if dry_run:
                 print(
                     f"[dry-run] STATUS issue #{num} -> '{act['set_native_status']}' ({act['reason']})"
@@ -178,9 +263,10 @@ def sync_issue_statuses(
                 pc.set_native_issue_status(target_repo, num, act["set_native_status"])
                 print(f"STATUS issue #{num} -> '{act['set_native_status']}' ({act['reason']})")
 
+        # 2. Apply label updates after native status settles.
+        live_labels = set(pc.extract_label_names(issue))
         if act["set_stage_label"]:
             stats["labels_updated"] += 1
-            live_labels = set(pc.extract_label_names(issue))
             add_extra = ["agent/ready"] if act["approve_external"] else None
             remove_extra = ["status/needs-approval"] if act["approve_external"] else None
             if dry_run:
@@ -199,16 +285,70 @@ def sync_issue_statuses(
                     remove_extra=remove_extra,
                 )
                 print(f"LABEL issue #{num} -> {act['set_stage_label']} ({act['reason']})")
-                if act["approve_external"]:
-                    stats["approved"] += 1
-                    pc.post_comment(
-                        target_repo,
-                        num,
-                        "### Maintainer Approval via Issue Status\n\n"
-                        "Issue status was set to `Todo`: removed `status/needs-approval`, "
-                        "added `agent/ready`, and moved to `stage/todo`.\n\n"
-                        + pc.format_stage_marker("issue_status_sync", "approved_todo"),
+        elif act["approve_external"] or act["remove_labels"]:
+            stats["labels_updated"] += 1
+            to_add = (
+                ["agent/ready"]
+                if (act["approve_external"] and "agent/ready" not in live_labels)
+                else []
+            )
+            to_remove = sorted(
+                (
+                    ({"status/needs-approval"} if act["approve_external"] else set())
+                    | set(act["remove_labels"])
+                )
+                & live_labels
+            )
+            if dry_run:
+                extra_txt = " (approve external)" if act["approve_external"] else ""
+                print(
+                    f"[dry-run] LABEL issue #{num} +{to_add} -{to_remove}{extra_txt} ({act['reason']})"
+                )
+            else:
+                if to_add:
+                    pc.run_gh_api(
+                        f"repos/{target_repo}/issues/{num}/labels",
+                        method="POST",
+                        payload={"labels": to_add},
                     )
+                for lbl in to_remove:
+                    pc.run_gh_api(
+                        f"repos/{target_repo}/issues/{num}/labels/{pc.encode_label(lbl)}",
+                        method="DELETE",
+                    )
+                print(f"LABEL issue #{num} +{to_add} -{to_remove} ({act['reason']})")
+
+        # 3. Post explanatory comment for approvals or Todo-gate reverts.
+        if act["approve_external"]:
+            stats["approved"] += 1
+            if not dry_run:
+                if act["set_stage_label"] == "stage/dev":
+                    body = (
+                        "### Maintainer Approval via Issue Status\n\n"
+                        "Issue status was set to `Todo` with `ac/ready`: removed "
+                        "`status/needs-approval`, added `agent/ready`, and moved to `stage/dev`.\n\n"
+                        + pc.format_stage_marker("issue_status_sync", "approved_dev")
+                    )
+                else:
+                    body = (
+                        "### Maintainer Approval via Issue Status\n\n"
+                        "Approved external issue via `Todo`: removed `status/needs-approval` and "
+                        "added `agent/ready`. Returned native status to `Backlog` so Acceptance "
+                        "Criteria (`ac/ready`) can be prepared before moving to `Todo` for "
+                        "`dev-implement`.\n\n"
+                        + pc.format_stage_marker("issue_status_sync", "approved_backlog")
+                    )
+                pc.post_comment(target_repo, num, body)
+        elif act["reject_todo_reason"] and not dry_run:
+            pc.post_comment(
+                target_repo,
+                num,
+                "### Todo Gate — Returned to Backlog\n\n"
+                "Issues must carry `ac/ready` before entering `Todo` so `dev-implement` can "
+                "start immediately.\n\n"
+                f"**Reason:** {act['reject_todo_reason']}\n\n"
+                + pc.format_stage_marker("issue_status_sync", "todo_reverted"),
+            )
 
     print(f"issue-status-sync complete: {stats}")
     return stats
