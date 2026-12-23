@@ -506,4 +506,63 @@ class SharedInboundUseCaseDomainTest {
         assertEquals(512_000_000L, spooledVid?.byteSize)
         assertEquals("/tmp/vid.bin", spooledVid?.spooledFilePath)
     }
+
+    @Test
+    fun directReplyReactionAndPiggybackedReadReceiptsRecordImplicitReads() {
+        val storage = RecordingInboundStorage()
+        val nowMs = 1_750_000_000_000L
+        val useCase = ProcessInboundLxmfUseCase(storage, object : WallClock { override fun currentTimeMillis() = nowMs })
+        val alice = hexStr(0x11)
+        val groupId = hexStr(0xAA)
+        val targetReply = hexStr(0x31, 32)
+        val targetReact = hexStr(0x32, 32)
+        val targetPiggy = hexStr(0x33, 32)
+
+        storage.trustMap[alice] = TrustVerdict.TRUSTED to "Alice"
+        storage.groupMap[groupId to alice] = GroupMembershipVerdict.JOINED to true
+        storage.groupNames[groupId] = "Team"
+
+        // 1. Direct reply records target as implicitly read
+        val replyEv = useCase.execute(inboundMsg(0x11, "re", 0x41, LxmfInteractionCodec.encodeReplyFields(targetReply, "q")))
+        assertEquals("re", replyEv?.preview)
+        assertEquals(listOf(targetReply), storage.receipts.last())
+
+        // 2. Direct reaction records target as implicitly read
+        useCase.execute(inboundMsg(0x11, "", 0x42, LxmfInteractionCodec.encodeReactionFields(targetReact, "👍")))
+        assertEquals(listOf(targetReact), storage.receipts.last())
+
+        // 3. Group reply and reaction must NOT record implicit direct read receipts
+        val receiptsBeforeGroup = storage.receipts.size
+        useCase.execute(
+            inboundMsg(
+                0x11,
+                "grp re",
+                0x43,
+                LxmfGroupCodec.encodeFields(LxmfGroupCodec.GroupEnvelope(groupId, LxmfGroupCodec.GroupAction.MESSAGE)) +
+                    LxmfInteractionCodec.encodeReplyFields(targetReply, "q"),
+            ),
+        )
+        useCase.execute(
+            inboundMsg(
+                0x11,
+                "",
+                0x44,
+                LxmfGroupCodec.encodeFields(LxmfGroupCodec.GroupEnvelope(groupId, LxmfGroupCodec.GroupAction.MESSAGE)) +
+                    LxmfInteractionCodec.encodeReactionFields(targetReact, "❤️"),
+            ),
+        )
+        assertEquals(receiptsBeforeGroup, storage.receipts.size)
+
+        // 4. Piggybacked read receipt on a direct text message records receipt AND delivers text notification
+        val piggyEv = useCase.execute(
+            inboundMsg(
+                0x11,
+                "hello",
+                0x45,
+                LxmfReadReceiptCodec.encodeReadReceiptFields(listOf(targetPiggy), nowMs),
+            ),
+        )
+        assertEquals("hello", piggyEv?.preview)
+        assertEquals(listOf(targetPiggy), storage.receipts.last())
+    }
 }

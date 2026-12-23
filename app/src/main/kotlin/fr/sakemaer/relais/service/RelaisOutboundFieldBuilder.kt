@@ -15,7 +15,10 @@ import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
 import fr.sakemaer.relais.data.db.ConversationType
 import fr.sakemaer.relais.data.db.MessageKind
 import fr.sakemaer.relais.data.db.MessageRow
+import fr.sakemaer.relais.data.db.MessagesAndQueueDao
 import fr.sakemaer.relais.data.db.RelaisDatabase
+import fr.sakemaer.relais.features.messaging.domain.model.SelfNoteConversation
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import org.json.JSONObject
 
 internal object RelaisOutboundFieldBuilder {
@@ -24,6 +27,7 @@ internal object RelaisOutboundFieldBuilder {
         db: RelaisDatabase,
         contactsDao: ContactsAndGroupsDao,
         msg: MessageRow,
+        messagesDao: MessagesAndQueueDao? = null,
     ): Map<Int, Any?> {
         val out = LinkedHashMap<Int, Any?>()
         out.putAll(LxmfReadReceiptCodec.encodeCapabilityFields(LxmfConstants.CAP_DEFAULT_MASK))
@@ -113,7 +117,32 @@ internal object RelaisOutboundFieldBuilder {
             }
             else -> Unit
         }
+        appendPiggybackedReadReceipts(out, contactsDao, messagesDao, msg)
         return out
+    }
+
+    private fun appendPiggybackedReadReceipts(
+        out: MutableMap<Int, Any?>,
+        contactsDao: ContactsAndGroupsDao,
+        messagesDao: MessagesAndQueueDao?,
+        msg: MessageRow,
+    ) {
+        if (messagesDao == null || msg.conversationType != ConversationType.DIRECT || SelfNoteConversation.isSelfNote(msg.conversationId)) return
+        if (contactsDao.getContact(msg.conversationId)?.supportsReadReceipts != true) return
+        val snap = messagesDao.listRecentReadReceiptCandidates(msg.conversationId)
+        if (snap.hashes.isEmpty()) return
+        val replyExtra = if (msg.replyToHash.length == 64) 36 + msg.replyQuote.trim().take(240).toByteArray(Charsets.UTF_8).size else 0
+        val kindExtra = when (msg.messageKind) {
+            MessageKind.LOCATION -> 90
+            MessageKind.CONTACT_CARD -> 180
+            else -> 0
+        }
+        val baseOppBytes = 108 + msg.body.toByteArray(Charsets.UTF_8).size + replyExtra + kindExtra
+        val hasAtt = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+        val piggy = ReadReceiptDeliveryPolicy.selectPiggybackHashes(baseOppBytes, hasAtt, snap.hashes)
+        if (piggy.isNotEmpty()) {
+            out.putAll(LxmfReadReceiptCodec.encodeReadReceiptFields(piggy, snap.latestReadAtMs))
+        }
     }
 
     fun estimateBytes(msg: MessageRow): Int =

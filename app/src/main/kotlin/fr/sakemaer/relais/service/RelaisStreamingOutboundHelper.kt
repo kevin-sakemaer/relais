@@ -5,6 +5,7 @@ import fr.sakemaer.relais.data.db.ContactTrustState
 import fr.sakemaer.relais.data.db.ContactsAndGroupsDao
 import fr.sakemaer.relais.data.db.MessageKind
 import fr.sakemaer.relais.data.db.MessageRow
+import fr.sakemaer.relais.data.db.MessagesAndQueueDao
 import fr.sakemaer.relais.data.db.RelaisDatabase
 import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
@@ -52,10 +53,11 @@ internal object RelaisStreamingOutboundHelper {
         db: RelaisDatabase,
         contactsDao: ContactsAndGroupsDao,
         msg: MessageRow,
+        messagesDao: MessagesAndQueueDao? = null,
     ): PreparedAndroidWire {
         if (cacheDir == null || !shouldStreamMessage(msg)) {
             return PreparedAndroidWire(
-                fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg),
+                fields = RelaisOutboundFieldBuilder.buildFieldsForMessage(db, contactsDao, msg, messagesDao),
                 tempFiles = mutableListOf(),
                 useStreaming = false,
             )
@@ -65,6 +67,7 @@ internal object RelaisStreamingOutboundHelper {
                 db = db,
                 contactsDao = contactsDao,
                 msg = msg.copy(attachmentPath = "", messageKind = MessageKind.TEXT),
+                messagesDao = messagesDao,
             ),
         )
         val tmpFile = File(cacheDir, "tx_${UUID.randomUUID()}.bin")

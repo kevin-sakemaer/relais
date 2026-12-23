@@ -2,16 +2,20 @@ package fr.sakemaer.relais.desktop.engine
 
 import fr.sakemaer.relais.reticulum.media.OggOpusContainer
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
+import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.messaging.domain.ForwardAudioWireMode
 import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
+import fr.sakemaer.relais.features.messaging.domain.usecase.ReadReceiptDeliveryPolicy
 import fr.sakemaer.relais.reticulum.lxmf.LxmfAttachmentsCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfConstants
 import fr.sakemaer.relais.reticulum.lxmf.LxmfContactCardCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfGroupCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfInteractionCodec
+import fr.sakemaer.relais.reticulum.lxmf.LxmfReadReceiptCodec
 import fr.sakemaer.relais.reticulum.lxmf.LxmfTelemetryCodec
+import fr.sakemaer.relais.shared.core.SharedConstants
 import fr.sakemaer.relais.shared.core.SharedMessage
 import fr.sakemaer.relais.shared.core.SharedMessageKind
 
@@ -22,6 +26,7 @@ internal object DesktopOutboundFieldBuilder {
         vault: DesktopVault,
         msg: SharedMessage,
         localDestHex: String,
+        messagesDao: DesktopMessagesDao? = null,
     ): Pair<LinkedHashMap<Int, Any?>, List<String>> {
         val fields = LinkedHashMap<Int, Any?>()
         fields[LxmfConstants.FIELD_CLIENT_CAPABILITIES] = LxmfConstants.CAP_DEFAULT_MASK
@@ -72,7 +77,32 @@ internal object DesktopOutboundFieldBuilder {
             }
             else -> Unit
         }
+        appendPiggybackedReadReceipts(fields, contactsDao, messagesDao, msg)
         return fields to targets
+    }
+
+    private fun appendPiggybackedReadReceipts(
+        fields: MutableMap<Int, Any?>,
+        contactsDao: DesktopContactsGroupsDao,
+        messagesDao: DesktopMessagesDao?,
+        msg: SharedMessage,
+    ) {
+        if (messagesDao == null || msg.isGroup || msg.conversationId == SharedConstants.SELF_NOTE_ID) return
+        if (contactsDao.getContact(msg.conversationId)?.supportsReadReceipts != true) return
+        val snap = messagesDao.listRecentReadReceiptCandidates(msg.conversationId)
+        if (snap.hashes.isEmpty()) return
+        val replyExtra = if (msg.replyToHash.length == 64) 36 + msg.replyQuote.trim().take(240).toByteArray(Charsets.UTF_8).size else 0
+        val kindExtra = when (msg.kind) {
+            SharedMessageKind.LOCATION -> 90
+            SharedMessageKind.CONTACT_CARD -> 180
+            else -> 0
+        }
+        val baseOppBytes = 108 + msg.body.toByteArray(Charsets.UTF_8).size + replyExtra + kindExtra
+        val hasAtt = msg.attachmentPath.isNotBlank() || msg.attachmentSizeBytes > 0L
+        val piggy = ReadReceiptDeliveryPolicy.selectPiggybackHashes(baseOppBytes, hasAtt, snap.hashes)
+        if (piggy.isNotEmpty()) {
+            fields.putAll(LxmfReadReceiptCodec.encodeReadReceiptFields(piggy, snap.latestReadAtMs))
+        }
     }
 
     private fun parseLocationMeta(json: String): LxmfTelemetryCodec.LocationTelemetry? {
