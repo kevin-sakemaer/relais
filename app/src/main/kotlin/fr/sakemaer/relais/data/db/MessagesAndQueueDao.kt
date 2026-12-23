@@ -133,14 +133,11 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
         return clean
     }
 
-    fun markOutgoingMessagesReadByPeer(
-        peerDestHash: String,
-        wireOrLocalHashes: List<String>,
-        readAtMs: Long,
-    ): Int {
+    fun markOutgoingMessagesReadByPeer(peerDestHash: String, wireOrLocalHashes: List<String>, readAtMs: Long): Int {
         val cleanPeer = peerDestHash.trim().lowercase()
         if (cleanPeer.isBlank() || wireOrLocalHashes.isEmpty()) return 0
         var totalUpdated = 0
+        var maxMatchedTimestampMs = 0L
         val effectiveReadAt = readAtMs.takeIf { it > 0L } ?: System.currentTimeMillis()
         for (rawHash in wireOrLocalHashes) {
             val resolved = resolveLocalMessageHash(rawHash)
@@ -148,32 +145,34 @@ class MessagesAndQueueDao(private val db: RelaisDatabase) {
             val existing = getMessage(resolved)
                 ?.takeIf { it.outgoing && it.conversationId.equals(cleanPeer, ignoreCase = true) }
                 ?: continue
+            if (existing.timestampMs > maxMatchedTimestampMs) maxMatchedTimestampMs = existing.timestampMs
             if (existing.peerReadAtMs > 0L) continue
             val cv = ContentValues().apply {
                 put("peer_read_at_ms", effectiveReadAt)
                 put("delivery_state", DeliveryState.DELIVERED.code)
-                if (existing.deliveredAtMs == 0L) {
-                    put("delivered_at_ms", effectiveReadAt)
-                }
+                if (existing.deliveredAtMs == 0L) put("delivered_at_ms", effectiveReadAt)
             }
-            val n = db.writableDatabase.update(
-                "messages",
-                cv,
-                "message_hash = ? AND outgoing = 1 AND peer_read_at_ms = 0",
-                arrayOf(existing.messageHash),
-            )
+            val n = db.writableDatabase.update("messages", cv, "message_hash = ? AND outgoing = 1 AND peer_read_at_ms = 0", arrayOf(existing.messageHash))
             if (n > 0) {
                 db.writableDatabase.delete(
                     "pending_outbound_queue",
-                    "message_hash = ? AND target_dest_hash = ? AND reason != ?",
-                    arrayOf(existing.messageHash, cleanPeer, ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT),
+                    "message_hash = ? AND target_dest_hash = ? AND reason NOT IN (?, ?)",
+                    arrayOf(existing.messageHash, cleanPeer, ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT, ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM),
                 )
             }
             totalUpdated += n
         }
+        totalUpdated += MessagesReadReceiptQueries.cascadeEarlierDeliveredRead(db, cleanPeer, maxMatchedTimestampMs, effectiveReadAt)
         if (totalUpdated > 0) db.notifyChanged("messages")
         return totalUpdated
     }
+
+    internal fun listRecentReadReceiptCandidates(peerDestHash: String, nowMs: Long = System.currentTimeMillis(), limit: Int = 5) =
+        MessagesReadReceiptQueries.listRecentReadReceiptCandidates(db, peerDestHash, nowMs, limit)
+    fun hasPendingReadReceiptsForPeer(peerDestHash: String) = MessagesReadReceiptQueries.hasPendingReadReceiptsForPeer(db, peerDestHash)
+    fun clearPendingReadReceipts(peerDestHash: String, hashes: List<String>) = MessagesReadReceiptQueries.clearPendingReadReceipts(db, peerDestHash, hashes)
+    fun transitionPendingReadReceiptsToDirectConfirm(peerDestHash: String, hashes: List<String>, nextRetryMs: Long) =
+        MessagesReadReceiptQueries.transitionPendingReadReceiptsToDirectConfirm(db, peerDestHash, hashes, nextRetryMs)
 
     fun deleteMessage(messageHash: String): String? {
         val existing = getMessage(messageHash)

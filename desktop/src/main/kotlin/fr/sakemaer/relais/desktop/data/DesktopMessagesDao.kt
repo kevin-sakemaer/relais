@@ -125,12 +125,19 @@ class DesktopMessagesDao(
         }
     }
 
-    fun markPeerReadByHashOrWire(hashOrWire: String, readAtMs: Long) = db.withDb { conn ->
-        val target = resolveLocalMessageHash(hashOrWire)
-        conn.prepareStatement("UPDATE messages SET peer_read_at_ms = ?, delivery_state = 'DELIVERED' WHERE message_hash = ? AND peer_read_at_ms = 0").use { ps ->
-            ps.setLong(1, readAtMs); ps.setString(2, target); ps.executeUpdate()
-        }
+    fun markPeerReadByHashOrWire(hashOrWire: String, readAtMs: Long) {
+        DesktopReadReceiptQueries.markOutgoingMessagesReadByPeer(db, null, listOf(hashOrWire), readAtMs)
     }
+
+    fun markOutgoingMessagesReadByPeer(peerDestHash: String, wireOrLocalHashes: List<String>, readAtMs: Long): Int =
+        DesktopReadReceiptQueries.markOutgoingMessagesReadByPeer(db, peerDestHash, wireOrLocalHashes, readAtMs)
+
+    internal fun listRecentReadReceiptCandidates(peerDestHash: String, nowMs: Long = System.currentTimeMillis(), limit: Int = 5) =
+        DesktopReadReceiptQueries.listRecentReadReceiptCandidates(db, peerDestHash, nowMs, limit)
+    fun hasPendingReadReceiptsForPeer(peerDestHash: String) = DesktopReadReceiptQueries.hasPendingReadReceiptsForPeer(db, peerDestHash)
+    fun clearPendingReadReceipts(peerDestHash: String, hashes: List<String>) = DesktopReadReceiptQueries.clearPendingReadReceipts(db, peerDestHash, hashes)
+    fun transitionPendingReadReceiptsToDirectConfirm(peerDestHash: String, hashes: List<String>, nextRetryMs: Long) =
+        DesktopReadReceiptQueries.transitionPendingReadReceiptsToDirectConfirm(db, peerDestHash, hashes, nextRetryMs)
 
     fun linkWireHash(wireHash: String, messageHash: String, recipientDest: String) = db.withDb { conn ->
         conn.prepareStatement("INSERT OR REPLACE INTO message_wire_hashes(wire_hash, message_hash, recipient_dest_hash) VALUES(?,?,?)").use { ps ->
@@ -254,14 +261,17 @@ class DesktopMessagesDao(
         }
     }
 
-    fun listDueQueueEntries(nowMs: Long = System.currentTimeMillis()): List<PendingOutboundEntry> = db.withDb { conn ->
+    fun listDueQueueEntries(nowMs: Long = System.currentTimeMillis(), targetDestHash: String? = null): List<PendingOutboundEntry> = db.withDb { conn ->
         val out = ArrayList<PendingOutboundEntry>()
-        conn.prepareStatement("SELECT queue_id, message_hash, target_dest_hash, group_id, reason, attempts, created_at_ms FROM pending_outbound_queue WHERE next_retry_ms <= ? ORDER BY created_at_ms ASC LIMIT 40").use { ps ->
-            ps.setLong(1, nowMs)
+        val sql = if (targetDestHash != null) {
+            "SELECT queue_id, message_hash, target_dest_hash, group_id, reason, attempts, created_at_ms FROM pending_outbound_queue WHERE target_dest_hash = ? ORDER BY created_at_ms ASC"
+        } else {
+            "SELECT queue_id, message_hash, target_dest_hash, group_id, reason, attempts, created_at_ms FROM pending_outbound_queue WHERE next_retry_ms <= ? ORDER BY created_at_ms ASC LIMIT 40"
+        }
+        conn.prepareStatement(sql).use { ps ->
+            if (targetDestHash != null) ps.setString(1, targetDestHash.trim().lowercase()) else ps.setLong(1, nowMs)
             ps.executeQuery().use { rs ->
-                while (rs.next()) {
-                    out += PendingOutboundEntry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getLong(7))
-                }
+                while (rs.next()) out += PendingOutboundEntry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getLong(7))
             }
         }
         out

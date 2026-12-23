@@ -199,7 +199,7 @@ internal class DesktopOutboundDispatcher(
         msg: SharedMessage,
         onStateUpdated: (() -> Unit)?,
     ) {
-        val prepared = DesktopStreamingOutboundHelper.buildPreparedWire(contactsDao, vault, msg, router.deliveryDestHex)
+        val prepared = DesktopStreamingOutboundHelper.buildPreparedWire(contactsDao, vault, msg, router.deliveryDestHex, messagesDao)
         val hasAttachment = msg.attachmentPath.isNotBlank()
         val propLimitKb = propagationSelector.activePropagationLimitKb(router, transport)
         val plan = OutboundDeliveryPolicy.choosePlan(estimatePayloadBytes(msg), propLimitKb)
@@ -227,6 +227,7 @@ internal class DesktopOutboundDispatcher(
                             { wire -> messagesDao.linkWireHash(wire, msg.messageHash, target) }, progressCb,
                         )
                     }
+                    if (!msg.isGroup) DesktopReadReceiptDispatcher.reconcilePiggybackedReceipts(messagesDao, target, targetFields, res.outcome)
                     when (res.outcome) {
                         LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
                         LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC -> anyDelivered = true
@@ -250,23 +251,15 @@ internal class DesktopOutboundDispatcher(
         }
     }
 
-    suspend fun flushOutboundQueue(
-        router: LxmfRouter,
-        transport: RnsTransport,
-        onStateUpdated: (() -> Unit)? = null,
-    ) {
-        val (receiptItems, msgItems) = messagesDao.listDueQueueEntries()
+    suspend fun flushOutboundQueue(router: LxmfRouter, transport: RnsTransport, onStateUpdated: (() -> Unit)? = null, targetDestHash: String? = null) {
+        val (receiptItems, msgItems) = messagesDao.listDueQueueEntries(targetDestHash = targetDestHash)
             .partition { ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(it.reason) }
         if (receiptItems.isNotEmpty()) {
-            DesktopReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages) { targetHex, fields ->
+            val hasPath: (String) -> Boolean = { hex -> runCatching { transport.pathTable.hasPath(RelaisCryptoPrimitives.hexToBytes(hex)) }.getOrDefault(false) }
+            DesktopReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages, hasPath, targetDestHash != null) { targetHex, fields, allowProp ->
                 val destBytes = RelaisCryptoPrimitives.hexToBytes(targetHex)
                 withPeerLockIfSmall(targetHex, serialize = true) {
-                    router.sendMessage(
-                        destinationHash16 = destBytes,
-                        fields = fields,
-                        recipientIdentityHint = resolveRecipientIdentity(targetHex, transport),
-                        allowPropagatedFallback = true,
-                    ).outcome
+                    router.sendMessage(destBytes, fields = fields, recipientIdentityHint = resolveRecipientIdentity(targetHex, transport), allowPropagatedFallback = allowProp).outcome
                 }
             }
         }
@@ -291,7 +284,7 @@ internal class DesktopOutboundDispatcher(
                 val propLimitKb = propagationSelector.activePropagationLimitKb(router, transport)
                 val plan = OutboundDeliveryPolicy.choosePlan(estimatePayloadBytes(m), propLimitKb)
                 val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
-                val prepared = DesktopStreamingOutboundHelper.buildPreparedWire(contactsDao, vault, m, router.deliveryDestHex)
+                val prepared = DesktopStreamingOutboundHelper.buildPreparedWire(contactsDao, vault, m, router.deliveryDestHex, messagesDao)
                 try {
                     val fields = if (m.isGroup) {
                         DesktopGroupMediaAdapter.buildAdaptedFieldsForTarget(m, targetProfile, prepared.fields, vault, HashMap(), prepared.tempFiles)
@@ -305,6 +298,7 @@ internal class DesktopOutboundDispatcher(
                                 { wire -> messagesDao.linkWireHash(wire, m.messageHash, entry.targetDestHash) }, progressCb,
                             )
                         }
+                        if (!m.isGroup) DesktopReadReceiptDispatcher.reconcilePiggybackedReceipts(messagesDao, entry.targetDestHash, fields, res.outcome)
                         val mappedState = res.outcome.toSharedDeliveryStateOrNull()
                         if (mappedState != null) {
                             messagesDao.removeQueueEntry(entry.queueId)
@@ -351,13 +345,12 @@ internal class DesktopOutboundDispatcher(
         }
     }
 
-    fun sendReadReceipts(
-        scope: CoroutineScope,
-        router: LxmfRouter?,
-        transport: RnsTransport?,
-        convId: String,
-        hashes: List<String>,
-    ) {
+    fun flushPendingReadReceiptsIfAny(scope: CoroutineScope, router: LxmfRouter, transport: RnsTransport, peerDestHex: String) {
+        if (!messagesDao.hasPendingReadReceiptsForPeer(peerDestHex)) return
+        scope.launch { flushOutboundQueue(router, transport, null, peerDestHex) }
+    }
+
+    fun sendReadReceipts(scope: CoroutineScope, router: LxmfRouter?, transport: RnsTransport?, convId: String, hashes: List<String>) {
         if (hashes.isEmpty() || convId == SharedConstants.SELF_NOTE_ID) return
         val cleanPeer = LxmaUriCodec.normalizeDestHashHex(convId) ?: return
         val validHashes = ReadReceiptDeliveryPolicy.normalizeValidTargetHashes(hashes)
@@ -371,13 +364,8 @@ internal class DesktopOutboundDispatcher(
             val destBytes = runCatching { RelaisCryptoPrimitives.hexToBytes(cleanPeer) }.getOrNull() ?: return@launch
             val hint = resolveRecipientIdentity(cleanPeer, transport)
             withPeerLockIfSmall(cleanPeer, serialize = true) {
-                DesktopReadReceiptDispatcher.sendReadReceipts(messagesDao, cleanPeer, validHashes, nowMs) { _, fields ->
-                    router.sendMessage(
-                        destinationHash16 = destBytes,
-                        fields = fields,
-                        recipientIdentityHint = hint,
-                        allowPropagatedFallback = true,
-                    ).outcome
+                DesktopReadReceiptDispatcher.sendReadReceipts(messagesDao, cleanPeer, validHashes, nowMs) { _, fields, allowProp ->
+                    router.sendMessage(destBytes, fields = fields, recipientIdentityHint = hint, allowPropagatedFallback = allowProp).outcome
                 }
             }
         }

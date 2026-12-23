@@ -1,6 +1,7 @@
 package fr.sakemaer.relais.desktop.engine
 
 import fr.sakemaer.relais.desktop.data.DesktopContactsGroupsDao
+import fr.sakemaer.relais.desktop.data.DesktopMessagesDao
 import fr.sakemaer.relais.desktop.platform.DesktopVault
 import fr.sakemaer.relais.features.messaging.domain.ForwardImageWireMode
 import fr.sakemaer.relais.features.messaging.domain.MessageForwardPolicy
@@ -44,6 +45,7 @@ internal object DesktopStreamingOutboundHelper {
         vault: DesktopVault,
         msg: SharedMessage,
         localDestHex: String,
+        messagesDao: DesktopMessagesDao? = null,
     ): PreparedDesktopWire {
         val shouldStream = msg.attachmentPath.isNotBlank() && (
             msg.kind == SharedMessageKind.VIDEO ||
@@ -51,7 +53,7 @@ internal object DesktopStreamingOutboundHelper {
                 msg.attachmentSizeBytes > STREAM_EXPORT_THRESHOLD_BYTES
             )
         if (!shouldStream) {
-            val (fields, targets) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, msg, localDestHex)
+            val (fields, targets) = DesktopOutboundFieldBuilder.buildFieldsForMessage(contactsDao, vault, msg, localDestHex, messagesDao)
             return PreparedDesktopWire(fields, targets, mutableListOf(), useStreaming = false)
         }
         val (metaFields, targets) = DesktopOutboundFieldBuilder.buildFieldsForMessage(
@@ -59,6 +61,7 @@ internal object DesktopStreamingOutboundHelper {
             vault,
             msg.copy(attachmentPath = "", kind = SharedMessageKind.TEXT),
             localDestHex,
+            messagesDao,
         )
         val tmpFile = File(vault.dirs.exportCacheDir, "tx_${UUID.randomUUID().toString().take(8)}.bin")
         val exported = vault.exportAttachmentToFile(msg.attachmentPath, tmpFile)

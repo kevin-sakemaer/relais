@@ -169,6 +169,7 @@ class RelaisNodeEngineCoordinator(
                                 notificationPresenter.postMessageNotification(notif.title, notif.conversationId, notif.preview)
                             }
                         }
+                        outboundDispatcher.flushPendingReadReceiptsIfAny(router, t, msg.sourceHex.lowercase(), nScope)
                     }.onFailure { Log.e(TAG, "Inbound LXMF error", it) }
                 } finally { LxmfStreamingCodec.cleanupSpooledFiles(msg.fields) }
             }

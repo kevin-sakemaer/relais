@@ -258,7 +258,7 @@ class DesktopInboundStorageAdapter(
     }
 
     override fun recordInboundReadReceipt(senderDestHash: String, targetMessageHashes: List<String>, readAtMs: Long) {
-        targetMessageHashes.forEach { h -> messagesDao.markPeerReadByHashOrWire(h, readAtMs) }
+        messagesDao.markOutgoingMessagesReadByPeer(senderDestHash, targetMessageHashes, readAtMs)
     }
 
     override fun recordInboundTyping(conversationId: String, senderDestHash: String, kind: TypingKind?, ttlMs: Long) {
