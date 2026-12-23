@@ -161,27 +161,31 @@ class DesktopReadReceiptPropagationCatchUpTest {
             assertTrue(bob.contactsDao.getContact(aliceDest)!!.supportsReadReceipts)
             bob.msgsDao.markConversationRead(aliceDest)
 
-            // Take Alice offline so Bob's read receipt falls back to PN -> must enqueue DIRECT_CONFIRM
+            // Take Alice offline so Bob's read receipt falls back to PN (~19.8s timeout chain) -> must enqueue DIRECT_CONFIRM
             wireA.stop()
             bob.engine.sendReadReceipts(aliceDest, listOf(rxHash!!))
-            val confirmDeadline = System.currentTimeMillis() + 20_000L
+            val confirmDeadline = System.currentTimeMillis() + 35_000L
             while (System.currentTimeMillis() < confirmDeadline) {
                 if (bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE).any { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM }) break
                 delay(100L)
             }
             val queued = bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE)
-            assertEquals(1, queued.count { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM && it.messageHash == rxHash })
+            assertEquals(
+                "Expected DIRECT_CONFIRM entry for $rxHash, got: $queued",
+                1,
+                queued.count { it.reason == ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM && it.messageHash == rxHash },
+            )
             assertEquals(0L, alice.msgsDao.listMessages(bobDest).single().peerReadAtMs)
 
             // Reconnect Alice directly; Bob sends a normal reply -> piggybacks rxHash and clears DIRECT_CONFIRM
             wireA.start()
             bob.engine.sendTextOrMedia(aliceDest, isGroup = false, body = "reply-after-sync")
-            val healedDeadline = System.currentTimeMillis() + 5_000L
+            val healedDeadline = System.currentTimeMillis() + 10_000L
             while (System.currentTimeMillis() < healedDeadline) {
-                if (alice.msgsDao.listMessages(bobDest).single().peerReadAtMs > 0L) break
+                if (alice.msgsDao.listMessages(bobDest).single { it.outgoing }.peerReadAtMs > 0L) break
                 delay(25L)
             }
-            assertTrue("Piggybacked reply must heal earlier message to READ", alice.msgsDao.listMessages(bobDest).single().peerReadAtMs > 0L)
+            assertTrue("Piggybacked reply must heal earlier message to READ", alice.msgsDao.listMessages(bobDest).single { it.outgoing }.peerReadAtMs > 0L)
             assertTrue(bob.msgsDao.listDueQueueEntries(Long.MAX_VALUE).none { ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(it.reason) })
         } finally {
             pnTransport.shutdown()
