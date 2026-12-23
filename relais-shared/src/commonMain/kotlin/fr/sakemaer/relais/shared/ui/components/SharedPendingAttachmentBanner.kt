@@ -101,104 +101,78 @@ private fun PendingVisualRow(
         onPreviewImage != null &&
         attachment.previewBitmap != null
     val durationBadge = PendingAttachmentPolicy.formatDurationBadge(display.durationMs)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(modifier = Modifier.size(88.dp)) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        if (display.kind == PendingAttachmentKind.VIDEO) {
-                            Color.Black
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    )
-                    .then(
-                        if (canPreview) {
-                            Modifier
-                                .handCursor()
-                                .clickable(onClick = { onPreviewImage?.invoke() })
-                                .testTag("pending_attachment_preview")
-                        } else {
-                            Modifier
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                val bmp = attachment.previewBitmap
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp,
-                        contentDescription = display.fileName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (display.kind == PendingAttachmentKind.VIDEO) Icons.Default.Videocam else Icons.Default.Image,
-                        contentDescription = null,
-                        tint = if (display.kind == PendingAttachmentKind.VIDEO) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (display.kind == PendingAttachmentKind.VIDEO) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.6f),
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                    }
-                    if (durationBadge != null) {
-                        Text(
-                            text = durationBadge,
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(4.dp)
-                                .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-            }
-            PendingRemoveCrossBadge(
-                onRemove = onRemove,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+    Box(modifier = Modifier.size(88.dp)) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (display.kind == PendingAttachmentKind.VIDEO) {
+                        Color.Black
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                )
+                .then(
+                    if (canPreview) {
+                        Modifier
+                            .handCursor()
+                            .clickable(onClick = { onPreviewImage?.invoke() })
+                            .testTag("pending_attachment_preview")
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = display.fileName,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val sizeLabel = formatAttachmentSize(display.sizeBytes)
-            if (sizeLabel.isNotEmpty()) {
-                Text(
-                    text = sizeLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val bmp = attachment.previewBitmap
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = display.fileName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = if (display.kind == PendingAttachmentKind.VIDEO) Icons.Default.Videocam else Icons.Default.Image,
+                    contentDescription = null,
+                    tint = if (display.kind == PendingAttachmentKind.VIDEO) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (display.kind == PendingAttachmentKind.VIDEO) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.6f),
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.padding(4.dp),
+                    )
+                }
+                if (durationBadge != null) {
+                    Text(
+                        text = durationBadge,
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(4.dp)
+                            .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                    )
+                }
+            }
         }
+        PendingRemoveCrossBadge(
+            onRemove = onRemove,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp),
+        )
     }
 }
 
@@ -316,33 +290,16 @@ fun SharedPendingImagePreviewDialog(
                         onClick = {},
                     ),
             )
-            Row(
+            FilledTonalIconButton(
+                onClick = onDismiss,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
+                    .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .handCursor()
+                    .testTag("pending_image_preview_close"),
             ) {
-                Text(
-                    text = fileName,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp),
-                )
-                FilledTonalIconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .handCursor()
-                        .testTag("pending_image_preview_close"),
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = tr("action_close"))
-                }
+                Icon(Icons.Default.Close, contentDescription = tr("action_close"))
             }
         }
     }
