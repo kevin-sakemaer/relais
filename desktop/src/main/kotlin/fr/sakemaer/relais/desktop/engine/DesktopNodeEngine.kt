@@ -163,7 +163,7 @@ class DesktopNodeEngine(
                     propagationSelector.onPropagationAnnounce(r, t, scope)
                 }
                 if (!isActive) return@collect
-                flushOutboundQueue()
+                flushOutboundQueue(evt.announce.destHashHex)
                 if (isActive) onStateUpdated?.invoke()
             }
         }
@@ -176,6 +176,7 @@ class DesktopNodeEngine(
                             r.sendMessage(RelaisCryptoPrimitives.hexToBytes(senderHex), content = "", fields = mapOf(LxmfConstants.FIELD_TELEMETRY to ByteArray(0)))
                         }
                     }
+                    outbound.flushPendingReadReceiptsIfAny(scope, r, t, msg.sourceHex.lowercase())
                 } finally { LxmfStreamingCodec.cleanupSpooledFiles(msg.fields) }
             }
         }
@@ -353,7 +354,7 @@ class DesktopNodeEngine(
         DesktopMessageForwarder.forwardMessage(messagesDao, vault, outbound, identityDao.getLocalIdentityRow()?.lxmfDestHex.orEmpty(), router, transport, sourceMessageHash, targets, onStateUpdated)
     fun cancelUpload(messageHash: String) = outbound.cancelUpload(messageHash, onStateUpdated)
     fun retryFailedMessage(messageHash: String) { val r = router ?: return; val t = transport ?: return; scope.launch { outbound.retryFailedMessage(r, t, messageHash, onStateUpdated) } }
-    suspend fun flushOutboundQueue() { if (!scope.isActive) return; val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated) }
+    suspend fun flushOutboundQueue(targetDestHash: String? = null) { if (!scope.isActive) return; val r = router ?: return; val t = transport ?: return; outbound.flushOutboundQueue(r, t, onStateUpdated, targetDestHash) }
     fun sendTyping(convId: String, active: Boolean) { val r = router ?: return; val t = transport ?: return; outbound.sendTyping(scope, r, t, convId, active) }
     fun sendReadReceipts(convId: String, hashes: List<String>) = outbound.sendReadReceipts(scope, router, transport, convId, hashes)
     fun resolvePeerRoute(destHash: String): PeerRouteInfo? = routeTracker.resolvePeerRoute(destHash, transport, identityDao)

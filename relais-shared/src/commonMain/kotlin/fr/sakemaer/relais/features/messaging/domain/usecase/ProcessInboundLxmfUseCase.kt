@@ -234,6 +234,8 @@ class ProcessInboundLxmfUseCase(
     ): InboundNotificationEvent? {
         val decodedReaction = LxmfInteractionCodec.decodeReaction(msg.fields)
         val decodedReply = LxmfInteractionCodec.decodeReply(msg.fields)
+        ReadReceiptDeliveryPolicy.extractImplicitReadTargets(isGroup, decodedReply?.replyToHashHex, decodedReaction?.targetHashHex)
+            .takeIf { it.isNotEmpty() }?.let { storage.recordInboundReadReceipt(senderDestHash, it, tsMs) }
         val decodedAtt = LxmfAttachmentsCodec.decodeFields(msg.fields)
         val decodedCard = LxmfContactCardCodec.decode(msg.fields, msg.content)
         val ownTelemetry = LxmfTelemetryCodec.decodeFullTelemetryFromFields(msg.fields)

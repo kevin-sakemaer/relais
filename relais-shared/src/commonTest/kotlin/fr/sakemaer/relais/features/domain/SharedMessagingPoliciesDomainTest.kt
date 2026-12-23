@@ -230,4 +230,56 @@ class SharedMessagingPoliciesDomainTest {
         assertTrue(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lanAndTcp, 20_000L, 10_000L, lan))
         assertTrue(PeerRouteLookupPolicy.shouldRequestPathOnOpen(false, peer, false, false, lan, 10_000L + PeerRouteLookupPolicy.REQUEST_COOLDOWN_MS, 10_000L, lan))
     }
+
+    @Test
+    fun readReceiptCatchUpPiggybackAndDirectConfirmPoliciesCoverAllBranches() {
+        val h1 = "11".repeat(32)
+        val h2 = "22".repeat(32)
+        val h3 = "33".repeat(32)
+        val h4 = "44".repeat(32)
+        val h5 = "55".repeat(32)
+        val h6 = "66".repeat(32)
+        val t0 = 10_000_000L
+
+        assertTrue(ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT))
+        assertTrue(ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM))
+        assertFalse(ReadReceiptDeliveryPolicy.isReadReceiptQueueReason("NO_PATH"))
+        assertTrue(ReadReceiptDeliveryPolicy.isDirectConfirmQueueReason(ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT_DIRECT_CONFIRM))
+        assertFalse(ReadReceiptDeliveryPolicy.isDirectConfirmQueueReason(ReadReceiptDeliveryPolicy.REASON_READ_RECEIPT))
+
+        assertTrue(ReadReceiptDeliveryPolicy.isDirectDeliveryOutcome(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT))
+        assertTrue(ReadReceiptDeliveryPolicy.isDirectDeliveryOutcome(LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC))
+        assertFalse(ReadReceiptDeliveryPolicy.isDirectDeliveryOutcome(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED))
+        assertFalse(ReadReceiptDeliveryPolicy.isDirectDeliveryOutcome(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH))
+        assertFalse(ReadReceiptDeliveryPolicy.isDirectDeliveryOutcome(LxmfRouter.DeliveryOutcome.FAILED_REJECTED))
+
+        assertTrue(ReadReceiptDeliveryPolicy.shouldEnqueueDirectConfirmAfterPropagation(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED, 1, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldEnqueueDirectConfirmAfterPropagation(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT, 1, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldEnqueueDirectConfirmAfterPropagation(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED, ReadReceiptDeliveryPolicy.MAX_DIRECT_CONFIRM_ATTEMPTS, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldEnqueueDirectConfirmAfterPropagation(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED, 1, t0, t0 + ReadReceiptDeliveryPolicy.MAX_READ_RECEIPT_AGE_MS + 1L))
+
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT, 1, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.DELIVERED_OPPORTUNISTIC, 1, t0, t0 + 1_000L))
+        assertTrue(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.DELIVERED_PROPAGATED, 1, t0, t0 + 1_000L))
+        assertTrue(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, 1, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, ReadReceiptDeliveryPolicy.MAX_DIRECT_CONFIRM_ATTEMPTS, t0, t0 + 1_000L))
+        assertFalse(ReadReceiptDeliveryPolicy.shouldRetryDirectConfirm(LxmfRouter.DeliveryOutcome.FAILED_NO_PATH, 1, t0, t0 + ReadReceiptDeliveryPolicy.MAX_READ_RECEIPT_AGE_MS + 1L))
+
+        assertEquals(emptyList(), ReadReceiptDeliveryPolicy.buildReceiptTargetsWithCatchUp(emptyList(), listOf(h1)))
+        assertEquals(listOf(h1, h2, h3, h4, h5), ReadReceiptDeliveryPolicy.buildReceiptTargetsWithCatchUp(listOf(h1, h2, h3, h4, h5), listOf(h6)))
+        assertEquals(listOf(h6, h1, h2, h3, h4), ReadReceiptDeliveryPolicy.buildReceiptTargetsWithCatchUp(listOf(h6), listOf(h6, "bad", h1, h2, h3, h4, h5)))
+
+        assertEquals(emptyList(), ReadReceiptDeliveryPolicy.selectPiggybackHashes(120, false, emptyList()))
+        assertEquals(listOf(h1, h2, h3, h4, h5), ReadReceiptDeliveryPolicy.selectPiggybackHashes(120, true, listOf(h1, h2, h3, h4, h5, h6)))
+        assertEquals(listOf(h1, h2, h3, h4, h5), ReadReceiptDeliveryPolicy.selectPiggybackHashes(320, false, listOf(h1, h2, h3, h4, h5, h6)))
+        assertEquals(listOf(h1, h2, h3, h4), ReadReceiptDeliveryPolicy.selectPiggybackHashes(118, false, listOf(h1, h2, h3, h4, h5)))
+        assertEquals(emptyList(), ReadReceiptDeliveryPolicy.selectPiggybackHashes(265, false, listOf(h1, h2)))
+
+        assertEquals(emptyList(), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(true, h1, h2))
+        assertEquals(listOf(h1), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(false, h1, null))
+        assertEquals(listOf(h2), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(false, null, h2))
+        assertEquals(listOf(h1, h2), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(false, h1, h2))
+        assertEquals(listOf(h1), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(false, h1, h1))
+        assertEquals(emptyList(), ReadReceiptDeliveryPolicy.extractImplicitReadTargets(false, "bad", null))
+    }
 }

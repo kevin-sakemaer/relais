@@ -29,7 +29,9 @@ import fr.sakemaer.relais.reticulum.rns.RnsTransport
 import fr.sakemaer.relais.shared.core.OutboundTransferRegistry
 import fr.sakemaer.relais.shared.core.UploadCancelledException
 import kotlinx.coroutines.CancellationException
-import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -150,7 +152,7 @@ class RelaisOutboundDispatcher(
         var prepared: RelaisStreamingOutboundHelper.PreparedAndroidWire? = null
         try {
             if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
-            prepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg)
+            prepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg, messagesDao)
             val estBytes = RelaisOutboundFieldBuilder.estimateBytes(msg)
             val plan = OutboundDeliveryPolicy.choosePlan(estBytes, propagationLimitKb)
             val allowProp = plan == OutboundDeliveryPolicy.Plan.DIRECT_OR_PROPAGATED
@@ -198,6 +200,7 @@ class RelaisOutboundDispatcher(
                     val res = dispatchToTarget(router, transport, targetHex, destBytes, msg.body, targetFields, !allowProp, allowProp, progressCb, prepared.useStreaming) { wireHash ->
                         messagesDao.recordWireMessageHash(wireHash, msg.messageHash, targetHex)
                     }
+                    if (!isGroupMsg) RelaisReadReceiptDispatcher.reconcilePiggybackedReceipts(messagesDao, targetHex, targetFields, res.outcome)
                     Log.i("RelaisOutbound", "TX msg=${msg.messageHash.take(8)} target=${targetHex.take(8)} kind=${msg.messageKind} est=${estBytes}B allowProp=$allowProp -> ${res.outcome}")
                     when (res.outcome) {
                         LxmfRouter.DeliveryOutcome.DELIVERED_DIRECT,
@@ -254,8 +257,8 @@ class RelaisOutboundDispatcher(
         val (receiptItems, messageItems) = messagesDao.listDueQueueItems(now, targetDestHash)
             .partition { ReadReceiptDeliveryPolicy.isReadReceiptQueueReason(it.reason) }
         if (receiptItems.isNotEmpty()) {
-            RelaisReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages) { targetHex, destBytes, fields ->
-                dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = true)
+            RelaisReadReceiptDispatcher.flushPendingReadReceipts(contactsDao, messagesDao, receiptItems, inFlightMessages, { transport.pathTable.hasPath(it) }, targetDestHash != null) { targetHex, destBytes, fields, allowProp ->
+                dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = allowProp)
             }
         }
         for (item in messageItems) {
@@ -276,7 +279,7 @@ class RelaisOutboundDispatcher(
             var retryPrepared: RelaisStreamingOutboundHelper.PreparedAndroidWire? = null
             try {
                 if (trackUpload) RelaisRuntimeState.setUploadProgress(msg.messageHash, null)
-                retryPrepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg)
+                retryPrepared = RelaisStreamingOutboundHelper.buildPreparedWire(appContext?.cacheDir, db, contactsDao, msg, messagesDao)
                 val fields = if (msg.conversationType == ConversationType.GROUP) {
                     RelaisGroupMediaAdapter.buildAdaptedFieldsForTarget(appContext, db, msg, targetProfile, retryPrepared.fields, HashMap(), retryPrepared.tempFiles)
                 } else retryPrepared.fields
@@ -291,6 +294,7 @@ class RelaisOutboundDispatcher(
                         messagesDao.recordWireMessageHash(wireHash, msg.messageHash, item.targetDestHash)
                     }
                 }
+                if (msg.conversationType == ConversationType.DIRECT) RelaisReadReceiptDispatcher.reconcilePiggybackedReceipts(messagesDao, item.targetDestHash, fields, res.outcome)
                 Log.i("RelaisOutbound", "RETRY msg=${msg.messageHash.take(8)} target=${item.targetDestHash.take(8)} attempt=${item.attempts + 1} -> ${res.outcome}")
                 if (!OutboundDeliveryPolicy.shouldQueueAfterSendResult(res.outcome, plan)) {
                     messagesDao.removeQueueItem(item.queueId)
@@ -364,15 +368,14 @@ class RelaisOutboundDispatcher(
         sendSingleMessage(router, transport, row, null)
     }
 
-    suspend fun sendReadReceipt(
-        router: LxmfRouter,
-        transport: RnsTransport,
-        peerDestHash: String,
-        targetMessageHashes: List<String>,
-        readAtMs: Long,
-    ) {
-        RelaisReadReceiptDispatcher.sendReadReceipt(messagesDao, peerDestHash, targetMessageHashes, readAtMs) { targetHex, destBytes, fields ->
-            dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = true)
+    fun flushPendingReadReceiptsIfAny(router: LxmfRouter, transport: RnsTransport, peerDestHex: String, scope: CoroutineScope) {
+        if (!messagesDao.hasPendingReadReceiptsForPeer(peerDestHex)) return
+        scope.launch(Dispatchers.IO) { flushQueue(router, transport, RelaisRuntimeState.snapshot.value.propagationLimitKb, peerDestHex) }
+    }
+
+    suspend fun sendReadReceipt(router: LxmfRouter, transport: RnsTransport, peerDestHash: String, targetMessageHashes: List<String>, readAtMs: Long) {
+        RelaisReadReceiptDispatcher.sendReadReceipt(messagesDao, peerDestHash, targetMessageHashes, readAtMs) { targetHex, destBytes, fields, allowProp ->
+            dispatchToTarget(router, transport, targetHex, destBytes, content = "", fields = fields, preferDirectLink = false, allowPropagatedFallback = allowProp)
         }
     }
 
