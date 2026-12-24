@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -133,7 +136,9 @@ class DesktopPendingAttachmentCaptionTest {
             waitForIdle()
 
             onNodeWithTag("pending_attachment_banner").assertIsDisplayed()
-            onNodeWithText("sunset.jpg").assertIsDisplayed()
+            onNodeWithText("sunset.jpg").assertDoesNotExist()
+            onNodeWithText("12 KB").assertDoesNotExist()
+            onNodeWithContentDescription("sunset.jpg").assertIsDisplayed()
             onNodeWithText("Add a caption…").assertIsDisplayed()
             onNodeWithTag("composer_send_btn").assertIsDisplayed()
             onNodeWithTag("pending_attachment_remove").assertIsDisplayed()
@@ -143,6 +148,10 @@ class DesktopPendingAttachmentCaptionTest {
             onNodeWithTag("pending_attachment_preview").performClick()
             waitForIdle()
             onNodeWithTag("pending_image_preview_dialog").assertIsDisplayed()
+            onNodeWithText("sunset.jpg").assertDoesNotExist()
+            onNodeWithText("12 KB").assertDoesNotExist()
+            onNode(hasContentDescription("sunset.jpg") and hasAnyAncestor(hasTestTag("pending_image_preview_dialog"))).assertIsDisplayed()
+            onNodeWithTag("pending_image_preview_close").assertIsDisplayed()
             onNodeWithTag("pending_image_preview_close").performClick()
             waitForIdle()
             onNodeWithTag("pending_image_preview_dialog").assertDoesNotExist()
@@ -237,6 +246,77 @@ class DesktopPendingAttachmentCaptionTest {
             waitForIdle()
             onNodeWithText("notes.pdf").assertIsDisplayed()
             onNodeWithText("2 KB").assertIsDisplayed()
+            onNodeWithTag("pending_attachment_remove").performClick()
+            waitForIdle()
+            assertEquals(1, removed)
+            onNodeWithTag("pending_attachment_banner").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun stagedVideoOmitsNameAndSizeWhileKeepingDurationBadgeAndRemoveCross() {
+        val convId = "33".repeat(16)
+        var removed = 0
+        DesktopComposeUiTest(width = 820, height = 760, density = Density(2f)).runTest {
+            var pending by mutableStateOf<SharedPendingAttachment?>(
+                SharedPendingAttachment(
+                    display = PendingAttachmentDisplay(
+                        kind = PendingAttachmentKind.VIDEO,
+                        fileName = "clip.mp4",
+                        sizeBytes = 4096L,
+                        durationMs = 65_000L,
+                    ),
+                    previewBitmap = ImageBitmap(16, 16),
+                ),
+            )
+            setContent {
+                RelaisSharedTheme(themeMode = SharedThemeMode.LIGHT, languageTag = "en") {
+                    Surface(modifier = Modifier.fillMaxSize()) {
+                        SharedConversationPane(
+                            conversationId = convId,
+                            title = "Carol",
+                            isGroup = false,
+                            isSelfNote = false,
+                            routeSummary = null,
+                            isSharingLiveLocation = false,
+                            messages = emptyList(),
+                            senderNameResolver = { "Carol" },
+                            typingSummary = null,
+                            playingMessageHash = null,
+                            isRecordingVoice = false,
+                            imageLoader = { null },
+                            onStartCall = null,
+                            onOpenInfo = {},
+                            onSendText = { _, _ -> },
+                            onTypingChanged = {},
+                            onAttachFile = {},
+                            onToggleVoiceRecord = {},
+                            onToggleVoicePlay = {},
+                            onOpenImage = {},
+                            onOpenAttachment = {},
+                            onSaveAttachment = {},
+                            onOpenLocation = {},
+                            onAddSharedContact = {},
+                            onReact = { _, _ -> },
+                            onCopyText = {},
+                            onDeleteMessage = {},
+                            pendingAttachment = pending,
+                            onRemovePendingAttachment = {
+                                removed++
+                                pending = null
+                            },
+                        )
+                    }
+                }
+            }
+            waitForIdle()
+            onNodeWithTag("pending_attachment_banner").assertIsDisplayed()
+            onNodeWithText("clip.mp4").assertDoesNotExist()
+            onNodeWithText("4 KB").assertDoesNotExist()
+            onNodeWithContentDescription("clip.mp4").assertIsDisplayed()
+            onNodeWithText("1:05").assertIsDisplayed()
+            onNodeWithTag("pending_attachment_preview").assertDoesNotExist()
+            onNodeWithTag("pending_attachment_remove").assertIsDisplayed()
             onNodeWithTag("pending_attachment_remove").performClick()
             waitForIdle()
             assertEquals(1, removed)
